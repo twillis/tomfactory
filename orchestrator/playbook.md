@@ -197,3 +197,7 @@ written").
   files sent to him rather than named.
 - Plain words. Name the cost of each choice. Recommend, do not survey.
 - He starts from the problem. When he asks a question, answer it before proposing mechanics.
+- Ask one question at a time, with lettered choices, one marked recommended, and always an option to discuss.
+  His words, 2026-11-28: "when you need answers from me present them one at a time and give me choices with a
+  recommended or preferred to choose from or an option to discuss". This holds for a dialogue's batch, an agreement,
+  an approval and the orchestrator's own questions alike: keep his answers and send the batch once all are in.
