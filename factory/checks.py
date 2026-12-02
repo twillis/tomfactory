@@ -102,6 +102,8 @@ PROTECTED = (".factory.toml", ".gitignore", config.IDEALS_FILE, speckit.CONSTITU
 
 
 def _allowed(scope, name, settings, checkout) -> bool:
+    if under(name, settings.hand_built):     # the codebase's gates and guards, whatever the scope (FR-166)
+        return False
     if scope == "checkout":     # a spike's probe: the whole checkout but what decides how a run is judged (FR-113)
         return name not in PROTECTED
     if scope == "spec":     # spec kit's documents, and only where the target uses spec kit

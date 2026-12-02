@@ -868,6 +868,26 @@ itself, in a committed `IDEALS.md` at its root. Where it does, every run on it i
 those instead, whoever makes the request, read from the commit the run starts at; no step
 may change the file.
 
+### The factory maintains itself
+
+Changes to the factory go through the factory, like any codebase's (spec 007). tomfactory has its own
+`.factory.toml`: its fake-agent suite gates its runs, on the sprint cycle. Its gates and guards stay
+hand-built: a codebase names them in `hand_built`, and no step of any run may change them (FR-166).
+
+A **known-good copy** of the factory judges every factory change once it is merged:
+
+```bash
+factory known-good install                   # once: a separate clone, at this checkout's commit, in ~/.tomfactory/known-good
+# merge a factory run as usual, then, with the known-good copy:
+~/.tomfactory/known-good/.venv/bin/python -m factory canary <the factory's checkout>
+```
+
+The canary drives the merged factory through one tiny run, in a fresh home and on a scratch codebase,
+with the scripted agent: a request, its dialogue agreed and approved, tests first, the build, the tests,
+the review, accepted. If it passes, the known-good copy moves to the merge. If it fails, it adds a
+commit to main reverting the merge (nothing discarded), runs the canary again on what it left, and says
+what failed. Only the known-good copy may run it, and only on a clean checkout whose head is a merge.
+
 ### Things worth knowing
 
 - **One run at a time, and a queue.** A `factory request` made while another run holds the line waits its turn,
@@ -1017,6 +1037,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `own_files.py` | effect | Fingerprints, snapshots and restores the factory's own files |
 | `sandbox.py` | effect | The only code that knows how the target's code is contained |
 | `proc.py` | effect | Runs a child process with a time limit; stops process groups |
+| `known_good.py` | effect | The known-good copy, the canary and its rollback (hand-built) |
 | `notify.py` | effect | The desktop notification |
 | `speckit.py` | effect | The only code that knows spec kit's scripts |
 | `store.py` | data | Everything the factory keeps, behind one gateway: insert, get, query, update, delete on any table |
