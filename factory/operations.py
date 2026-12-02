@@ -14,8 +14,8 @@ import sys
 from collections import Counter
 from dataclasses import dataclass, field, replace
 
-from factory import (agent, config, dialogue, driver, own_files, proc, records, run_record, sandbox, speckit, tables,
-                     workflow, workspace)
+from factory import (agent, config, dialogue, driver, known_good, own_files, proc, records, run_record, sandbox,
+                     speckit, tables, workflow, workspace)
 from factory.store import open_store
 from factory.workspace import Workspace
 
@@ -747,3 +747,25 @@ def drive(run_id) -> None:
     store = open_store(config.home())
     driver.drive(store, run_id)
     start_next(store)       # the next queued request, if this run's end lets it start (FR-161)
+
+
+# ---- the factory maintains itself (spec 007): the known-good copy and the canary ----
+
+def install_known_good() -> str:
+    """The known-good copy, cloned from this factory's checkout (FR-168). Returns the commit it holds."""
+    try:
+        return known_good.install(config.PACKAGE_DIR.parent)
+    except known_good.Refused as reason:
+        raise Refused(str(reason)) from None
+
+
+def known_good_folder() -> pathlib.Path:
+    return known_good.where()
+
+
+def canary(checkout) -> str:
+    """One tiny run of the merged factory at `checkout`, judged by the known-good copy (FR-169)."""
+    try:
+        return known_good.canary(checkout)
+    except known_good.Refused as reason:
+        raise Refused(str(reason)) from None
