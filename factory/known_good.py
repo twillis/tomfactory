@@ -88,7 +88,8 @@ def canary(checkout, tiny_run=None, by=config.PACKAGE_DIR) -> str:
         raise Refused(f"no known-good copy is installed; make one first with `factory known-good install`")
     if not pathlib.Path(by).resolve().is_relative_to(where().resolve()):
         raise Refused(f"the canary is run by the known-good copy, never by the factory it judges:"
-                      f" {where()}/.venv/bin/python -m factory canary {checkout}")
+                      f" {where()}/.venv/bin/python -P -m factory canary {checkout} (-P, so a run from inside the"
+                      f" checkout does not import the checkout's own factory)")
     tiny_run = tiny_run or run_tiny
     head = _ready(checkout)
     first = tiny_run(checkout)
