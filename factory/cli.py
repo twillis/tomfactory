@@ -100,6 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--target", required=True, help="the codebase")
     sub.add_argument("--kind", choices=operations.run_kinds(), default="change")
 
+    sub = command("known-good", known_good_install, "Install the known-good copy of the factory, at this checkout's"
+                                                    " commit, which only the canary moves (FR-168).")
+    sub.add_argument("action", choices=["install"])
+    sub = command("canary", canary, "After a factory change is merged: one tiny run of the merged factory; the"
+                                    " known-good copy advances, or the merge is reverted (FR-169).")
+    sub.add_argument("checkout", help="the factory's checkout, its head the merge to judge")
+
     sub = commands.add_parser("_drive")     # what the detached driver process runs; not for people
     sub.add_argument("run_id", type=int)
     sub.set_defaults(run=lambda args: operations.drive(args.run_id))
@@ -384,3 +391,12 @@ def print_json(record):
 
     data = [plain(item) for item in record] if isinstance(record, list) else plain(record)
     print(json.dumps(data, indent=2))
+
+
+def known_good_install(args) -> int:
+    holding = operations.install_known_good()
+    print(f"known-good copy installed at {operations.known_good_folder()}, holding {holding}")
+
+
+def canary(args) -> int:
+    print(operations.canary(args.checkout))
