@@ -879,8 +879,11 @@ A **known-good copy** of the factory judges every factory change once it is merg
 ```bash
 factory known-good install                   # once: a separate clone, at this checkout's commit, in ~/.tomfactory/known-good
 # merge a factory run as usual, then, with the known-good copy:
-~/.tomfactory/known-good/.venv/bin/python -m factory canary <the factory's checkout>
+~/.tomfactory/known-good/.venv/bin/python -P -m factory canary <the factory's checkout>
 ```
+
+`-P` matters: without it, Python run from inside the checkout imports the checkout's own `factory`, and the
+canary refuses, since the factory being judged would be judging itself.
 
 The canary drives the merged factory through one tiny run, in a fresh home and on a scratch codebase,
 with the scripted agent: a request, its dialogue agreed and approved, tests first, the build, the tests,
