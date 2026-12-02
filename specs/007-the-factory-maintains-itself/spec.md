@@ -68,6 +68,31 @@ gate the factory gives a target codebase.
 - **Order.** The bootstrap (known-good install, canary, rollback) is a gate, so it is hand-built first; 8e on bttr_erp
   runs before it (the operator: "b").
 
+## The bootstrap, designed (the orchestrator, 2026-12-02; the operator's "a": build it first, as decided)
+
+Hand-built, because each part is a gate (question 3, D2). Proposed requirements, numbered after FR-165:
+
+- **FR-166 Hand-built paths.** A codebase MAY name, in its committed settings (`hand_built`), paths no run may change.
+  `checks.PROTECTED` gains them, so every step's `changes_allowed` refuses them and the factory undoes the change, as
+  for `.factory.toml` today. tomfactory names its gates and guards (D2): `factory/sandbox.py`, `factory/own_files.py`,
+  `factory/checks.py`, `factory/workflow.py`, `factory/tables.py`, `factory/known_good.py`, and the canary's script.
+- **FR-167 tomfactory's settings.** tomfactory commits a `.factory.toml`: `test_command` the fake-agent suite
+  (`uv run pytest`, the live tests left out as today, question 4), the sprint cycle, `hand_built` as above, and its
+  readability command (complexipy is already a dev dependency).
+- **FR-168 The known-good copy.** `factory known-good install` makes a separate clone of the factory at a commit, with
+  its own environment, under the factory's home (`known-good/`), and records the commit. It is never the copy runs
+  are driven by, and nothing but the canary moves it.
+- **FR-169 The canary.** `factory canary`, run by the known-good copy against the factory's checkout after a factory
+  run is merged: in a fresh home and a scratch target, it drives the checkout's factory through one complete tiny run
+  with the scripted agent (ask, dialogue, approval, tests first, build, tests, finish) and expects it accepted.
+  - Passed: the known-good copy advances to that commit (it pulls and re-syncs itself), and says so.
+  - Failed: the known-good copy reverts the merge on the checkout's main with a new revert commit (history kept,
+    nothing discarded), runs the canary again on the reverted tree to show the factory works, and says what failed.
+- **The merge.** A factory run is merged like any other; the canary is the step after it, never skipped. Until a
+  merge command exists, the orchestrator runs it and records the result in the run-order record.
+
+**Not in the bootstrap:** retro suggestions queueing as proposals (question 5's mechanics), and moving the live tests.
+
 ## Next
 
 Design, then build, by the factory's own process where the answers allow; the gates and guards that the build itself

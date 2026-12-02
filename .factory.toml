@@ -1,0 +1,23 @@
+# How the factory works on itself (spec 007; FR-167). Read from the commit a run starts at, never from a run's
+# checkout, so an agent cannot change what "passing" means. The gates and guards are hand-built (spec 007, D2).
+test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml"  # the fake-agent suite; the live tests stay out (pyproject's addopts)
+test_report = "test-report.xml"    # the JUnit XML report it writes: which tests failed (FR-141)
+red_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml {paths}"  # red runs the run's own test files (FR-152)
+setup_command = "uv sync"          # its environment, contained, with the network
+tools = ["uv", "git"]              # programs its commands use: uv for the environment, git for the tests' scratch codebases
+cycle = "sprint"                   # one plan, one approval, then to the end
+line_length = 120                  # the longest line a step may add; the code's own practice
+readability_command = ".venv/bin/complexipy factory --isolated -q --output-format json --output readability.json"  # cognitive complexity (FR-148)
+readability_report = "readability.json"   # read and removed by the factory, never committed
+readability_limit = 15                    # a smell when a function a step changed scores over this
+step_timeout_seconds = 1800        # the time limit for any one step
+# Its gates and guards, kept for the operator's own hands (spec 007, question 3 and D2; FR-166).
+hand_built = [
+    "factory/sandbox.py",          # containment
+    "factory/own_files.py",        # the factory's protection of its own files
+    "factory/checks.py",           # what a step may change, and every check
+    "factory/workflow.py",         # the rules and step tables
+    "factory/tables.py",
+    "factory/known_good.py",       # the known-good copy, the canary and the rollback (FR-168, FR-169)
+    ".factory.toml",
+]

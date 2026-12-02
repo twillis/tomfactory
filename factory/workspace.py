@@ -26,6 +26,11 @@ def _git(cwd, *args, ok=(0,)) -> tuple[int, str]:
     return code, out
 
 
+def git(cwd, *args) -> str:
+    """Run git in any repository and return its output, stripped; WorkspaceError if it fails."""
+    return _git(cwd, *args)[1].strip()
+
+
 class Workspace:
     """One run's checkout of the target codebase."""
 
