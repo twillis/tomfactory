@@ -89,3 +89,10 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ### factory/checks.py (hand-built: the operator's edit)
 
 - **Suggestion** — `factory/checks.py:498` `run_test_files`: use `checkout.touched_since_base()` in place of its own `files_changed_since_base() | dirty()`, the last copy of that expression. (S9; left by the plan.)
+
+## From run 20261203-172035-glue-review (FR-175, the final review judges a Then step's glue)
+
+### prompts
+
+- **Warning** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": the four reading rules are written twice and nothing checks they match; when converge routes a weak Then step to mend_tests (the orchestrator's follow-up), move them into one fragment, `prompts/scenarios.md`, attached by `driver.prompt` to both final reviews, leaving each prompt only its outcome. (S9: one home.)
+- **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": pass the hand-built list as an input filled from `TargetConfig.hand_built` instead of telling the reviewer to read the `hand_built` key of `.factory.toml`, so the setting's name and file live only in `factory/config.py` and drop "If there is no `.factory.toml`", a case `read_target_config` already refuses. (Coupling; the operator chose reading the file, Q492 "a", so for the operator to take or leave.)
