@@ -11,6 +11,7 @@ import pytest
 
 from factory import checks, config, driver, operations, tables
 from factory.checks import CheckContext
+from factory.store import Row
 from factory.workflow import Step
 from factory.workspace import Workspace
 from tests.conftest import commit_files, git
@@ -25,10 +26,19 @@ NARROW = "python -m pytest -q -p no:cacheprovider --junitxml=red-report.xml {pat
 def red(tmp_path):
     """The red check over a fresh checkout: `committed` is the codebase as the run found it, `written` what the test
     writer left (None deletes a file), `settings` what its .factory.toml adds."""
-    def run(written, committed=None, settings=None):
+    def run(written, committed=None, settings=None, already_true=None):
         codebase = {"tests/test_old.py": OLD, **(committed or {})}
         target = commit_files(operations.init_target(tmp_path / "target"), codebase)
         checkout = Workspace.create(target, tmp_path / "ws", "factory/1-red", git(target, "rev-parse", "HEAD"))
+        target_config = dataclasses.replace(config.read_target_config(target, checkout.base_commit), **(settings or {}))
+        written_by = None
+        if already_true is not None:     # FR-176: the baseline names the tests there before, as a run's does
+            def context(name):
+                return CheckContext(run=None, step=Step(name, "code", on_pass="red"), checkout=checkout,
+                                    target_config=target_config, changed=set(), envelope=None, before="",
+                                    stderr_file=open(tmp_path / f"{name}.txt", "w"), on_child=lambda group: None,
+                                    timeout=60)
+            written_by = WrittenBy(already_true, checks.get("baseline")(context("baseline")))
         for name, text in written.items():
             file = checkout.path / name
             if text is None:
@@ -36,15 +46,30 @@ def red(tmp_path):
             else:
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_text(text)
-        target_config = dataclasses.replace(config.read_target_config(target, checkout.base_commit), **(settings or {}))
-        context = CheckContext(run=None, step=Step("red", "code", on_pass="build"), checkout=checkout,
-                               target_config=target_config, changed=set(), envelope=None, before="",
-                               stderr_file=open(tmp_path / "stderr.txt", "w"), on_child=lambda group: None, timeout=60)
+        context = CheckContext(run=written_by and written_by.run, step=Step("red", "code", on_pass="build"),
+                               checkout=checkout, target_config=target_config, changed=set(), envelope=None,
+                               before="", stderr_file=open(tmp_path / "stderr.txt", "w"),
+                               on_child=lambda group: None, timeout=60, store=written_by)
         return checks.get("tests_fail_first")(context)
     return run
 
 
 NARROWED = {"red_command": NARROW, "test_report": "red-report.xml"}
+STRICT = {**NARROWED, "test_command": "python -m pytest -q -p no:cacheprovider --junitxml=red-report.xml"}
+
+
+class WrittenBy:
+    """The factory's records, as far as red reads them: the run, its baseline's check (which tests were there before)
+    and its test writer's step with `already_true`."""
+
+    def __init__(self, already_true, baseline):
+        self.run = Row(id=1)
+        self.steps = {"baseline": Row(checks=[{**dataclasses.asdict(baseline), "name": "baseline"}]),
+                      "write_tests": Row(produced={"summary": "tests", "already_true": already_true})}
+
+    def query(self, table, where=None, order=None, limit=None):
+        assert table == "steps" and where["run_id"] == 1
+        return [self.steps[where["name"]]]
 
 
 # ---- the setting ----
@@ -153,3 +178,41 @@ def test_the_limits_stay_smells_measured_after_the_step():
         for step in (s for s in table if s.name in WRITERS):
             assert "lines_within_length" in step.smells and "lines_within_length" not in step.checks
             assert "tests_within_budget" not in step.checks
+
+
+# ---- each new test fails first (FR-176) ----
+
+MIXED = {"tests/test_new.py": NEW_FAILS + "\n\n" + NEW_PASSES}
+PINNED = "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_pins(n):\n    assert n\n\n\n" + NEW_FAILS
+
+
+@pytest.mark.fr("FR-176")
+@pytest.mark.parametrize("written, already_true, passes, says", [
+    # One new test fails and another already holds: red names the one that holds and sends the tests back.
+    (MIXED, [], False, "pass before anything was built, so they do not describe the change: "
+                       "tests.test_new::test_new_already_holds"),
+    # The test writer named it as pinning behaviour already there, by name or as {test, why}: red passes.
+    (MIXED, ["test_new_already_holds"], True, "fail"),
+    (MIXED, [{"test": "test_new_already_holds", "why": "the plan pins it"}], True, "fail"),
+    (MIXED, ["tests.test_new::test_new_already_holds"], True, "fail"),
+    # A name without its parameters names every case of a parametrised test; another name names nothing here.
+    ({"tests/test_new.py": PINNED}, ["test_pins"], True, "fail"),
+    ({"tests/test_new.py": PINNED}, ["test_pin"], False, "test_pins[1]"),
+])
+def test_each_new_test_fails_before_the_build_unless_named_as_already_true(red, written, already_true, passes, says):
+    result = red(written, settings=STRICT, already_true=already_true)
+    assert result.passed is passes and says in result.note
+
+
+@pytest.mark.fr("FR-176")
+def test_new_tests_that_all_fail_need_no_names(red):
+    result = red({"tests/test_new.py": NEW_FAILS}, settings=STRICT, already_true=[])
+    assert result.passed and "fail" in result.note
+
+
+@pytest.mark.fr("FR-176")
+def test_a_test_there_before_that_still_holds_is_not_new(red):
+    """A run that adds a failing test to a file the codebase had: the file's old test holds, and is no new test."""
+    result = red({"tests/test_old.py": OLD + "\n\n" + NEW_FAILS}, settings=STRICT, already_true=[])
+    assert result.passed and "fail" in result.note
+
