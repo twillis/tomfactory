@@ -7,7 +7,7 @@ is merged (or ended rejected or abandoned); a run that ends needing him holds th
 removes a queued request; one queue for the whole factory."""
 import pytest
 
-from factory import driver, operations, records
+from factory import cli, driver, operations, records
 from factory.store import open_store
 from tests.conftest import drive_with, git, PLAN, script
 from tests.fake_agent import FakeAgent
@@ -97,3 +97,55 @@ def test_a_queued_request_that_can_no_longer_start_ends_needing_you(home, target
     run = open_store(home).get("runs", second.id)
     assert (run.state, run.outcome) == ("ended", "needs-me")
     assert run.reason.startswith("the queued request could not start")
+
+
+# ---- FR-173: `factory watch` with no run follows the run that holds the line, never a queued one ----
+
+def open_and_waiting(home, target):
+    return waiting(target)
+
+
+def ended_needing_you(home, target):
+    return driver.end_run(open_store(home), waiting(target).id, "needs-me", "interrupted")
+
+
+def accepted_not_merged(home, target):
+    drive_with(FakeAgent(script()))
+    return operations.approve(operations.request("Create a hello page", target).id)
+
+
+def nothing_holds_the_line(home, target):
+    operations.abandon(waiting(target).id)
+    return operations.abandon(waiting(target, "Run 2, second: another thing").id)
+
+
+@pytest.mark.fr("FR-173")
+@pytest.mark.parametrize("holder, queued_behind", [
+    (open_and_waiting, True),
+    (ended_needing_you, True),
+    (accepted_not_merged, True),
+    (nothing_holds_the_line, False),        # nothing holds it and nothing waits: the most recent run
+])
+def test_watch_with_no_run_follows_the_run_that_holds_the_line(home, target, fake_notify, holder, queued_behind):
+    expected = holder(home, target)
+    if queued_behind:
+        assert operations.request("Run 9, newer: queued behind it", target).state == "queued"
+    assert operations.watched().id == expected.id
+
+
+@pytest.mark.fr("FR-173")
+def test_watch_with_no_run_ends_with_the_holder_not_waiting_on_the_queued_run(home, target, fake_notify,
+                                                                             monkeypatch, capsys):
+    held = ended_needing_you(home, target)
+    operations.request("Run 2, second: another thing", target)
+    naps = []
+
+    def sleep(seconds):     # three hours of watchers on 2026-12-01; here, a few naps and the test fails
+        naps.append(seconds)
+        if len(naps) > 3:
+            raise AssertionError("factory watch is waiting on a run that has not started")
+
+    monkeypatch.setattr(cli.time, "sleep", sleep)
+    capsys.readouterr()
+    assert cli.main(["watch"]) == 0
+    assert f"Run {held.id} ended: needs-me" in capsys.readouterr().out
