@@ -536,12 +536,13 @@ def _friction(src):
 
 
 def _readability(src):
-    """The functions the run changed that the readability smell flagged (FR-149): the latest finding of each step that
-    measured it, so a step sent back and done again is told once."""
-    latest = {s.name: c for s in src.finished for c in s.checks or [] if c["name"] == "readable"}
-    flagged = [f"- {name}: {check['note']}" for name, check in latest.items() if not check["passed"]]
-    return "\n".join(flagged) or ("No function this run changed scored over the codebase's limit, or this codebase"
-                                  " does not measure readability.")
+    """What the run changed that the readability and shape smells flagged (FR-149, FR-174): the latest finding of
+    each step that measured each, so a step sent back and done again is told once."""
+    latest = {(s.name, c["name"]): c for s in src.finished for c in s.checks or []
+              if c["name"] in ("readable", "shapes")}
+    flagged = [f"- {name}: {check['note']}" for (name, _), check in latest.items() if not check["passed"]]
+    return "\n".join(flagged) or ("No function this run changed scored over the codebase's limit or fits no accepted"
+                                  " shape, or this codebase measures neither.")
 
 
 def _operator_feedback(src):

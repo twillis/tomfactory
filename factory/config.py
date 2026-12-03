@@ -70,6 +70,10 @@ class TargetConfig:
     readability_report: str = _setting("", "the complexipy JSON report readability_command writes:"
                                        " each function's cognitive complexity")
     readability_limit: int = _setting(15, "a smell when a function a step changed scores over this")
+    shape_command: str = _setting("", "run, contained, after each step that writes code; writes shape_report; \"\" if"
+                                  " shapes are not checked (FR-174)")
+    shape_report: str = _setting("", "the JSON shape_command writes: each finding's path, name, line_start,"
+                                 " line_end and note")
     coverage_floor: float = _setting(0.0, "a smell when coverage after a run is below this percent; 0 for none")
     coverage_drop: float = _setting(0.0, "a smell when a run lowers coverage by more than this many points; 0 for none")
     probe_command: str = _setting("", "how a spike's probe is run, contained, {path} its file; \"\" means no spikes")
@@ -172,6 +176,10 @@ def tests_readable_argv(settings: TargetConfig) -> list[str]:
 
 def readability_argv(settings: TargetConfig) -> list[str]:
     return _argv(settings.readability_command)
+
+
+def shape_argv(settings: TargetConfig) -> list[str]:
+    return _argv(settings.shape_command)
 
 
 def generate_argv(settings: TargetConfig) -> list[str]:
