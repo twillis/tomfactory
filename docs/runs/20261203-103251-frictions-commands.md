@@ -1,6 +1,6 @@
-# Run 183
+# Run 183: accepted
 
-*A change run, started 2026-12-03 10:32 UTC.*
+*A change run, started 2026-12-03 10:32 UTC, took 64m 45s, an estimated $9.52 of agent time.*
 
 ## The request
 
@@ -317,3 +317,492 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 ## Where it conflicts with them
 
 - S8 asks each requirement's tests to fail first, but item 5 (answer after `--`, and `--file` as plain text) is behaviour the CLI already has. FR-173 therefore words it as documented behaviour, not a new MUST, and its tests are named as pinning existing behaviour; the requirement as a whole still has tests for its new duties.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- All five items, 4, 5, 6, 8 and 9, are built as the approved plan describes, and no hand-built file was changed.
+- Every planned test that needed new code failed before the build and passes after it. The answer tests pin behaviour the command already had, as the plan says. The full suite passes: 863 passed, 63 skipped.
+- Change README.md:298 at merge or in the next run: for a run restarted from the head, 'from where it stopped' is now untrue, and README.md is not a hand-built file.
+- Decide whether the S7 backlog entry is wanted. Today a prompt's input is left unnested only if its placeholder is fenced or has no heading above it, so raw check output in {{failure}} has its '# ' lines moved.
+- Optionally change factory/checks.py:498 (hand-built) to checkout.touched_since_base(), as the plan leaves to you.
+- Approval now also refuses a restart when untracked files are present. The plan intended this, as FR-125's 'nothing yet built'.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- README.md:298 still reads 'carry on a run that stopped as needs-me, from where it stopped'. For a run restarted from the head that is now untrue. The plan asked to reword README lines that say 'from the step it stopped at', and this line does not use those words, so it is a detail. A paragraph added just below it gives the new behaviour. The builder left the line 'for you' in the CHANGELOG, but README.md is not a hand-built file.
+- A note not taken into the plan, applied anyway: README.md:1099 ('redoes only the step it stopped at') was reworded alongside the resume help.
+- A note not taken into the plan, applied anyway: factory/outline.py's docstring says a '# ' line a test runner prints into unfenced check output is taken as a heading and moved.
+- A note not taken into the plan, applied anyway: the 'untracked file' resume case stops the run at baseline and writes the file itself, so only the untracked rule keeps it.
+- A note not taken into the plan, applied anyway: the 'another table' refusal test uses a valid .factory.toml (config.DEFAULT_FACTORY_TOML, cycle auto), not a malformed one.
+- A note not taken into the plan, applied anyway: tests/test_prompt_outline.py's docstring says only the cases that push a heading fail before the build and the rest guard the rule's limits (S8).
+- tests/test_prompt_outline.py has two cases the plan did not list: a section heading at level 3 ('### 1. The constitution') and '#173 is the card' (no space after '#', so not a heading).
+- The CLI-level watch check is its own test, test_watch_with_no_run_ends_with_the_holder_not_waiting_on_the_queued_run, not part of the parametrised test; it patches cli.time.sleep as planned.
+- docs/backlog.md has four entries beyond the two the plan names: take resume's route from workflow.after_wait; name '_state_at' once; make _codebase_moved span every restart (a note not taken, recorded rather than applied); let fill leave inputs that are not Markdown as they are.
+- The README's watch comment reads 'follow the run that holds the line as it happens', which adds 'as it happens' to the plan's wording.
+
+### Architect's warnings
+
+- factory/operations.py _moved_since_approval: take the carry-on step from workflow.after_wait('approve', dialogue_step, moved=True).step rather than dialogue_step.on_moved, so the moved route keeps its one home in workflow.
+- factory/driver.py _codebase_moved: span from the first restarted_from event to the last, since resume can now restart a run approval already restarted.
+
+### Architect's suggestions
+
+- factory/operations.py: name the state a step implies once (_state_at), used by _launch_at and resume, instead of computing it twice and re-reading the table for it.
+- factory/driver.py fill: let a step's entry mark inputs that are not Markdown (e.g. {{failure}}) so outline.nested leaves them as they are (S7).
+- factory/run_record.py render: nest the approved plan with outline.nested, as fill now does.
+- factory/cli.py watch: say, or refuse, when a named run is queued.
+- factory/checks.py:498 (hand-built): use checkout.touched_since_base().
+
+## What changed
+
+Adds a FR-173 entry to CHANGELOG.md under Unreleased, Changed, after FR-172. It has one sub-line for each built item: `factory watch` with no run follows the run that holds the line (a queued run only when named); `factory answer` takes an answer holding `--` after a separator, and `answer --file` takes one waiting question's answer as plain text (both already worked, now documented and pinned by tests); `factory status` shows an ended run's outcome; an embedded document's headings are pushed below the prompt's heading above its placeholder, with fenced code left alone (new `factory/outline.py`); and `factory resume` of an approved run that has built nothing restarts from the codebase's head when it has moved, re-checking the plan first (FR-125), and is refused where the head's settings give another table. Item 2 is not built. The operator notes give the factory's test record (863 passed, 63 skipped, 5 deselected, 1 warning in 235.05s), 206 test lines against a budget of 300, and a behaviour change: approval now also counts untracked files as built. Recorded smells are `factory/speckit.py:107` (128 characters), the change record's line 1 (195), and `cli.status` (cognitive complexity 17). Left for the operator: the optional `factory/checks.py:498` change to `touched_since_base()`, the README resume line that still reads "from where it stopped", and item 2 in `factory/tables.py`. Also noted: `{{failure}}` check output has its `# ` lines rewritten as headings, and a run restarted twice tells `recheck_plan` only of its last move; both are in `docs/backlog.md`.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: factory/speckit.py:107 (128), specs/001-near-loop-factory/changes/2026-12-02-frictions-from-runs-151-to-168.md:1 (195)
+- build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/cli.py:status (17)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `863 passed, 63 skipped, 5 deselected, 1 warning in 235.05s (0:03:55)`
+- Lines of tests this run added: 206; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 3; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: factory/speckit.py:107 (128), specs/001-near-loop-factory/changes/2026-12-02-frictions-from-runs-151-to-168.md:1 (195); build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/cli.py:status (17)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+.F.....................................................................F [ 65%]
+....F...........F.F.FFFF.........FFFFF                                   [100%]
+=================================== FAILURES ===================================
+_____ test_status_shows_an_ended_runs_outcome_over_its_unanswered_question _____
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7bc1e80fde50>
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_status_shows_an_ended_run0/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_status_shows_an_ended_run0/target')
+fake_notify = [('Run 1: plan ready — waiting for you', 'Add a greeting'), ('Run 1: a question for you', 'Should the greeting shout?'), ('Run 1: rejected', 'abandoned by operator')]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7bc1e88ef100>
+
+    @pytest.mark.fr("FR-173")
+    def test_status_shows_an_ended_runs_outcome_over_its_unanswered_question(capsys, home, target, fake_notify,
+                                                                             monkeypatch):
+        asks = {"envelope": {"question": "Should the greeting shout?"}}
+        unsure = {"envelope": {"answer": "The documents do not say.", "confident": "no"}}
+        monkeypatch.setattr(operations, "launch", in_process(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, asks, unsure])))
+        run = operations.approve(operations.request("Add a greeting", target).id)
+        assert run.state == "awaiting_approval"         # the build's question waits for the operator
+        assert run_cli(capsys, "abandon", str(run.id))[0] == 0
+        code, out = run_cli(capsys, "status")
+        line = next(line for line in out.splitlines() if line.split()[0] == str(run.id))
+>       assert code == 0 and "rejected" in line and "a question for you" not in line
+E       AssertionError: assert (0 == 0 and 'rejected' in '   1  a question for you                  Add a greeting')
+
+tests/test_cli.py:61: AssertionError
+_____ test_resume_of_an_unbuilt_approved_run_restarts_from_the_moved_head ______
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_resume_of_an_unbuilt_appr0/home')
+sprint = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_resume_of_an_unbuilt_appr0/target')
+fake_notify = [('Run 1: your agreement to plan version 1, proposed in round 1', 'Add a greeting'), ('Run 1: needs-me', 'stopped by operator')]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7bc1e81473f0>
+
+    @pytest.mark.fr("FR-173")
+    def test_resume_of_an_unbuilt_approved_run_restarts_from_the_moved_head(home, sprint, fake_notify, monkeypatch):
+        run = stopped(home, sprint, monkeypatch)
+        assert run.current_step == "baseline"
+        moved = git(commit_files(sprint, {"NOTES.md": "merged meanwhile\n"}), "rev-parse", "HEAD")
+        resumed = operations.resume(run.id)
+>       assert (resumed.base_commit, resumed.current_step) == (moved, "recheck_plan")
+E       AssertionError: assert ('d6b7c92249a...', 'baseline') == ('f1c32138172...recheck_plan')
+E         
+E         At index 0 diff: 'd6b7c92249aaf9ad1136877ef45cb7b366710106' != 'f1c321381723f2f1465d37f6f0aa3797439f8371'
+E         Use -v to get more diff
+
+tests/test_dialogue.py:600: AssertionError
+_ test_resume_is_refused_where_the_moved_heads_settings_give_the_run_another_table _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_resume_is_refused_where_t0/home')
+sprint = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_resume_is_refused_where_t0/target')
+fake_notify = [('Run 1: your agreement to plan version 1, proposed in round 1', 'Add a greeting'), ('Run 1: needs-me', 'stopped by operator')]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7bc1e853e890>
+
+    @pytest.mark.fr("FR-173")
+    def test_resume_is_refused_where_the_moved_heads_settings_give_the_run_another_table(home, sprint, fake_notify,
+                                                                                         monkeypatch):
+        run = stopped(home, sprint, monkeypatch)
+        commit_files(sprint, {".factory.toml": config.DEFAULT_FACTORY_TOML})     # cycle "auto": no recheck_plan
+>       with pytest.raises(Refused, match="another table"):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_dialogue.py:633: Failed
+_ test_an_embedded_documents_headings_sit_below_its_section[# T\n\n## The approved plan\n\n{{plan}}-# Plan\n## Part-### Plan\n#### Part] _
+
+prompt = '# T\n\n## The approved plan\n\n{{plan}}', document = '# Plan\n## Part'
+shown = '### Plan\n#### Part'
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("prompt, document, shown", [
+        (PROMPT, "# Plan\n## Part", "### Plan\n#### Part"),
+        (PROMPT, "### Plan\n#### Part", "### Plan\n#### Part"),                     # already below its section
+        ("### 1. The constitution\n\n{{plan}}", "## A\n### B", "#### A\n##### B"),  # its top level is not always 1
+        ("{{plan}}", "# Plan", "# Plan"),                                            # no heading above the placeholder
+        (PROMPT, "# Plan\n```\n# a comment\n```\n## After", "### Plan\n```\n# a comment\n```\n#### After"),
+        (PROMPT, "# Plan\n```\n~~~\n# a comment\n```", "### Plan\n```\n~~~\n# a comment\n```"),   # ~~~ does not close ```
+        (PROMPT, "# Plan\n##### Deep", "### Plan\n###### Deep"),                    # Markdown has no level 7
+        (PROMPT, "# Plan\n#173 is the card", "### Plan\n#173 is the card"),          # no space: not a heading
+        (PROMPT, "Just words, with no headings.", "Just words, with no headings."),
+        (FENCED, "# not a heading", "# not a heading"),                              # the placeholder is inside a fence
+        (PROMPT, "  \n", "(none)"),
+    ])
+    def test_an_embedded_documents_headings_sit_below_its_section(prompt, document, shown):
+>       assert driver.fill(prompt, {"plan": document}) == prompt.replace("{{plan}}", shown)
+E       AssertionError: assert '# T\n\n## Th...Plan\n## Part' == '# T\n\n## Th...an\n#### Part'
+E         
+E           # T
+E           
+E           ## The approved plan
+E           
+E         - ### Plan
+E         ?  --...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_prompt_outline.py:29: AssertionError
+_ test_an_embedded_documents_headings_sit_below_its_section[### 1. The constitution\n\n{{plan}}-## A\n### B-#### A\n##### B] _
+
+prompt = '### 1. The constitution\n\n{{plan}}', document = '## A\n### B'
+shown = '#### A\n##### B'
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("prompt, document, shown", [
+        (PROMPT, "# Plan\n## Part", "### Plan\n#### Part"),
+        (PROMP
+… 93 lines left out …
+n\n{{plan}}-# Plan\n##### Deep-### Plan\n###### Deep] _
+
+prompt = '# T\n\n## The approved plan\n\n{{plan}}'
+document = '# Plan\n##### Deep', shown = '### Plan\n###### Deep'
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("prompt, document, shown", [
+        (PROMPT, "# Plan\n## Part", "### Plan\n#### Part"),
+        (PROMPT, "### Plan\n#### Part", "### Plan\n#### Part"),                     # already below its section
+        ("### 1. The constitution\n\n{{plan}}", "## A\n### B", "#### A\n##### B"),  # its top level is not always 1
+        ("{{plan}}", "# Plan", "# Plan"),                                            # no heading above the placeholder
+        (PROMPT, "# Plan\n```\n# a comment\n```\n## After", "### Plan\n```\n# a comment\n```\n#### After"),
+        (PROMPT, "# Plan\n```\n~~~\n# a comment\n```", "### Plan\n```\n~~~\n# a comment\n```"),   # ~~~ does not close ```
+        (PROMPT, "# Plan\n##### Deep", "### Plan\n###### Deep"),                    # Markdown has no level 7
+        (PROMPT, "# Plan\n#173 is the card", "### Plan\n#173 is the card"),          # no space: not a heading
+        (PROMPT, "Just words, with no headings.", "Just words, with no headings."),
+        (FENCED, "# not a heading", "# not a heading"),                              # the placeholder is inside a fence
+        (PROMPT, "  \n", "(none)"),
+    ])
+    def test_an_embedded_documents_headings_sit_below_its_section(prompt, document, shown):
+>       assert driver.fill(prompt, {"plan": document}) == prompt.replace("{{plan}}", shown)
+E       AssertionError: assert '# T\n\n## Th...n\n##### Deep' == '# T\n\n## Th...\n###### Deep'
+E         
+E           # T
+E           
+E           ## The approved plan
+E           
+E         - ### Plan
+E         ?  --...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_prompt_outline.py:29: AssertionError
+_ test_an_embedded_documents_headings_sit_below_its_section[# T\n\n## The approved plan\n\n{{plan}}-# Plan\n#173 is the card-### Plan\n#173 is the card] _
+
+prompt = '# T\n\n## The approved plan\n\n{{plan}}'
+document = '# Plan\n#173 is the card', shown = '### Plan\n#173 is the card'
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("prompt, document, shown", [
+        (PROMPT, "# Plan\n## Part", "### Plan\n#### Part"),
+        (PROMPT, "### Plan\n#### Part", "### Plan\n#### Part"),                     # already below its section
+        ("### 1. The constitution\n\n{{plan}}", "## A\n### B", "#### A\n##### B"),  # its top level is not always 1
+        ("{{plan}}", "# Plan", "# Plan"),                                            # no heading above the placeholder
+        (PROMPT, "# Plan\n```\n# a comment\n```\n## After", "### Plan\n```\n# a comment\n```\n#### After"),
+        (PROMPT, "# Plan\n```\n~~~\n# a comment\n```", "### Plan\n```\n~~~\n# a comment\n```"),   # ~~~ does not close ```
+        (PROMPT, "# Plan\n##### Deep", "### Plan\n###### Deep"),                    # Markdown has no level 7
+        (PROMPT, "# Plan\n#173 is the card", "### Plan\n#173 is the card"),          # no space: not a heading
+        (PROMPT, "Just words, with no headings.", "Just words, with no headings."),
+        (FENCED, "# not a heading", "# not a heading"),                              # the placeholder is inside a fence
+        (PROMPT, "  \n", "(none)"),
+    ])
+    def test_an_embedded_documents_headings_sit_below_its_section(prompt, document, shown):
+>       assert driver.fill(prompt, {"plan": document}) == prompt.replace("{{plan}}", shown)
+E       AssertionError: assert '# T\n\n## Th...3 is the card' == '# T\n\n## Th...3 is the card'
+E         
+E           # T
+E           
+E           ## The approved plan
+E           
+E         - ### Plan
+E         ?  --
+E         + # Plan
+E           #173 is the card
+
+tests/test_prompt_outline.py:29: AssertionError
+_ test_watch_with_no_run_follows_the_run_that_holds_the_line[open_and_waiting-True] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows0/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows0/target')
+fake_notify = [('Run 1: plan ready — waiting for you', 'Create a hello page')]
+holder = <function open_and_waiting at 0x7bc1e873d170>, queued_behind = True
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("holder, queued_behind", [
+        (open_and_waiting, True),
+        (ended_needing_you, True),
+        (accepted_not_merged, True),
+        (nothing_holds_the_line, False),        # nothing holds it and nothing waits: the most recent run
+    ])
+    def test_watch_with_no_run_follows_the_run_that_holds_the_line(home, target, fake_notify, holder, queued_behind):
+        expected = holder(home, target)
+        if queued_behind:
+            assert operations.request("Run 9, newer: queued behind it", target).state == "queued"
+>       assert operations.watched().id == expected.id
+               ^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'factory.operations' has no attribute 'watched'
+
+tests/test_queue.py:133: AttributeError
+_ test_watch_with_no_run_follows_the_run_that_holds_the_line[ended_needing_you-True] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows1/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows1/target')
+fake_notify = [('Run 1: plan ready — waiting for you', 'Create a hello page'), ('Run 1: needs-me', 'interrupted')]
+holder = <function ended_needing_you at 0x7bc1e873d220>, queued_behind = True
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("holder, queued_behind", [
+        (open_and_waiting, True),
+        (ended_needing_you, True),
+        (accepted_not_merged, True),
+        (nothing_holds_the_line, False),        # nothing holds it and nothing waits: the most recent run
+    ])
+    def test_watch_with_no_run_follows_the_run_that_holds_the_line(home, target, fake_notify, holder, queued_behind):
+        expected = holder(home, target)
+        if queued_behind:
+            assert operations.request("Run 9, newer: queued behind it", target).state == "queued"
+>       assert operations.watched().id == expected.id
+               ^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'factory.operations' has no attribute 'watched'
+
+tests/test_queue.py:133: AttributeError
+_ test_watch_with_no_run_follows_the_run_that_holds_the_line[accepted_not_merged-True] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows2/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows2/target')
+fake_notify = [('Run 1: plan ready — waiting for you', 'Create a hello page'), ('Run 1: accepted', 'the tests pass and the review found the result matches the request, the plan and the ideals')]
+holder = <function accepted_not_merged at 0x7bc1e873d2d0>, queued_behind = True
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("holder, queued_behind", [
+        (open_and_waiting, True),
+        (ended_needing_you, True),
+        (accepted_not_merged, True),
+        (nothing_holds_the_line, False),        # nothing holds it and nothing waits: the most recent run
+    ])
+    def test_watch_with_no_run_follows_the_run_that_holds_the_line(home, target, fake_notify, holder, queued_behind):
+        expected = holder(home, target)
+        if queued_behind:
+            assert operations.request("Run 9, newer: queued behind it", target).state == "queued"
+>       assert operations.watched().id == expected.id
+               ^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'factory.operations' has no attribute 'watched'
+
+tests/test_queue.py:133: AttributeError
+_ test_watch_with_no_run_follows_the_run_that_holds_the_line[nothing_holds_the_line-False] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows3/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_follows3/target')
+fake_notify = [('Run 1: plan ready — waiting for you', 'Create a hello page'), ('Run 1: rejected', 'abandoned by operator'), ('Run 2: plan ready — waiting for you', 'Run 2, second: another thing'), ('Run 2: rejected', 'abandoned by operator')]
+holder = <function nothing_holds_the_line at 0x7bc1e873d380>
+queued_behind = False
+
+    @pytest.mark.fr("FR-173")
+    @pytest.mark.parametrize("holder, queued_behind", [
+        (open_and_waiting, True),
+        (ended_needing_you, True),
+        (accepted_not_merged, True),
+        (nothing_holds_the_line, False),        # nothing holds it and nothing waits: the most recent run
+    ])
+    def test_watch_with_no_run_follows_the_run_that_holds_the_line(home, target, fake_notify, holder, queued_behind):
+        expected = holder(home, target)
+        if queued_behind:
+            assert operations.request("Run 9, newer: queued behind it", target).state == "queued"
+>       assert operations.watched().id == expected.id
+               ^^^^^^^^^^^^^^^^^^
+E       AttributeError: module 'factory.operations' has no attribute 'watched'
+
+tests/test_queue.py:133: AttributeError
+__ test_watch_with_no_run_ends_with_the_holder_not_waiting_on_the_queued_run ___
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_ends_wi0/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_watch_with_no_run_ends_wi0/target')
+fake_notify = [('Run 1: plan ready — waiting for you', 'Create a hello page'), ('Run 1: needs-me', 'interrupted')]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7bc1e8581b00>
+capsys = <_pytest.capture.CaptureFixture object at 0x7bc1e83e0aa0>
+
+    @pytest.mark.fr("FR-173")
+    def test_watch_with_no_run_ends_with_the_holder_not_waiting_on_the_queued_run(home, target, fake_notify,
+                                                                                 monkeypatch, capsys):
+        held = ended_needing_you(home, target)
+        operations.request("Run 2, second: another thing", target)
+        naps = []
+    
+        def sleep(seconds):     # three hours of watchers on 2026-12-01; here, a few naps and the test fails
+            naps.append(seconds)
+            if len(naps) > 3:
+                raise AssertionError("factory watch is waiting on a run that has not started")
+    
+        monkeypatch.setattr(cli.time, "sleep", sleep)
+        capsys.readouterr()
+>       assert cli.main(["watch"]) == 0
+               ^^^^^^^^^^^^^^^^^^^
+
+tests/test_queue.py:150: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+factory/cli.py:27: in main
+    return args.run(args) or 0
+           ^^^^^^^^^^^^^^
+factory/cli.py:323: in watch
+    time.sleep(1)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+seconds = 1
+
+    def sleep(seconds):     # three hours of watchers on 2026-12-01; here, a few naps and the test fails
+        naps.append(seconds)
+        if len(naps) > 3:
+>           raise AssertionError("factory watch is waiting on a run that has not started")
+E           AssertionError: factory watch is waiting on a run that has not started
+
+tests/test_queue.py:146: AssertionError
+----------------------------- Captured stdout call -----------------------------
+11:27:57  run_state   queued
+=========================== short test summary info ============================
+FAILED tests/test_cli.py::test_status_shows_an_ended_runs_outcome_over_its_unanswered_question
+FAILED tests/test_dialogue.py::test_resume_of_an_unbuilt_approved_run_restarts_from_the_moved_head
+FAILED tests/test_dialogue.py::test_resume_is_refused_where_the_moved_heads_settings_give_the_run_another_table
+FAILED tests/test_prompt_outline.py::test_an_embedded_documents_headings_sit_below_its_section[# T\n\n## The approved plan\n\n{{plan}}-# Plan\n## Part-### Plan\n#### Part]
+FAILED tests/test_prompt_outline.py::test_an_embedded_documents_headings_sit_below_its_section[### 1. The constitution\n\n{{plan}}-## A\n### B-#### A\n##### B]
+FAILED tests/test_prompt_outline.py::test_an_embedded_documents_headings_sit_below_its_section[# T\n\n## The approved plan\n\n{{plan}}-# Plan\n```\n# a comment\n```\n## After-### Plan\n```\n# a comment\n```\n#### After]
+FAILED tests/test_prompt_outline.py::test_an_embedded_documents_headings_sit_below_its_section[# T\n\n## The approved plan\n\n{{plan}}-# Plan\n```\n~~~\n# a comment\n```-### Plan\n```\n~~~\n# a comment\n```]
+FAILED tests/test_prompt_outline.py::test_an_embedded_documents_headings_sit_below_its_section[# T\n\n## The approved plan\n\n{{plan}}-# Plan\n##### Deep-### Plan\n###### Deep]
+FAILED tests/test_prompt_outline.py::test_an_embedded_documents_headings_sit_below_its_section[# T\n\n## The approved plan\n\n{{plan}}-# Plan\n#173 is the card-### Plan\n#173 is the card]
+FAILED tests/test_queue.py::test_watch_with_no_run_follows_the_run_that_holds_the_line[open_and_waiting-True]
+FAILED tests/test_queue.py::test_watch_with_no_run_follows_the_run_that_holds_the_line[ended_needing_you-True]
+FAILED tests/test_queue.py::test_watch_with_no_run_follows_the_run_that_holds_the_line[accepted_not_merged-True]
+FAILED tests/test_queue.py::test_watch_with_no_run_follows_the_run_that_holds_the_line[nothing_holds_the_line-False]
+FAILED tests/test_queue.py::test_watch_with_no_run_ends_with_the_holder_not_waiting_on_the_queued_run
+14 failed, 96 passed in 31.23s
+```
+
+### After the build
+
+```text
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+........................................................................ [ 31%]
+........................................................................ [ 38%]
+........................................................................ [ 46%]
+....................................ssss................................ [ 54%]
+....sssssssssssssssssssssssssssssssssssssssssssssssssssssssssss......... [ 62%]
+........................................................................ [ 69%]
+........................................................................ [ 77%]
+........................................................................ [ 85%]
+........................................................................ [ 93%]
+..............................................................           [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/183/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 5388 non-blank lines; 16 of its 462 functions have a cognitive complexity over 15, the highest: factory/tables.py:overridden (42), factory/driver.py:verify (41), factory/driver.py:advance (36), factory/operations.py:stages (32), factory/workflow.py:next_step (31), factory/cli.py:show (28), factory/dialogue.py:transcript (22), factory/driver.py:run_step (21), factory/run_record.py:render (21), factory/dialogue.py:close_round (20)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+863 passed, 63 skipped, 5 deselected, 1 warning in 235.05s (0:03:55)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.7 | $0.35 |
+| dialogue_planner | 1 | standard | passed | 3.7 | $1.37 |
+| dialogue_architect | 1 | standard | passed | 1.6 | $0.58 |
+| dialogue_check | 1 | standard | passed | 2.3 | $0.96 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.12 |
+| dialogue_planner | 2 | standard | passed | 1.8 | $0.54 |
+| dialogue_architect | 2 | standard | passed | 1.1 | $0.51 |
+| dialogue_check | 2 | standard | passed | 2.6 | $1.03 |
+| baseline | 1 | - | passed | 3.8 | $0.00 |
+| write_tests | 1 | standard | passed | 4.0 | $1.47 |
+| red | 1 | - | passed | 0.5 | $0.00 |
+| build | 1 | standard | passed | 2.3 | $1.41 |
+| test | 1 | - | passed | 3.9 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.8 | $0.62 |
+| document | 1 | light | passed | 0.5 | $0.01 |
+| converge | 1 | standard | passed | 1.1 | $0.54 |
+| retro | 1 | light | passed | 1.0 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 32.0 minutes of steps, $9.52.
+Waiting for the operator, and between steps: 0.6 minutes.
+The dialogue's speakers: $5.45 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `dca04c3 Plan: FR-173: the frictions in the factory's commands and its driver`
+- `168d6dc Tests: Tests for FR-173. `operations.watched()` and `factory watch`…`
+- `11112f5 Build: Built FR-173 items 4, 5, 6, 8 and 9. `factory watch` with no…`
+- `a000a77 Backlog: A sound change that mostly gives shared rules one home…`
+- `5544256 Docs: Adds a FR-173 entry to CHANGELOG.md under Unreleased, Changed…`
+- `024e2cd Retro: Five factory-friction items were built as planned and the full…`
