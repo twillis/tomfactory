@@ -182,6 +182,9 @@ written").
 - Name the feature files the run brings to life in the request's text; there is no factory option for it (his "b",
   2026-12-03: until several are in flight at once). At merge, run them with `pytest --gherkin-terminal-reporter -v`
   and show him the scenario lines.
+- The final review checks that each Then step the run binds asserts what its sentence says (FR-175). In a plain or
+  tidy run it rejects, and the work goes back. In a sprint or spec kit run, converge reports it in its reasons, at
+  the end of the run's record: read those before merging, beside the scenario lines.
 
 ## A spike
 
