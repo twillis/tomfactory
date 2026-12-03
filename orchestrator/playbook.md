@@ -194,6 +194,7 @@ written").
 - The documenter cannot write tomfactory's README (outside `docs_paths`): add what a run leaves for it at merge.
 - Do not edit the factory's main while a factory run is open: its plan goes stale.
 - Say what was not taken from a retro, and why.
+- Do not commit the factory or the target unless he says so.
 
 ## Recording his rulings
 
