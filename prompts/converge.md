@@ -52,6 +52,27 @@ what was approved into one of these:
 - **A broken ideal**: a rule of the codebase's constitution or the operator's ideals that the
   result breaks. Report it; it does not stop the run.
 
+## Acceptance scenarios
+
+A Then step whose function asserts less than its sentence is outside the four kinds under 'How to judge': do not
+sort it into any of them, and in particular not into 'An implementation detail'. It is a step proving less than
+it says, not a broken ideal: do not list it under `ideals_broken` for that alone.
+
+- A codebase's hand-built files, listed under `hand_built` in `.factory.toml` at the checkout's root, are its
+  operator's. A feature file among them is the operator's specification, in Gherkin.
+- If there is no `.factory.toml`, or it lists no hand-built files, there are no operator scenarios and nothing to
+  judge here. This silence is safe. Do not treat other feature files as the operator's.
+- Where the diff adds or changes a function bound to a Then step of a scenario in a hand-built feature file (with
+  pytest-bdd's `@then`, for one), read that feature file from the checkout.
+- Where the binding's sentence holds parameters (`parsers.parse`, a regular expression), match it against the
+  step's sentence with its parameters filled in.
+
+For each such Then step whose function asserts less than its sentence claims (a weaker comparison, a different
+thing read, or nothing), put in `reasons` a sentence naming the Then step and saying what its sentence claims that
+the function does not assert, as a finding for the operator at merge. It is not unbuilt work: the glue is under
+the test paths, which the code writer may not change. It does not change the verdict. Given and When steps are not
+judged here.
+
 ## Smells
 
 The factory measures line length and the lines of tests a run adds itself, and reports what it finds as smells in the run's record. A line over the codebase's length, or tests over its budget, is not a reason to reject, and not unbuilt work, even where the request asks for them.

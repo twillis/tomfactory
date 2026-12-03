@@ -428,6 +428,16 @@ def test_the_judges_are_told_a_smell_is_no_reason_to_reject():
         assert "smell" in text.lower() and "not a reason to reject" in text
 
 
+@pytest.mark.fr("FR-175")
+@pytest.mark.parametrize("step, outcome", [("review", "reject"), ("converge", "not unbuilt work")])
+def test_the_final_review_judges_the_glue_of_the_operators_then_steps(step, outcome):
+    text = (config.PROMPTS_DIR / f"{step}.md").read_text()
+    assert "## Acceptance scenarios" in text, step
+    section = text.split("## Acceptance scenarios", 1)[1].split("\n## ", 1)[0]
+    for phrase in ("hand_built", ".factory.toml", "Then step", "not assert", "not a broken ideal", outcome):
+        assert phrase in section, (step, phrase)
+
+
 @pytest.mark.fr("FR-066")
 def test_a_review_that_rejects_a_tidy_sends_it_back_with_its_reasons(home, tmp_path, fake_notify):
     """Found on a real run: a precise, fixable review ended a 36-minute tidy instead of guiding a second attempt."""
