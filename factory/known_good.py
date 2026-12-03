@@ -147,7 +147,8 @@ target = operations.init_target(scratch)
 settings = (target / ".factory.toml").read_text().replace('cycle = "auto"', 'cycle = "sprint"')
 (target / ".factory.toml").write_text(settings)
 import subprocess
-subprocess.run(["git", "commit", "-qam", "sprint"], cwd=target, check=True)
+subprocess.run(["git", "-c", "user.name=canary", "-c", "user.email=canary@localhost", "commit", "-qam", "sprint"],
+               cwd=target, check=True)
 run = operations.request("Add a greeting", target)
 deadline = time.monotonic() + float(sys.argv[2])
 while time.monotonic() < deadline:

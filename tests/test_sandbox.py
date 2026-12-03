@@ -16,6 +16,10 @@ from factory.workflow import Step
 from factory.workspace import Workspace
 from tests.conftest import git, record, script
 
+# These test bubblewrap itself, which this machine will not nest: inside the factory's own sandbox (the factory
+# working on itself), they cannot run, and sandbox.py is hand-built, so no such run can change what they test.
+pytestmark = pytest.mark.skipif(sandbox.already_contained(), reason="already contained: bubblewrap cannot be nested")
+
 PROBE = pathlib.Path(__file__).parent / "fixtures" / "probe" / "test_probe.py"
 MARKER = "tomfactory-escape-probe"
 CAPABILITIES = ["read the operator's private keys", "read the factory's records", "read the factory's code",
