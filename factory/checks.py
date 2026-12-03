@@ -553,10 +553,12 @@ def _already_true(ctx) -> list[str]:
 
 
 def _unnamed(holding, named) -> list[str]:
-    """The holding tests no entry of `named` names: an entry names a test by its full id, its name, or its name
-    without the parameters (so `test_x` names every `test_x[...]`)."""
+    """The holding tests no entry of `named` names: an entry names a test by its full id, as the report spells it or
+    as pytest does (`tests/test_x.py::test_y`), its name, or its name without the parameters (so `test_x` names every
+    `test_x[...]`)."""
     def names(test, entry):
         name = test.rsplit("::", 1)[-1]
+        entry = entry.replace(".py::", "::").replace("/", ".")
         return entry in (test, name, name.split("[", 1)[0]) or test.endswith("::" + entry)
     return [test for test in holding if not any(entry and names(test, entry) for entry in named)]
 

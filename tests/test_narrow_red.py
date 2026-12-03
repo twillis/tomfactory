@@ -195,6 +195,7 @@ PINNED = "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_pin
     (MIXED, ["test_new_already_holds"], True, "fail"),
     (MIXED, [{"test": "test_new_already_holds", "why": "the plan pins it"}], True, "fail"),
     (MIXED, ["tests.test_new::test_new_already_holds"], True, "fail"),
+    (MIXED, ["tests/test_new.py::test_new_already_holds"], True, "fail"),
     # A name without its parameters names every case of a parametrised test; another name names nothing here.
     ({"tests/test_new.py": PINNED}, ["test_pins"], True, "fail"),
     ({"tests/test_new.py": PINNED}, ["test_pin"], False, "test_pins[1]"),
