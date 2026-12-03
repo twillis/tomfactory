@@ -35,3 +35,20 @@ an archetype for classes?"; then "over modules we have architecture layers. whic
 
 **Before building:** tighten the heuristics (tell a dict's `.get` from a gateway read; read annotated locals); have the
 operator name the first catalog from the probe's clusters; consider `import-linter` for the layer rules.
+
+**The first catalog, named by the operator one question at a time (2026-12-03):**
+
+- **Functions ("a"):** pure transform, builder, query, predicate, command, guard (raises or returns nothing; the
+  `_refuse_*` family), and "write, then return what was written" (the gateway's create and update): command-query
+  separation with one sanctioned exception. A function that fits none is flagged for the architect, never blocked.
+  On bttr_erp 2026-12-03 the probe counts 1,462 functions: pure 560, builder 278, query 249, no return and no I/O
+  121, predicate 120, command 72, write and return 62.
+- **Classes ("a"):** value (frozen record; pure methods only), extension (overrides a base's hooks; its methods
+  follow the base), service (holds the I/O), exception, marker subclass, enum, interface. Flagged: a value with I/O
+  methods (12 on bttr_erp: `Declared`, `Block`, `Section`, `PublicTable`, ...), and a mutable record (4: legitimate
+  as a local accumulator, worth a glance). On bttr_erp 2026-12-03 the probe counts 190 classes.
+- **Layers ("a"):** the edge (web, commands, the designer) → control → repo → catalog, each importing only
+  downward; **shared facts** (`labels`, `documents`, `number_series`, `record_history`, `settings`, the `*_text`
+  helpers) a named layer any layer may read and which imports nothing above itself; web may read repo's vocabulary
+  (refusals, row types) but not call the gateway past control. Flagged today: `form_read` and `public` (they import
+  control and repo, so they are control), and web's calls to the gateway.
