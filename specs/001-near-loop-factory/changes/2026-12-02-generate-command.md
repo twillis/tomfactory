@@ -1,4 +1,4 @@
-# Change record: a codebase's own generate command (proposed 2026-12-02, not built)
+# Change record: a codebase's own generate command (proposed 2026-12-02; its question decided the same day)
 
 Proposed by the orchestrator, to be built test first when no run is open. The evidence is bttr_realestate's run 164
 (RE1). The app's tables are declared in `estate/declaration.yaml`, and bttr_erp's designer
@@ -41,6 +41,11 @@ generate_outputs = ["estate/migrations/"]
 
 A Django codebase would name `makemigrations`, a protobuf one `protoc`, and bttr_erp itself and bttr_library nothing.
 
-**Open for the operator before it is built:** whether a generated file may still be edited by hand after generation
-(bttr's designer leaves an edited file alone on a rerun, so a hand-written platform-row INSERT inside a generated file
-survives), and so whether `generate_outputs` is "only the generator writes here" or "the generator runs here first".
+**Decided by the operator, 2026-12-02 ("a"):** a generated file may still be edited by hand after generation.
+`generate_outputs` means "the generator runs here first", not "only the generator writes here": bttr's designer
+leaves an edited file alone on a rerun, so a hand-written platform-row INSERT inside a generated migration survives,
+and an agent may make such an edit where the codebase's docs allow it; the step's usual checks judge it. A change the
+*generator* makes outside `generate_outputs` is still undone, and fails the step as a guard.
+
+**How it is built:** through the factory, as its first request on itself (spec 007). Any part that must change a
+`hand_built` file (tomfactory's `.factory.toml`) is named by the plan and left to the operator's hands.
