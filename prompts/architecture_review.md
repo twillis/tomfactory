@@ -34,17 +34,20 @@ the run that answered it (this run is `{{run_name}}`). Leave every other line of
 is: do not reorder, reword or reformat them. Never rewrite either file whole; an
 entry answered in part stays, saying what is left. No later step will close one you leave.
 
-## Functions this change made that may be hard to follow
+## What this change made that may be hard to follow, or fits no accepted shape
 
-The factory measured the cognitive complexity of each function this run added or changed, and
-these score over the codebase's limit:
+The factory measured what this run added or changed: each function's cognitive complexity against
+the codebase's limit, and, where the codebase checks them, each function, class and import against
+the shapes it accepts (its own catalog, named by the operator). These were flagged:
 
 {{readability}}
 
-A score is a flag, not a verdict: judge whether each one reads poorly. A flat dispatch can score
-high and read fine; a dense one-liner can score low and read badly. One you find hard to follow
-is a backlog entry: the file, the function, and what makes it hard to read, for a later tidy. Say
-in your reply which you looked at and why you left any you did not add.
+A flag is not a verdict: judge each one. A flat dispatch can score high and read fine; a dense
+one-liner can score low and read badly. A shape flag means the code fits none of the accepted
+shapes: either it is a shape the catalog has not named yet (say so, as a suggestion for the
+operator to name or refuse), or it mixes two (a value that does I/O, an import that skips a layer).
+One you find wanting is a backlog entry: the file, the name, and what is wrong with it, for a later
+tidy. Say in your reply which you looked at and why you left any you did not add.
 
 ## What to produce
 

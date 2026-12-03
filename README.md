@@ -756,6 +756,22 @@ complexipy (in the dev group) and reports, as a warning in pytest's summary, its
 and its functions over 15. It never fails for them: a line limit raised four times in two days
 stopped nothing, and the operator's first ideal is code a newcomer can follow, not less of it.
 
+
+### Shapes: code that fits none of the codebase's accepted shapes
+
+A codebase may keep a catalog of the shapes its code takes (functions: a pure transform, a query, a
+command, a guard; classes: a value, a service; and its layers, each importing only downward) and a
+command that checks its code against it. The factory knows no shapes: it runs the command after each
+step that writes code, contained as the tests are, and reports the findings that touch a line the
+step added, as a smell for the architect to judge, never a reason to stop (FR-174):
+
+```toml
+shape_command = ".venv/bin/python scripts/shapes.py shapes.json"
+shape_report = "shapes.json"     # a JSON list: path, name, line_start, line_end, note
+```
+
+The catalog is the operator's: a new shape the architect finds is a suggestion to name it, or to
+refuse it, never a silent drift.
 ### A project's own settings for its steps
 
 A codebase may tune the steps it already has, in its `.factory.toml`, without changing the

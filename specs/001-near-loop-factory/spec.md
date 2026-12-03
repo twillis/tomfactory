@@ -393,6 +393,7 @@ The factory is a proof of concept whose purpose is for the operator to see it wo
 
   *(Added 2026-12-03, from the change record: run 166's status, run 170's step 3089, run 180's resume, and the
   watchers of 2026-12-01.)*
+- **FR-174**: A codebase MAY name, in its committed settings, a `shape_command` that checks its code against the shapes it accepts (its own catalog: of functions, classes and layers, named by its operator) and writes `shape_report`, a JSON list of findings, each with a path, a name, a first and last line, and a note. After each step that writes code the factory MUST run it, contained as the tests are, read the report and remove it, and report as a smell, never a reason to send work back, the findings that hold a line the step added; the architect MUST be given them to judge, with the readability flags (FR-149). A report the factory cannot read is said, as a smell. The factory knows no shapes. Hand-built with its check (spec 007; the operator's "a", 2026-12-03).
 - **FR-082**: A codebase MAY state its own ideals in a committed file, `IDEALS.md`. Where it does, every run on it is held to those, read from the commit the run starts at, in place of the operator's personal ideals; and no step may change that file except as the operator's own commit.
 
 **Resuming**
