@@ -64,3 +64,8 @@ requirement number, and pastes a carried-over plan in whole rather than naming i
 Not proposed: cutting a gate. The full suite still runs at baseline and after the build; it now takes about two
 minutes on bttr_erp because the target's own test command runs on eight workers (bttr_erp's `.factory.toml`, 2026-12-01),
 which needed no factory change.
+
+**Built, 2026-12-03:** items 1, 3, 7 and 10 to 16 by run 182 (FR-172); items 4, 5, 6, 8 and 9 by run 183 (FR-173),
+both through the factory. **Deferred:** item 2. Telling "a different failure than at the last mend" apart needs each
+test's failure message kept per defect report, which touches the records, the driver and `workflow.py` (hand-built):
+a design, not a hand edit. It has cost one run (7e).
