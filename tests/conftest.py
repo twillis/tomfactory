@@ -8,7 +8,7 @@ collect_ignore_glob = ["fixtures/*"]     # files copied into target codebases, n
 
 import pytest
 
-from factory import config, operations, own_files, records, workspace
+from factory import config, operations, own_files, records, sandbox, workspace
 from factory.store import open_store
 from tests.fake_agent import FakeAgent
 
@@ -22,6 +22,10 @@ def _keep_monkeypatch(monkeypatch, tmp_path_factory):
     global _patch
     _patch = monkeypatch
     monkeypatch.setenv("TOMFACTORY_HOME", str(tmp_path_factory.mktemp("factory-home")))
+    if sandbox.already_contained():     # contained, git has no identity of the operator's; the lowest-ranked config
+        identity = tmp_path_factory.mktemp("git") / "config"
+        identity.write_text("[user]\n\tname = Test Operator\n\temail = operator@example.invalid\n")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(identity))
 
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

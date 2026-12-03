@@ -84,6 +84,8 @@ def _codebase(path) -> Path:
 @functools.cache
 def available() -> tuple[bool, str]:
     """Whether containment works here, by a trial run. Checked once per process."""
+    if already_contained():
+        return True, "already contained, by the factory's own sandbox"
     if not shutil.which("bwrap"):
         return False, "bubblewrap (bwrap) is not installed; install it with: sudo apt install bubblewrap"
     with tempfile.TemporaryDirectory() as trial:
