@@ -152,3 +152,35 @@ def test_the_tiny_run_fails_a_factory_that_cannot_run(tmp_path):
     operations_py.write_text("raise ImportError('a broken merge')\n" + operations_py.read_text())
     outcome = known_good.run_tiny(broken)
     assert not outcome.passed and "a broken merge" in outcome.said
+
+
+# ---- the generator's guard, hand-built ahead of the generate command (FR-170) ----
+
+def generated(names, outputs=("migrations/",), hand_built=()):
+    settings = config.TargetConfig(generate_outputs=outputs, hand_built=hand_built)
+    return checks.generated_inside(checks.CheckContext(run=None, step=None, checkout=None, target_config=settings,
+                                                       changed=set(), envelope=None, before="", generated=set(names)))
+
+
+@pytest.mark.fr("FR-170")
+@pytest.mark.parametrize("names, passed", [
+    (set(), True),                                                    # no generator ran
+    ({"migrations/0001.up.sql", "migrations/last-generated.yaml"}, True),
+    ({"migrations/0001.up.sql", "app/models.py"}, False),
+    ({".factory.toml"}, False),
+], ids=["nothing generated", "inside its outputs", "one outside", "the settings"])
+def test_the_generator_may_change_its_outputs_only(names, passed):
+    result = generated(names, outputs=("migrations/", ".factory.toml"))
+    assert result.passed is passed
+    assert passed or ("app/models.py" in result.note or ".factory.toml" in result.note)
+
+
+@pytest.mark.fr("FR-170")
+def test_a_hand_built_file_is_out_of_the_generators_reach_even_inside_its_outputs():
+    result = generated({"migrations/guard.sql"}, hand_built=("migrations/guard.sql",))
+    assert not result.passed and "migrations/guard.sql" in result.note
+
+
+@pytest.mark.fr("FR-170")
+def test_the_guard_is_applied_to_every_step():
+    assert "generated_inside" in checks.ALWAYS
