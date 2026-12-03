@@ -169,6 +169,20 @@ written").
   what was deferred and to which run. Where the record has a "Coverage" line (FR-110), put it in
   the merge message's body.
 
+## Acceptance scenarios (Gherkin)
+
+- A codebase's scenarios are its operator's executable specification, in `features/*.feature`, listed in its
+  `hand_built` so no run changes them; a run writes only their pytest-bdd glue under `tests/` (bttr_realestate's
+  RE5, 2026-12-03, the pilot).
+- Refine a change by writing its scenarios with him first, one question at a time; then measure each Then against
+  the running app before the request: a scenario that does not hold yet is either the change to build or a wording
+  for him to fix (RE5's "240,000.00", where the app said "240000.00": he ruled the app changes).
+- Commit the scenarios before requesting the run. A feature file with no glue is not collected, so it does not fail
+  the baseline; the run's glue makes it fail at red and the build makes it pass.
+- Name the feature files the run brings to life in the request's text; there is no factory option for it (his "b",
+  2026-12-03: until several are in flight at once). At merge, run them with `pytest --gherkin-terminal-reporter -v`
+  and show him the scenario lines.
+
 ## A spike
 
 - A question whose answer is not known is a spike (`--kind spike`), not an argument in a plan. The target needs
