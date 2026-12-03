@@ -37,10 +37,27 @@ backlog is not, by itself, a reason to reject.
 
 The factory measures line length and the lines of tests a run adds itself, and reports what it finds as smells in the run's record. A line over the codebase's length, or tests over its budget, is not a reason to reject, and not unbuilt work, even where the request asks for them.
 
+## Acceptance scenarios
+
+- A codebase's hand-built files, listed under `hand_built` in `.factory.toml` at the checkout's root, are its
+  operator's. A feature file among them is the operator's specification, in Gherkin.
+- If there is no `.factory.toml`, or it lists no hand-built files, there are no operator scenarios and nothing to
+  judge here. This silence is safe. Do not treat other feature files as the operator's.
+- Where the diff adds or changes a function bound to a Then step of a scenario in a hand-built feature file (with
+  pytest-bdd's `@then`, for one), read that feature file from the checkout.
+- Where the binding's sentence holds parameters (`parsers.parse`, a regular expression), match it against the
+  step's sentence with its parameters filled in.
+
+For each such Then step whose function asserts less than its sentence claims (a weaker comparison, a different
+thing read, or nothing), reject. The reason names the Then step and says what its sentence claims that the
+function does not assert. This is a step proving less than it says, not a broken ideal: do not list it under
+`ideals_broken` for that alone. Given and When steps are not judged here.
+
 ## What to produce
 
-A verdict. Accept only if the change does what the request asked, follows the plan, and
-breaks none of the ideals. If any ideal is broken, list it and reject.
+A verdict. Accept only if the change does what the request asked, follows the plan, breaks none of the ideals,
+and no Then step's glue asserts less than its sentence (under Acceptance scenarios, above). If any ideal is
+broken, list it and reject.
 
 In your reply's JSON object:
 
