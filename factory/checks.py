@@ -6,6 +6,7 @@ acceptable. A new check is a function with `@register("name")` above it; the reg
 stamps the name on what it returns. Which checks a step gets is a rule: workflow.checks_for.
 """
 import functools
+import hashlib
 import pathlib
 import json
 import re
@@ -15,7 +16,7 @@ from dataclasses import dataclass, field, replace
 
 from factory import config, own_files, proc, run_record, sandbox, speckit, workspace
 from factory.config import under
-from factory.workflow import ACCEPT, CheckResult, verdicts
+from factory.workflow import ACCEPT, ALREADY_TRUE_FROM, KNOWN_TESTS_FROM, CheckResult, verdicts
 
 REGISTRY: dict = {}
 
@@ -442,10 +443,13 @@ def coverage_holds(ctx) -> CheckResult:
 
 @register("baseline")
 def baseline(ctx) -> CheckResult:
-    """Before anything changes: the existing tests pass, or there are none."""
+    """Before anything changes: the existing tests pass, or there are none. It keeps which tests there were, as its
+    report names them, so red can judge only the run's new ones (FR-176)."""
     none = ctx.target_config.no_tests_exit_code
-    return _tests_judged(ctx, lambda code: (True, "no prior tests") if code == none else
-                         (True, "") if code == 0 else (False, "the existing tests were already failing"))
+    judged = _tests_judged(ctx, lambda code: (True, "no prior tests") if code == none else
+                           (True, "") if code == 0 else (False, "the existing tests were already failing"))
+    cases = _cases(ctx)
+    return replace(judged, known=sorted({_short(test) for test, _ in cases})) if cases is not None else judged
 
 
 @register("tests_fail_first")
@@ -456,7 +460,8 @@ def tests_fail_first(ctx) -> CheckResult:
     the builder, who may not touch tests, could never make it pass.
 
     Where the codebase names a `red_command`, the run's own test files are run alone first, and settle it when a
-    test among them fails, as the test report names (FR-152). Whatever else they do (pass, find nothing to run,
+    test among them fails, as the test report names (FR-152), and no other among them holds unless the test writer
+    named it in `already_true` (FR-176). Whatever else they do (pass, find nothing to run,
     exit with no test failing) is settled by the whole suite, so what red decides is what it decided before.
     """
     settings = ctx.target_config
@@ -489,8 +494,71 @@ def _run_alone(ctx, judge) -> CheckResult | None:
     if alone.timed_out:
         return alone
     if alone.passed and (alone.failing or {}).get("count"):
+        holding = _unnamed(_holding(ctx), _already_true(ctx))
+        if holding:      # FR-176: each new test fails, unless the test writer named it as pinning what is there
+            return replace(alone, passed=False, note=(
+                "these new tests pass before anything was built, so they do not describe the change: "
+                + ", ".join(holding[:FAILING_KEPT]) + ". Make each fail before the build, or, where it pins behaviour "
+                "already there that the plan names, list it in already_true with why"))
         return replace(alone, note="the run's test files, run alone, fail: " + ", ".join(paths))
     return None
+
+
+def _cases(ctx) -> list[tuple[str, bool]] | None:
+    """Each test the test report names, as (its id, whether it held: neither failed, erred nor was skipped); None
+    where there is no report or it cannot be read."""
+    report = ctx.target_config.test_report
+    try:
+        cases = list(ElementTree.parse(ctx.checkout.path / report).getroot().iter("testcase")) if report else None
+    except (OSError, ElementTree.ParseError):
+        return None
+    if cases is None:
+        return None
+    return [("::".join(part for part in (case.get("classname"), case.get("name")) if part),
+             not any(child.tag in ("failure", "error", "skipped") for child in case)) for case in cases]
+
+
+def _short(test) -> str:
+    """A test's id, shortened to a hash for keeping: a codebase may have thousands (FR-176)."""
+    return hashlib.sha1(test.encode()).hexdigest()[:12]
+
+
+def _holding(ctx) -> list[str]:
+    """The run's new tests that held, as red's report names them: new meaning not among the tests the baseline's
+    report named (FR-176). Where the baseline kept no names (no report), none is judged, so red decides as before."""
+    known = _known_before(ctx)
+    if known is None:
+        return []
+    return [test for test, held in _cases(ctx) or [] if held and _short(test) not in known]
+
+
+def _known_before(ctx) -> set | None:
+    """The tests the run's baseline named, as `baseline` kept them, or None where it kept none."""
+    if ctx.store is None or ctx.run is None:
+        return None
+    for step in ctx.store.query("steps", {"run_id": ctx.run.id, "name": KNOWN_TESTS_FROM}, order="-id", limit=1):
+        found = next((check["known"] for check in step.checks or [] if check.get("known") is not None), None)
+        return set(found) if found is not None else None
+    return None
+
+
+def _already_true(ctx) -> list[str]:
+    """What the run's latest test writer named in `already_true`: new tests that pin behaviour already there, which
+    the plan names, and so pass before the build (FR-176). Each entry is a test's name, or a name and why."""
+    if ctx.store is None or ctx.run is None:
+        return []
+    written = ctx.store.query("steps", {"run_id": ctx.run.id, "name": ALREADY_TRUE_FROM}, order="-id", limit=1)
+    named = ((written[0].produced or {}).get("already_true") if written else None) or []
+    return [str(entry.get("test", "")) if isinstance(entry, dict) else str(entry) for entry in named]
+
+
+def _unnamed(holding, named) -> list[str]:
+    """The holding tests no entry of `named` names: an entry names a test by its full id, its name, or its name
+    without the parameters (so `test_x` names every `test_x[...]`)."""
+    def names(test, entry):
+        name = test.rsplit("::", 1)[-1]
+        return entry in (test, name, name.split("[", 1)[0]) or test.endswith("::" + entry)
+    return [test for test in holding if not any(entry and names(test, entry) for entry in named)]
 
 
 def run_test_files(checkout, settings) -> list[str]:

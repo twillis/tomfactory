@@ -69,5 +69,8 @@ In your reply's JSON object:
 - `summary`: what the tests check, in a sentence or two
 - `test_files`: the test files you created or changed
 - `edge_cases`: each edge case or failure case your tests cover, one per entry
+- `already_true` (only if any): each new test the plan says pins behaviour already there, so it passes before
+  anything is built, as `{"test": its name, "why": where the plan says so}`
 
-`edge_cases` must not be empty.
+`edge_cases` must not be empty. Every other new test must fail before the build: the factory runs your new tests
+alone and sends back any that pass, by name (FR-176).
