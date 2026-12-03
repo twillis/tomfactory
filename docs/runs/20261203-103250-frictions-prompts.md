@@ -1,6 +1,6 @@
-# Run 182
+# Run 182: accepted
 
-*A change run, started 2026-12-03 10:32 UTC.*
+*A change run, started 2026-12-03 10:32 UTC, took 27m 44s, an estimated $6.99 of agent time.*
 
 ## The request
 
@@ -271,3 +271,420 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Language paradigms: plain Python f-strings and `min`, as the surrounding code already writes them.
 - Parametrised tests: the prompt phrases are one test with a table, the limits are one test with three cases, and the stuck rule is one test with three rows replacing a single-case test.
 - Constitution S8: FR-172's tests are written first and name FR-172; S9: the smallest change, reusing the existing inputs and `round_outcome`, with no test repeated.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- Every edit the approved plan listed is in the diff with the planned wording and placement: the planner prompt and persona, the dialogue fragment, the plan check, converge, the documenter, the test writer, the build, the code tidy, the architect and the retro. So are _limits in factory/driver.py, STUCK_AFTER and the min() call in factory/dialogue.py, FR-172 with the FR-120 and FR-153 amendment notes, the limits row in workflow.md, the README stuck sentence and the change record's first line.
+- No hand-built file was changed, as the request required.
+- The three planned tests were written as specified, marked FR-172, failed before the build (15 failed) and pass after it (836 passed).
+- README lines 708-712, FR-101 and the lines_within_length docstring still say documentation is not measured, which contradicts the new limits text. The plan check raised this as notes the plan did not take, so it follows the approved plan. Decide at merge whether to fix it, and fix the docstring by hand because checks.py is hand-built.
+- No test checks that every dialogue speaker actually receives the shared dialogue fragment; the test only checks the file's text.
+- personas/planner.md says points go to the operator 'after two rounds', which is wrong for a run with an attempt limit of 1 (it goes after one). The plan accepted this wording over the architect's note.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- The architect added nine backlog entries under this run; the plan named two notes. Both planned notes are among them, and the rest are the architect's review findings, which is its usual work.
+- prompts/dialogue_planner.md keeps the earlier sentences 'A blocking point you settle: take it, or decline it ... A note you may take or leave; one you leave, decline ...' after the new 'taken or declined in one line' sentence, because the plan said to leave the rest of the paragraph as it was. The rule is now stated twice, and the line runs to 176 characters. The architect logged it.
+- The plan's 'Left for the operator at merge: Nothing' does not hold for the docstring of lines_within_length in factory/checks.py (hand-built), which still says 'Documentation is not measured'. The documenter flagged it in CHANGELOG.md and the architect in the backlog.
+
+### Architect's warnings
+
+- prompts/dialogue_planner.md and personas/planner.md: say the point goes to the operator without the number 'two rounds', which duplicates dialogue.STUCK_AFTER, is wrong for an attempt limit of 1, and is pinned by a test phrase.
+- README.md lines 708-712 and FR-101 in spec.md: replace 'documentation is not measured' with the documentation paths, and name the complexity limit among the limits; both now contradict _limits.
+
+### Architect's suggestions
+
+- prompts/dialogue_planner.md: delete the old 'A blocking point you settle… A note you may take or leave…' sentences, which the new 'taken or declined in one line' sentence now says, and rewrap the line past 120.
+- factory/dialogue.py close_round (complexity 20): extract the rounds-in-a-row loop as a named function and name `stuck_after = min(run.attempt_limit, STUCK_AFTER)`; the rest reads fine as a flat sequence.
+- factory/config.py TargetConfig: give 'readability is measured' one home as a property used by driver._limits and, at the operator's edit, checks.py:543, instead of writing the condition twice.
+- factory/workflow.py round_outcome (hand-built): take the stuck cap min(attempt_limit, 2) into the rule itself so the stuck rule has one home instead of half of it in dialogue.py.
+- factory/checks.py lines_within_length docstring (hand-built): say the lines under docs_paths are not measured, as _limits now does.
+- .factory.toml (hand-built): the operator decides whether specs/ should be unmeasured by lines_within_length.
+- tests/test_tuning.py: delete test_points_still_blocking_after_the_attempt_limit_are_put_to_the_asker_as_before, now a row of tests/test_dialogue.py's parametrised stuck test.
+
+## What changed
+
+Documented FR-172 in CHANGELOG.md under Unreleased: a new Changed section lists the ten frictions now answered in the prompts and personas (1, 3, 7 and 10 to 16), with where each lives and how to see it (`pytest tests/test_what_agents_are_told.py tests/test_dialogue.py`). The Notes for the operator section gained the FR-172 figures the factory measured: 836 passed, 63 skipped, 5 deselected, 1 warning in 229.37s; 79 lines of tests added against a budget of 300; coverage not measured; and the smells recorded (five long lines and close_round at complexity 20). It also records what is not done: README.md lines 708 to 712 and FR-101 still say documentation is not measured, although the plan asked for README to be reworded in this run; the hand-built checks.py docstring is unchecked here; and whether specs/ should be unmeasured is an operator choice in .factory.toml.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: prompts/dialogue_planner.md:50 (176), specs/001-near-loop-factory/changes/2026-12-02-frictions-from-runs-151-to-168.md:1 (145), specs/001-near-loop-factory/contracts/workflow.md:188 (259), specs/001-near-loop-factory/spec.md:301 (1692), specs/001-near-loop-factory/spec.md:334 (697)
+- build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/dialogue.py:close_round (20)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `836 passed, 63 skipped, 5 deselected, 1 warning in 229.37s (0:03:49)`
+- Lines of tests this run added: 79; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 4; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: prompts/dialogue_planner.md:50 (176), specs/001-near-loop-factory/changes/2026-12-02-frictions-from-runs-151-to-168.md:1 (145), specs/001-near-loop-factory/contracts/workflow.md:188 (259), specs/001-near-loop-factory/spec.md:301 (1692), specs/001-near-loop-factory/spec.md:334 (697); build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/dialogue.py:close_round (20)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+.................F.............................................FFFFFFFFF [ 93%]
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+__ test_points_still_raised_two_rounds_in_a_row_are_put_to_the_asker[None-2] ___
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_points_still_raised_two_r0/home')
+sprint = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_points_still_raised_two_r0/target')
+fake_notify = [('Run 1: needs-me', 'the factory itself failed: AssertionError: the fake agent was called more times than scripted: # Task: open the ask with the asker, as its analyst\n\nYou speak first in each rou')]
+attempts = None, rounds = 2
+
+    @pytest.mark.fr("FR-172")
+    @pytest.mark.parametrize("attempts, rounds", [
+        (None, 2),      # the default attempt limit, 3: two rounds, not three
+        (2, 2),         # an attempt limit of two still decides
+        (1, 1),         # an attempt limit under two: after one round, as before
+    ])
+    def test_points_still_raised_two_rounds_in_a_row_are_put_to_the_asker(home, sprint, fake_notify, attempts, rounds):
+        point = "the plan never says where hello.py goes"
+        stubborn = [speaks(), planner_says(), speaks(blocking=[point]), speaks(blocking=())]
+>       run, fake = start(sprint, stubborn * rounds, **({"attempts": attempts} if attempts else {}))
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_dialogue.py:166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_dialogue.py:37: in start
+    return operations.request(request, target, **kw), fake
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/operations.py:225: in request
+    return _begin(store, run)
+           ^^^^^^^^^^^^^^^^^^
+factory/operations.py:236: in _begin
+    return _launch_at(store, run, driver.table_of(run)[0].name)    # the table of its own checkout
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/operations.py:128: in _launch_at
+    launch(store, run, state, step)
+tests/conftest.py:142: in launcher
+    driver.advance(store, run.id, adapter=fake)
+factory/driver.py:70: in advance
+    result, envelope = run_step(store, run, step, checkout, settings, adapter, personas_dir, prompts_dir)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/driver.py:162: in run_step
+    reply = execute(doing, asked, adapter, personas_dir) if step.kind == "agent" else None
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/driver.py:310: in execute
+    reply = adapter(persona=(personas_dir / f"{doing.step.persona}.md").read_text(), prompt=asked,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.fake_agent.FakeAgent object at 0x7438e8f309e0>
+persona = '# Analyst: Imre Salo, Interpreter\n\n## Expertise\n\nYou are Imre Salo. You learned from every specification ever wri...Write anywhere outside the feature directory you are given.\n- Leave a requirement vague to avoid making a decision.\n'
+prompt = "# Task: open the ask with the asker, as its analyst\n\nYou speak first in each round of a dialogue that turns the ask...unclear, contradictory or slow in what\nyou were given). It goes to the sprint's retro. Leave it out if nothing did.\n"
+cwd = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_points_still_raised_two_r0/home/workspaces/1')
+capabilities = 'read', timeout = 900
+on_event = <bound method Doing.emit of Doing(store=<factory.store.Gateway object at 0x7438e88b81b0>, run={'id': 1, 'request': 'Ad...g='UTF-8'>, grade='standard', effort='high', standing=('19b434c3cc1df3ad659e31aca79d2e1a4059ef27', []), built_on=None)>
+raw_sink = <function Files.raw_sink.<locals>.sink at 0x7438e88b8930>
+stderr_file = <_io.TextIOWrapper name='/tmp/pytest-of-twillis/pytest-0/test_points_still_raised_two_r0/home/runs/1/steps/9.stderr' mode='a' encoding='UTF-8'>
+on_child = <bound method Doing.on_child of Doing(store=<factory.store.Gateway object at 0x7438e88b81b0>, run={'id': 1, 'request':...g='UTF-8'>, grade='standard', effort='high', standing=('19b434c3cc1df3ad659e31aca79d2e1a4059ef27', []), built_on=None)>
+model = 'standard', effort = 'high'
+
+    def __call__(self, persona, prompt, cwd, capabilities, timeout, on_event, raw_sink,
+                 stderr_file, on_child=None, model=None, effort=None):
+        call = {"persona": persona, "prompt": prompt, "cwd": str(cwd), "capabilities": capabilities,
+                "timeout": timeout, "model": model, "effort": effort}
+        self.calls.append(call)
+>       assert self.script, f"the fake agent was called more times than scripted: {call['prompt'][:80]}"
+               ^^^^^^^^^^^
+E       AssertionError: the fake agent was called more times than scripted: # Task: open the ask with the asker, as its analyst
+E       
+E       You speak first in each rou
+
+tests/fake_agent.py:45: AssertionError
+_ test_each_agent_is_told_what_its_friction_taught[1, 12: the planner's prompt] _
+
+path = PosixPath('/home/twillis/.tomfactory/workspaces/182/prompts/dialogue_planner.md')
+phrases = ['A blocking point that names its fix is taken in this round, or declined', 'Every blocking point and every note from the last round is taken or declined in one line', 'still raised two rounds in a row goes to the operator']
+
+    @pytest.mark.fr("FR-172")
+    @pytest.mark.parametrize("path, phrases", [
+        pytest.param(PROMPTS / "dialogue_planner.md", [
+            "A blocking point that names its fix is taken in this round, or declined",
+            "Every blocking point and every note from the last round is taken or declined in one line",
+            "still raised two rounds in a row goes to the operator"], id="1, 12: the planner's prompt"),
+        pytest.param(PERSONAS / "planner.md", [
+            "taken in the next round, or declined with a reason the plan check can read"], id="1: the planner's persona"),
+        pytest.param(PROMPTS / "converge.md", [
+            "that the build applied anyway",
+            "Declined by the planner, with its reason",
+            "Notes raised on this plan, not taken into it"], id="3: converge"),
+        pytest.param(PROMPTS / "document.md", ["not at the codebase's root"], id="7: the documenter"),
+        pytest.param(PROMPTS / "fragments" / "dialogue.md", [
+            "restarts a run that has built nothing from the head of main (FR-125)",
+            "never asks the operator to merge main into the run's branch"], id="10: every dialogue speaker"),
+… 361 lines left out …
+ planner's persona"),
+        pytest.param(PROMPTS / "converge.md", [
+            "that the build applied anyway",
+            "Declined by the planner, with its reason",
+            "Notes raised on this plan, not taken into it"], id="3: converge"),
+        pytest.param(PROMPTS / "document.md", ["not at the codebase's root"], id="7: the documenter"),
+        pytest.param(PROMPTS / "fragments" / "dialogue.md", [
+            "restarts a run that has built nothing from the head of main (FR-125)",
+            "never asks the operator to merge main into the run's branch"], id="10: every dialogue speaker"),
+        pytest.param(PROMPTS / "dialogue_check.md", [
+            "mark it in `notes` as verified, saying how",
+            "or as unverified"], id="11: the plan check"),
+        pytest.param(PROMPTS / "write_tests.md", [
+            "the documentation will state gets one test of its own"], id="13: the test writer"),
+        pytest.param(PROMPTS / "build.md", ["the complexity limit"], id="14: the build"),
+        pytest.param(PROMPTS / "tidy_code.md", ["the complexity limit"], id="14: a code tidy"),
+        pytest.param(PROMPTS / "architecture_review.md", [
+            "append it to the end of `{{backlog_done_file}}`",
+            "Never rewrite either file whole"], id="15: the architect"),
+        pytest.param(PROMPTS / "retro.md", ["the figures stand"], id="16: the retro"),
+    ])
+    def test_each_agent_is_told_what_its_friction_taught(path, phrases):
+        told = " ".join(path.read_text().split())
+        for phrase in phrases:
+>           assert phrase in told, f"{path.name} does not say: {phrase}"
+E           AssertionError: architecture_review.md does not say: append it to the end of `{{backlog_done_file}}`
+E           assert 'append it to the end of `{{backlog_done_file}}`' in '# Task: review the change as an architect The tests pass. Review the change below for how well it will bear maintenan...fore the build What the new tests said when they were first run, before anything was built: ```text {{red_output}} ```'
+
+tests/test_what_agents_are_told.py:44: AssertionError
+_______ test_each_agent_is_told_what_its_friction_taught[16: the retro] ________
+
+path = PosixPath('/home/twillis/.tomfactory/workspaces/182/prompts/retro.md')
+phrases = ['the figures stand']
+
+    @pytest.mark.fr("FR-172")
+    @pytest.mark.parametrize("path, phrases", [
+        pytest.param(PROMPTS / "dialogue_planner.md", [
+            "A blocking point that names its fix is taken in this round, or declined",
+            "Every blocking point and every note from the last round is taken or declined in one line",
+            "still raised two rounds in a row goes to the operator"], id="1, 12: the planner's prompt"),
+        pytest.param(PERSONAS / "planner.md", [
+            "taken in the next round, or declined with a reason the plan check can read"], id="1: the planner's persona"),
+        pytest.param(PROMPTS / "converge.md", [
+            "that the build applied anyway",
+            "Declined by the planner, with its reason",
+            "Notes raised on this plan, not taken into it"], id="3: converge"),
+        pytest.param(PROMPTS / "document.md", ["not at the codebase's root"], id="7: the documenter"),
+        pytest.param(PROMPTS / "fragments" / "dialogue.md", [
+            "restarts a run that has built nothing from the head of main (FR-125)",
+            "never asks the operator to merge main into the run's branch"], id="10: every dialogue speaker"),
+        pytest.param(PROMPTS / "dialogue_check.md", [
+            "mark it in `notes` as verified, saying how",
+            "or as unverified"], id="11: the plan check"),
+        pytest.param(PROMPTS / "write_tests.md", [
+            "the documentation will state gets one test of its own"], id="13: the test writer"),
+        pytest.param(PROMPTS / "build.md", ["the complexity limit"], id="14: the build"),
+        pytest.param(PROMPTS / "tidy_code.md", ["the complexity limit"], id="14: a code tidy"),
+        pytest.param(PROMPTS / "architecture_review.md", [
+            "append it to the end of `{{backlog_done_file}}`",
+            "Never rewrite either file whole"], id="15: the architect"),
+        pytest.param(PROMPTS / "retro.md", ["the figures stand"], id="16: the retro"),
+    ])
+    def test_each_agent_is_told_what_its_friction_taught(path, phrases):
+        told = " ".join(path.read_text().split())
+        for phrase in phrases:
+>           assert phrase in told, f"{path.name} does not say: {phrase}"
+E           AssertionError: retro.md does not say: the figures stand
+E           assert 'the figures stand' in "# Task: the sprint's retro The sprint has ended. Write its retrospective, for the operator and for whoever improves t...sprint in one sentence - `worked`, `did_not`, `refinement`, `opportunities`, `threats`: the same points as in the note"
+
+tests/test_what_agents_are_told.py:44: AssertionError
+_ test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure[readability measured: its limit is named] _
+
+settings = {'readability_command': 'complexipy factory', 'readability_report': 'complexity.json', 'readability_limit': 17}
+present = ['Cognitive complexity: 17 at most']
+absent = ['measures no cognitive complexity']
+
+    @pytest.mark.fr("FR-172")
+    @pytest.mark.parametrize("settings, present, absent", [
+        pytest.param(MEASURED, ["Cognitive complexity: 17 at most"], ["measures no cognitive complexity"],
+                     id="readability measured: its limit is named"),
+        pytest.param({**MEASURED, "readability_report": ""}, ["this codebase measures no cognitive complexity"], ["17"],
+                     id="a command but no report is not measured: no limit is named"),
+        pytest.param({"line_length": 120}, ["120 characters", "lines under docs/, CHANGELOG.md are not measured"],
+                     ["documentation is not measured"], id="the longest line names the paths it does not measure"),
+    ])
+    def test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure(settings, present, absent):
+        told = limits(**settings)
+        for phrase in present:
+>           assert phrase in told, f"the limits do not say: {phrase}\n{told}"
+E           AssertionError: the limits do not say: Cognitive complexity: 17 at most
+E             - The longest line: this codebase sets no longest line.
+E             - The tests one run adds: 300 lines at most.
+E             
+E             The factory measures these after you finish and reports what is over them to the operator. They never send work back, so they are no reason to leave a thing out: write within them from the start.
+E           assert 'Cognitive complexity: 17 at most' in '- The longest line: this codebase sets no longest line.\n- The tests one run adds: 300 lines at most.\n\nThe factory ...the operator. They never send work back, so they are no reason to leave a thing out: write within them from the start.'
+
+tests/test_what_agents_are_told.py:68: AssertionError
+_ test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure[a command but no report is not measured: no limit is named] _
+
+settings = {'readability_command': 'complexipy factory', 'readability_report': '', 'readability_limit': 17}
+present = ['this codebase measures no cognitive complexity'], absent = ['17']
+
+    @pytest.mark.fr("FR-172")
+    @pytest.mark.parametrize("settings, present, absent", [
+        pytest.param(MEASURED, ["Cognitive complexity: 17 at most"], ["measures no cognitive complexity"],
+                     id="readability measured: its limit is named"),
+        pytest.param({**MEASURED, "readability_report": ""}, ["this codebase measures no cognitive complexity"], ["17"],
+                     id="a command but no report is not measured: no limit is named"),
+        pytest.param({"line_length": 120}, ["120 characters", "lines under docs/, CHANGELOG.md are not measured"],
+                     ["documentation is not measured"], id="the longest line names the paths it does not measure"),
+    ])
+    def test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure(settings, present, absent):
+        told = limits(**settings)
+        for phrase in present:
+>           assert phrase in told, f"the limits do not say: {phrase}\n{told}"
+E           AssertionError: the limits do not say: this codebase measures no cognitive complexity
+E             - The longest line: this codebase sets no longest line.
+E             - The tests one run adds: 300 lines at most.
+E             
+E             The factory measures these after you finish and reports what is over them to the operator. They never send work back, so they are no reason to leave a thing out: write within them from the start.
+E           assert 'this codebase measures no cognitive complexity' in '- The longest line: this codebase sets no longest line.\n- The tests one run adds: 300 lines at most.\n\nThe factory ...the operator. They never send work back, so they are no reason to leave a thing out: write within them from the start.'
+
+tests/test_what_agents_are_told.py:68: AssertionError
+_ test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure[the longest line names the paths it does not measure] _
+
+settings = {'line_length': 120}
+present = ['120 characters', 'lines under docs/, CHANGELOG.md are not measured']
+absent = ['documentation is not measured']
+
+    @pytest.mark.fr("FR-172")
+    @pytest.mark.parametrize("settings, present, absent", [
+        pytest.param(MEASURED, ["Cognitive complexity: 17 at most"], ["measures no cognitive complexity"],
+                     id="readability measured: its limit is named"),
+        pytest.param({**MEASURED, "readability_report": ""}, ["this codebase measures no cognitive complexity"], ["17"],
+                     id="a command but no report is not measured: no limit is named"),
+        pytest.param({"line_length": 120}, ["120 characters", "lines under docs/, CHANGELOG.md are not measured"],
+                     ["documentation is not measured"], id="the longest line names the paths it does not measure"),
+    ])
+    def test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure(settings, present, absent):
+        told = limits(**settings)
+        for phrase in present:
+>           assert phrase in told, f"the limits do not say: {phrase}\n{told}"
+E           AssertionError: the limits do not say: lines under docs/, CHANGELOG.md are not measured
+E             - The longest line: 120 characters, counting indentation, for each line you add to code or tests (documentation is not measured).
+E             - The tests one run adds: 300 lines at most.
+E             
+E             The factory measures these after you finish and reports what is over them to the operator. They never send work back, so they are no reason to leave a thing out: write within them from the start.
+E           assert 'lines under docs/, CHANGELOG.md are not measured' in '- The longest line: 120 characters, counting indentation, for each line you add to code or tests (documentation is no...the operator. They never send work back, so they are no reason to leave a thing out: write within them from the start.'
+
+tests/test_what_agents_are_told.py:68: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dialogue.py::test_points_still_raised_two_rounds_in_a_row_are_put_to_the_asker[None-2]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[1, 12: the planner's prompt]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[1: the planner's persona]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[3: converge]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[7: the documenter]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[10: every dialogue speaker]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[11: the plan check]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[13: the test writer]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[14: the build]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[14: a code tidy]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[15: the architect]
+FAILED tests/test_what_agents_are_told.py::test_each_agent_is_told_what_its_friction_taught[16: the retro]
+FAILED tests/test_what_agents_are_told.py::test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure[readability measured: its limit is named]
+FAILED tests/test_what_agents_are_told.py::test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure[a command but no report is not measured: no limit is named]
+FAILED tests/test_what_agents_are_told.py::test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure[the longest line names the paths it does not measure]
+15 failed, 62 passed in 18.92s
+```
+
+### After the build
+
+```text
+........................................................................ [  8%]
+........................................................................ [ 16%]
+........................................................................ [ 24%]
+........................................................................ [ 32%]
+........................................................................ [ 40%]
+........................................................................ [ 48%]
+.........ssss....................................sssssssssssssssssssssss [ 56%]
+ssssssssssssssssssssssssssssssssssss.................................... [ 64%]
+........................................................................ [ 72%]
+........................................................................ [ 80%]
+........................................................................ [ 88%]
+........................................................................ [ 96%]
+...................................                                      [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/182/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 5282 non-blank lines; 16 of its 452 functions have a cognitive complexity over 15, the highest: factory/tables.py:overridden (42), factory/driver.py:verify (41), factory/driver.py:advance (36), factory/operations.py:stages (32), factory/workflow.py:next_step (31), factory/cli.py:show (28), factory/dialogue.py:transcript (22), factory/driver.py:run_step (21), factory/run_record.py:render (21), factory/dialogue.py:close_round (20)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+836 passed, 63 skipped, 5 deselected, 1 warning in 229.37s (0:03:49)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.3 | $0.22 |
+| dialogue_planner | 1 | standard | passed | 4.0 | $1.89 |
+| dialogue_architect | 1 | standard | passed | 1.1 | $0.50 |
+| dialogue_check | 1 | standard | passed | 1.6 | $0.74 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.14 |
+| dialogue_planner | 2 | standard | passed | 1.5 | $0.46 |
+| dialogue_architect | 2 | standard | passed | 0.5 | $0.28 |
+| dialogue_check | 2 | standard | passed | 1.0 | $0.49 |
+| baseline | 1 | - | passed | 3.8 | $0.00 |
+| write_tests | 1 | standard | passed | 0.9 | $0.37 |
+| red | 1 | - | passed | 0.3 | $0.00 |
+| build | 1 | standard | passed | 1.6 | $0.82 |
+| test | 1 | - | passed | 3.8 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.9 | $0.54 |
+| document | 1 | light | passed | 0.6 | $0.01 |
+| converge | 1 | standard | passed | 0.7 | $0.50 |
+| retro | 1 | light | passed | 1.2 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 24.0 minutes of steps, $6.99.
+Waiting for the operator, and between steps: 3.7 minutes.
+The dialogue's speakers: $4.73 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `c428cdb Plan: What agents are told: frictions 1, 3, 7 and 10 to 16 (FR-172)`
+- `c735c8c Tests: Test 1 checks, one row per friction item, that each prompt or…`
+- `4cececd Build: Built FR-172: the prompt and persona sentences for items 1, 3…`
+- `254cbab Backlog: A well-scoped change: each friction is answered by a sentence…`
+- `d422b9a Docs: Documented FR-172 in CHANGELOG.md under Unreleased: a new…`
+- `70b97ed Retro: The sprint built all fifteen planned prompt and persona edits…`
