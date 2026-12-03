@@ -38,6 +38,8 @@ class TargetConfig:
     no_tests_exit_code: int = _setting(5, "the test command's exit code for \"no tests found\"")
     test_paths: tuple = _setting(("tests/",), "where tests live; only the test writer may change these")
     docs_paths: tuple = _setting(("docs/", "CHANGELOG.md"), "where the documenter may write")
+    generate_outputs: tuple = _setting((), "the only files or folders its generator may change; a step may still"
+                                       " edit them after it (FR-170)")
     hand_built: tuple = _setting((), "files or folders no run may change: its gates and guards, kept for the operator"
                                  " (FR-166)")
     backlog_file: str = _setting("docs/backlog.md", "the architect's backlog; only the architect may change it")
@@ -109,7 +111,7 @@ def read_target_config(target, commit) -> TargetConfig:
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{target}/.factory.toml is not valid TOML: {error}") from error
     known = {name: values[name] for name in TargetConfig.__dataclass_fields__ if name in values}
-    for name in ("test_paths", "docs_paths", "hand_built", "tools", "readable", "readable_docs",
+    for name in ("test_paths", "docs_paths", "generate_outputs", "hand_built", "tools", "readable", "readable_docs",
                  "probe_cannot_run_exit_codes"):
         if name in known:
             known[name] = tuple(known[name])

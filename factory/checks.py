@@ -20,7 +20,7 @@ from factory.workflow import ACCEPT, CheckResult, verdicts
 REGISTRY: dict = {}
 
 # Applied by the driver to every step, whatever its entry says. A step cannot leave these out.
-ALWAYS = ("factory_untouched", "changes_allowed", "deletions_inside")
+ALWAYS = ("factory_untouched", "changes_allowed", "deletions_inside", "generated_inside")
 
 
 @dataclass
@@ -39,6 +39,7 @@ class CheckContext:
     timeout: float | None = None
     store: object = None        # the factory's records, for a smell that compares with an earlier step (FR-110)
     refused: list = field(default_factory=list)     # deletions the agent asked for that were not made (FR-135)
+    generated: set = field(default_factory=set)     # files the codebase's generator changed after the step (FR-170)
 
 
 def register(name):
@@ -72,6 +73,18 @@ def deletions_inside(ctx) -> CheckResult:
     note = ("the factory deletes only files inside the run's checkout, never git's or its own; it was asked to"
             " delete: " + ", ".join(ctx.refused)) if ctx.refused else ""
     return CheckResult(not ctx.refused, note)
+
+
+@register("generated_inside")
+def generated_inside(ctx) -> CheckResult:
+    """Every file the codebase's generator changed is under its `generate_outputs`, and none is one no step may
+    change (FR-170). The step's own edits, inside the outputs or not, are judged by changes_allowed as ever."""
+    outside = sorted(name for name in ctx.generated
+                     if not under(name, ctx.target_config.generate_outputs)
+                     or under(name, ctx.target_config.hand_built) or name in PROTECTED)
+    note = ("the codebase's generator may change its generate_outputs only; it changed: " + ", ".join(outside)
+            if outside else "")
+    return CheckResult(not outside, note)
 
 
 def refused_deletions(names, checkout, factory_paths) -> list[str]:
