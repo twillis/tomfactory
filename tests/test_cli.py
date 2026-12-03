@@ -6,7 +6,7 @@ import pathlib
 import pytest
 
 from factory import cli, operations, records
-from tests.conftest import in_process, PLAN, script
+from tests.conftest import in_process, PLAN, script, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 
@@ -45,6 +45,20 @@ def test_the_story_one_commands_call_their_operations(capsys, tmp_path, fake):
 
     code, out = run_cli(capsys, "abandon", "1")
     assert code == 0 and "rejected" in out and "abandoned by operator" in out
+
+
+@pytest.mark.fr("FR-173")
+def test_status_shows_an_ended_runs_outcome_over_its_unanswered_question(capsys, home, target, fake_notify,
+                                                                         monkeypatch):
+    asks = {"envelope": {"question": "Should the greeting shout?"}}
+    unsure = {"envelope": {"answer": "The documents do not say.", "confident": "no"}}
+    monkeypatch.setattr(operations, "launch", in_process(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, asks, unsure])))
+    run = operations.approve(operations.request("Add a greeting", target).id)
+    assert run.state == "awaiting_approval"         # the build's question waits for the operator
+    assert run_cli(capsys, "abandon", str(run.id))[0] == 0
+    code, out = run_cli(capsys, "status")
+    line = next(line for line in out.splitlines() if line.split()[0] == str(run.id))
+    assert code == 0 and "rejected" in line and "a question for you" not in line
 
 
 @pytest.mark.fr("FR-003")

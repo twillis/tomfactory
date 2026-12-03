@@ -8,7 +8,7 @@ import stat
 
 import pytest
 
-from factory import cli, config, dialogue, operations, records, run_record, tables, workflow
+from factory import cli, config, dialogue, driver, operations, records, run_record, tables, workflow
 from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import (ARCHITECT, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
@@ -287,6 +287,57 @@ def start_again(home, target, entries):
     return start(target, entries)
 
 
+# ---- FR-173: an answer after `--`, and one waiting question's answer from a file as plain text ----
+
+def not_driven(store, run, state, step):
+    """A launcher that hands the run to no driver: it only records where the run carries on from."""
+    records.set_state(store, run.id, state, current_step=step)
+
+
+def one_question_waits(target):
+    run, _ = start(commit_files(target, sprint_settings()),
+                   [speaks([WHO]), planner_says(), speaks(blocking=()), speaks(blocking=())])
+    return run
+
+
+def a_step_asks(target):
+    run, _ = start(target, [{"envelope": PLAN}, WRITE_TESTS, {"envelope": {"question": HOW_LOUD}},
+                            {"envelope": {"answer": "The documents do not say.", "confident": "no"}}])
+    return operations.approve(run.id)
+
+
+@pytest.mark.fr("FR-173")
+def test_an_answer_holding_dashes_is_taken_after_a_separator(home, target, fake_notify, monkeypatch):
+    """Kept at cli.main's level: the one guard against a change in how argparse handles `--` inside a subcommand
+    when the interpreter is upgraded."""
+    run = one_question_waits(target)
+    monkeypatch.setattr(operations, "launch", not_driven)
+    assert cli.main(["answer", "--by", "orchestrator", "--", str(run.id), "--x -- y"]) == 0
+    asked = open_store(home).query("questions", {"run_id": run.id})
+    assert [(q.answer, q.answered_by) for q in asked] == [("--x -- y", "orchestrator")]
+
+
+@pytest.mark.fr("FR-173")
+@pytest.mark.parametrize("asking", [one_question_waits, a_step_asks])
+def test_answer_file_takes_one_waiting_questions_answer_as_plain_text(home, target, fake_notify, monkeypatch,
+                                                                     tmp_path, asking):
+    run = asking(target)
+    monkeypatch.setattr(operations, "launch", not_driven)
+    (tmp_path / "answer.md").write_text("b, never: keep it quiet\n")
+    assert cli.main(["answer", "--file", str(tmp_path / "answer.md")]) == 0
+    assert [q.answer for q in open_store(home).query("questions", {"run_id": run.id})] == ["b, never: keep it quiet"]
+
+
+@pytest.mark.fr("FR-173")
+def test_answer_file_in_plain_text_is_refused_while_two_questions_wait(home, sprint, fake_notify, tmp_path, capsys):
+    run, _ = start(sprint, [speaks([WHO]), planner_says(questions=[HOW_LOUD]), speaks(blocking=()),
+                            speaks(blocking=()), merges()])
+    (tmp_path / "answer.md").write_text("a\n")
+    assert cli.main(["answer", "--file", str(tmp_path / "answer.md")]) == 1
+    assert "2 questions are waiting" in capsys.readouterr().err
+    assert records.pending_question(open_store(home), run.id) is not None
+
+
 @pytest.mark.fr("FR-121")
 def test_factory_questions_prints_the_batch_and_its_json(home, sprint, fake_notify, capsys):
     run, _ = start(sprint, [speaks([WHO]), planner_says(), speaks(blocking=()), speaks(blocking=())])
@@ -525,6 +576,63 @@ def to_the_end_from(run):
 def test_a_plan_approved_on_the_codebase_it_was_agreed_on_is_not_re_checked(home, sprint, fake_notify):
     run, _ = to_the_end(sprint, FakeAgent([*aligned_round(), *BUILD_TO_THE_END]))
     assert "recheck_plan" not in names(home, run)
+
+
+# ---- FR-173: resume of an approved run that has built nothing starts again from the moved head ----
+
+def stopped(home, sprint, monkeypatch, approved=True):
+    """A dialogue run whose plan is agreed (and, by default, approved), stopped as needs-me where it had got to:
+    approved, at baseline, before anything is built."""
+    run, _ = start(sprint, aligned_round())
+    operations.agree(run.id)
+    monkeypatch.setattr(operations, "launch", not_driven)
+    if approved:
+        operations.approve(run.id)
+    return driver.end_run(open_store(home), run.id, "needs-me", "stopped by operator")
+
+
+@pytest.mark.fr("FR-173")
+def test_resume_of_an_unbuilt_approved_run_restarts_from_the_moved_head(home, sprint, fake_notify, monkeypatch):
+    run = stopped(home, sprint, monkeypatch)
+    assert run.current_step == "baseline"
+    moved = git(commit_files(sprint, {"NOTES.md": "merged meanwhile\n"}), "rev-parse", "HEAD")
+    resumed = operations.resume(run.id)
+    assert (resumed.base_commit, resumed.current_step) == (moved, "recheck_plan")
+    said = [(e.kind, e.summary) for e in records.events_after(open_store(home), run.id)]
+    assert "restarted_from" in [kind for kind, _ in said] and "resumed at recheck_plan" in [s for _, s in said]
+    assert (operations.Workspace.of(resumed).path / "NOTES.md").exists()        # its checkout is on the new head
+
+
+@pytest.mark.fr("FR-173")
+@pytest.mark.parametrize("approved, work, moves", [
+    (True, "committed", True),      # something is built on the branch
+    (True, "untracked", True),      # a new file a build left, nothing committed: only the untracked rule keeps it
+    (True, None, False),            # the codebase has not moved
+    (False, None, True),            # its plan agreed, not yet approved: approval will restart it
+])
+def test_resume_carries_on_where_it_stopped_when_it_should_not_restart(home, sprint, fake_notify, monkeypatch,
+                                                                       approved, work, moves):
+    run = stopped(home, sprint, monkeypatch, approved)
+    checkout = operations.Workspace.of(run).path
+    if work == "committed":
+        commit_files(checkout, {"hello.py": CODE})
+    elif work == "untracked":
+        (checkout / "hello.py").write_text(CODE)
+    if moves:
+        commit_files(sprint, {"NOTES.md": "merged meanwhile\n"})
+    resumed = operations.resume(run.id)
+    assert (resumed.base_commit, resumed.current_step) == (run.base_commit, run.current_step)
+    assert (checkout / "hello.py").exists() == bool(work)
+
+
+@pytest.mark.fr("FR-173")
+def test_resume_is_refused_where_the_moved_heads_settings_give_the_run_another_table(home, sprint, fake_notify,
+                                                                                     monkeypatch):
+    run = stopped(home, sprint, monkeypatch)
+    commit_files(sprint, {".factory.toml": config.DEFAULT_FACTORY_TOML})     # cycle "auto": no recheck_plan
+    with pytest.raises(Refused, match="another table"):
+        operations.resume(run.id)
+    assert open_store(home).get("runs", run.id).outcome == "needs-me"
 
 
 # ---- FR-126: the agents say how much dialogue a change needs; a tidy may align at once ----
