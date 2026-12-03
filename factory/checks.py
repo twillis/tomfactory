@@ -227,8 +227,8 @@ def tests_within_budget(ctx) -> CheckResult:
 
 @register("lines_within_length")
 def lines_within_length(ctx) -> CheckResult:
-    """No line the step added to code or tests is longer than the codebase allows (FR-101). Documentation
-    is not measured: prose and tables run long."""
+    """No line the step added outside its docs is longer than the codebase allows (FR-101): code, tests and
+    anything else, a specification included. What is under `docs_paths` is not measured: prose and tables run long."""
     limit = ctx.target_config.line_length
     if not limit:
         return CheckResult(True, "this codebase sets no line length")
@@ -495,7 +495,7 @@ def _run_alone(ctx, judge) -> CheckResult | None:
 
 def run_test_files(checkout, settings) -> list[str]:
     """The files under the test paths the run has added or changed, and not deleted, since it started."""
-    touched = set(checkout.files_changed_since_base()) | set(checkout.dirty())
+    touched = checkout.touched_since_base()
     return sorted(name for name in touched if under(name, settings.test_paths) and (checkout.path / name).is_file())
 
 
