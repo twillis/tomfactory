@@ -21,3 +21,10 @@ Each line: date, run, the step that judged, what it judged, what the human found
   beyond the scenarios as a question for the operator, not a test.
 - 2026-12-03, run 195 (glue review): FR-175 was needed because no judge read whether a Then step's glue asserts
   its sentence. Answered by run 195.
+- 2026-12-03, runs 199 and 200 (bttr_emr E2 tidy): the orchestrator chose the wrong run kind twice. 199 was a
+  `change` whose every new test was already true, so red could never pass (a change needs one test that fails
+  first); 200 was a `tidy-tests` whose request also asked for backlog edits, which a tidy may not make (it has no
+  architect step and may change only tests), so its review refused good tests three times. Merged by hand on the
+  operator's "A". Rule for requests: tests that only pin what is there, with nothing to build, are `tidy-tests`, and
+  carry no docs or backlog edits; those go in a hand commit after merge. Points at `factory request --kind` help
+  text, and a plan check that refuses a request whose asks its run kind cannot make.
