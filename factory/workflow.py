@@ -25,6 +25,8 @@ FAILURES = ("timeout", "error", "guard", "malformed", "check", "question")     #
 ANSWERERS = ("operator", "orchestrator")   # who may answer through `factory answer`; the lead answers inside (FR-139)
 ACCEPT = "accept"               # the verdict that passes a judging step; every other verdict is a route
 DEFECTIVE_TESTS = "defective_tests"     # where a builder's reply names the tests no build can pass (FR-150)
+KNOWN_TESTS_FROM = "baseline"   # the step whose check keeps which tests were there before the run (FR-176)
+ALREADY_TRUE_FROM = "write_tests"   # the step whose reply names, in `already_true`, new tests that pin what is there
 WAIT = "WAIT"                   # as an on_pass: stop and wait for the operator
 END_ACCEPTED = "END_ACCEPTED"   # as an on_pass: the run is finished and accepted
 END_AS_FOUND = "END_AS_FOUND"   # as an on_pass: the run ends as its findings say, answered or inconclusive (FR-116)
@@ -51,6 +53,8 @@ class CheckResult:
     measured: dict | None = None    # what a test run measured beside passing: {"coverage": %, "files": {name: %}}
     failing: dict | None = None     # what its test report names as failing (FR-141): {"count": n, "tests":
                                     # [{"test": id, "message": text}, ...]}, the first checks.FAILING_KEPT of them
+    known: list | None = None       # the baseline only: a short hash of each test its report names, so red can
+                                    # tell the run's new tests from the ones there before (FR-176)
 
 
 @dataclass
