@@ -65,3 +65,27 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ### tests
 
 - **Suggestion** — `tests/test_tuning.py` `test_points_still_blocking_after_the_attempt_limit_are_put_to_the_asker_as_before`: delete it; its case (attempt limit 2) is a row of `tests/test_dialogue.py`'s parametrised stuck test, and its name no longer describes the rule. (S9: each behaviour tested once.)
+
+## From run 20261203-103251-frictions-commands (FR-173, the factory's commands and its driver)
+
+### factory/operations.py
+
+- **Warning** — `factory/operations.py` `_moved_since_approval`: take the step a moved run carries on at from `workflow.after_wait("approve", dialogue_step, moved=True).step`, not `dialogue_step.on_moved` by hand; today approval routes through `workflow` and resume restates the rule, so a change to it there leaves resume behind. (Layers: the route's one home is workflow.)
+- **Suggestion** — `factory/operations.py`: name "the state a step implies" once (`_state_at(step, steps)`), used by `_launch_at` and `resume`; `resume` re-reads the table after a restart only to compute the state `_launch_at` then computes again. (S9.)
+
+### factory/driver.py
+
+- **Warning** — `factory/driver.py` `_codebase_moved`: span from the first `restarted_from` event's `from` to the last one's `to`; now that resume can restart a run approval already restarted, `recheck_plan` is told only of the second move. (The plan check's note, not taken; FR-125.)
+- **Suggestion** — `factory/driver.py` `fill`: let a step's entry name inputs that are not Markdown (raw check output such as `{{failure}}`) so `outline.nested` leaves them as they are; today every unfenced input is rewritten and nothing can opt out. (S7: name where a derived behaviour is overridden.)
+
+### factory/run_record.py
+
+- **Suggestion** — `factory/run_record.py` `render`: nest the approved plan under `## The approved plan` with `outline.nested`, as `driver.fill` now does; the run's record file still has the outline break FR-173 fixed in prompts. (S9; tidy left by the plan.)
+
+### factory/cli.py
+
+- **Suggestion** — `factory/cli.py` `watch`: say, or refuse, when `factory watch <id>` names a queued run, which still waits until it starts and ends. (Tidy left by the plan.)
+
+### factory/checks.py (hand-built: the operator's edit)
+
+- **Suggestion** — `factory/checks.py:498` `run_test_files`: use `checkout.touched_since_base()` in place of its own `files_changed_since_base() | dirty()`, the last copy of that expression. (S9; left by the plan.)

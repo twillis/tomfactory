@@ -61,7 +61,9 @@ def build_parser() -> argparse.ArgumentParser:
     with_run(command("plan", plan, "Show the current plan.")).add_argument("--json", action="store_true")
     with_run(command("approve", approve, "Approve the waiting plan; the rest runs unattended."))
     with_run(command("abandon", abandon, "Give up on a request whose plan is waiting."))
-    with_run(command("resume", resume, "Carry on a run that stopped as needs-me, from the step it stopped at."))
+    with_run(command("resume", resume, "Carry on a run that stopped as needs-me, from the step it stopped at; an"
+                                       " approved run that has built nothing starts again from the codebase's head"
+                                       " if it has moved, its plan re-checked first."))
     with_run(command("stop", stop, "Stop a run that is being worked; nothing it started is left running."))
 
     sub = command("revise", revise, "Send the waiting plan back with a comment.")
@@ -93,7 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--step", type=int, metavar="id", help="show one step record in full")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--read-only", **read_only)
-    with_run(command("watch", watch, "Follow a run as it happens, until it waits for you or ends."))
+    sub = command("watch", watch, "Follow a run as it happens, until it waits for you or ends.")
+    sub.add_argument("run_id", nargs="?", type=int, metavar="run",
+                     help="the run's number; default: the run that holds the line, else the most recent")
     command("ideals", ideals, "Show the ideals every run is held to.").add_argument("--edit", action="store_true")
     command("doctor", doctor, "Check that everything the factory needs is installed and working.")
     sub = command("table", table, "The steps a run would go through, with this codebase's overrides.")
@@ -245,13 +249,13 @@ def status(args):
     for view in views:
         run, last = view.run, (view.steps[-1] if view.steps else None)
         waiting = [q.question for q in view.questions if q.answer is None]
-        if view.waiting:        # a dialogue: answers, agreement or approval, and from whom (FR-128)
+        if run.state == "ended":        # its outcome, whatever it left unanswered (FR-173)
+            doing = run.outcome
+        elif view.waiting:        # a dialogue: answers, agreement or approval, and from whom (FR-128)
             doing = view.waiting["short"]
         elif waiting:        # a measurement is for whoever drives the run; any other question is the operator's
             measure = last and any(check["name"] == "measure" for check in last.checks or [])
             doing = "a measurement is asked for" if measure else "a question for you"
-        elif run.state == "ended":
-            doing = run.outcome
         elif last and last.ended_at is None:
             doing = f"{run.state}: {last.name}, {elapsed(last.started_at)}"
         else:
@@ -312,7 +316,7 @@ def show_step(view):
 
 
 def watch(args):
-    run, seen = operations.get_run(args.run_id), 0
+    run, seen = operations.watched(args.run_id), 0
     while True:
         for event in operations.follow(run.id, after=seen):
             print(event_line(event), flush=True)

@@ -104,8 +104,7 @@ def _feature_of_this_run(checkout):
     if not pointer.exists():
         return None
     feature = json.loads(pointer.read_text())["feature_directory"]
-    touched = set(checkout.dirty()) | set(checkout.files_changed_since_base())
-    return feature if f"{feature}/spec.md" in touched else None     # made by this run, not an earlier one
+    return feature if f"{feature}/spec.md" in checkout.touched_since_base() else None     # made by this run, not an earlier one
 
 
 def _specify(checkout, request) -> dict:
