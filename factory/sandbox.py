@@ -27,6 +27,17 @@ from pathlib import Path
 HIDDEN = ("/home", "/tmp", "/run")      # replaced inside by empty, private folders; /run holds local sockets
 
 
+# Set inside every contained command. A command contained again from inside one (the factory's own tests, when the
+# factory works on itself) runs as it is: the sandbox it is already in holds it, and this machine's policy may forbid
+# a sandbox inside a sandbox (Ubuntu's bwrap-userns-restrict; the operator's "a", 2026-12-02). Only the factory sets
+# it, inside: --clearenv keeps out whatever the operator's environment says.
+CONTAINED = "TOMFACTORY_CONTAINED"
+
+
+def already_contained() -> bool:
+    return os.environ.get(CONTAINED) == "1"
+
+
 class Unavailable(Exception):
     """Containment does not work on this machine; the message says why and what to do."""
 
@@ -38,12 +49,14 @@ def command(argv, checkout, network=False, tools=(), home=None, home_writable=Fa
     unless `home_writable`: the setup command fills it, the tests only read it. `readable` are
     other codebases it may read, never change, each at its own path (FR-163).
     """
+    programs = [_program(name) for name in tools]          # refused as ever, contained already or not
+    codebases = [_codebase(path) for path in readable]
+    if already_contained():
+        return list(argv)
     works, reason = available()
     if not works:
         raise Unavailable(f"the factory cannot contain the target's code on this machine, so it will not run"
                           f" it: {reason}")
-    programs = [_program(name) for name in tools]
-    codebases = [_codebase(path) for path in readable]
     return _wrap(argv, checkout, network, programs, home, home_writable, codebases)
 
 
@@ -71,6 +84,8 @@ def _codebase(path) -> Path:
 @functools.cache
 def available() -> tuple[bool, str]:
     """Whether containment works here, by a trial run. Checked once per process."""
+    if already_contained():
+        return True, "already contained, by the factory's own sandbox"
     if not shutil.which("bwrap"):
         return False, "bubblewrap (bwrap) is not installed; install it with: sudo apt install bubblewrap"
     with tempfile.TemporaryDirectory() as trial:
@@ -101,6 +116,6 @@ def _wrap(argv, checkout, network, programs=(), home=None, home_writable=False, 
     path = [Path(sys.executable).parent, *dict.fromkeys(program.parent for program in programs),
             "/usr/local/bin", "/usr/bin", "/bin"]
     environment = {"PATH": ":".join(map(str, path)), "HOME": str(home or "/tmp"),
-                   "TMPDIR": "/tmp", "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1"}
+                   "TMPDIR": "/tmp", "LANG": "C.UTF-8", "PYTHONDONTWRITEBYTECODE": "1", CONTAINED: "1"}
     args += [arg for name, value in environment.items() for arg in ("--setenv", name, value)]
     return [*args, "--", *argv]

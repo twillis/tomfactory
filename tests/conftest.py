@@ -8,7 +8,7 @@ collect_ignore_glob = ["fixtures/*"]     # files copied into target codebases, n
 
 import pytest
 
-from factory import config, operations, own_files, records, workspace
+from factory import config, operations, own_files, records, sandbox, workspace
 from factory.store import open_store
 from tests.fake_agent import FakeAgent
 
@@ -16,9 +16,16 @@ _patch = None       # this test's monkeypatch, so helpers can swap the launcher 
 
 
 @pytest.fixture(autouse=True)
-def _keep_monkeypatch(monkeypatch):
+def _keep_monkeypatch(monkeypatch, tmp_path_factory):
+    """Also gives every test a factory home of its own, so no test reads or writes the operator's (`home` sets
+    its own over it); contained, the operator's home is read-only, and 221 tests failed run 180's baseline."""
     global _patch
     _patch = monkeypatch
+    monkeypatch.setenv("TOMFACTORY_HOME", str(tmp_path_factory.mktemp("factory-home")))
+    if sandbox.already_contained():     # contained, git has no identity of the operator's; the lowest-ranked config
+        identity = tmp_path_factory.mktemp("git") / "config"
+        identity.write_text("[user]\n\tname = Test Operator\n\temail = operator@example.invalid\n")
+        monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(identity))
 
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
