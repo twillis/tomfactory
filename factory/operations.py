@@ -240,15 +240,30 @@ def held_by(store) -> str:
     """What keeps the next request from starting, said in a few words; "" when one may start (FR-161). A run that has
     not ended holds the line; so does an accepted run not yet merged into its codebase, since the next would plan on
     code without it; and a run that ended needing the operator, until it is resumed or abandoned."""
+    return _holding(store)[1]
+
+
+def _holding(store) -> tuple[dict | None, str]:
+    """The run that holds the line, and the few words saying why; (None, "") when nothing holds it (FR-161)."""
     open_run = records.open_run(store)
     if open_run:
-        return f"run {open_run.id} has not ended ({records.described(open_run)})"
+        return open_run, f"run {open_run.id} has not ended ({records.described(open_run)})"
     last = records.last_ended(store)
     if last and last.outcome == "needs-me":
-        return f"run {last.id} ended needing you; resume it, or abandon it"
+        return last, f"run {last.id} ended needing you; resume it, or abandon it"
     if last and last.outcome == "accepted" and not workspace.is_merged(last.target, last.branch):
-        return f"run {last.id} is accepted but not yet merged into {last.target}"
-    return ""
+        return last, f"run {last.id} is accepted but not yet merged into {last.target}"
+    return None, ""
+
+
+def watched(run_id=None) -> dict:
+    """The run `factory watch` follows: the run given; else the run that holds the line; else the most recent. A
+    queued run is followed only when named, so a watch with no run never waits on one that has not started (FR-173)."""
+    store = _open()
+    if run_id is not None:
+        return _find(store, run_id)
+    holder, _ = _holding(store)
+    return holder or _find(store, None)
 
 
 def place_in_queue(run_id) -> tuple[int, str]:
@@ -328,7 +343,7 @@ def approve(run_id=None) -> dict:
         if not current or current.decision != "agreed":
             raise Refused(f"run {run.id}'s plan is not agreed, and agreement is not approval: read it with"
                           " factory plan, agree with factory agree, then approve")
-        moved = _restart_if_moved(store, run, step)
+        moved = _restart_if_moved(store, run, {step.name, step.on_moved})
         run = store.get("runs", run.id)
     records.decide(store, run.id, "approved")
     checkout = Workspace.of(run)
@@ -338,17 +353,22 @@ def approve(run_id=None) -> dict:
     return _carry_on(store, run, "approve", moved)
 
 
-def _restart_if_moved(store, run, step) -> bool:
+def _built(run) -> set[str]:
+    """What the run has built: every file committed, changed or newly added since its base, but its record."""
+    return Workspace.of(run).touched_since_base() - {run_record.name(run)}
+
+
+def _restart_if_moved(store, run, needed) -> bool:
     """Where the codebase has moved since the dialogue read it, start the run's checkout again from its head, so the
     plan is re-checked against it and built on it (FR-125). Refused if anything was built, or the new head's
-    settings would give a run of this kind another table."""
+    settings would give a run of this kind a table without every step `needed`."""
     head = workspace.head_of(run.target)
     if head == run.base_commit:
         return False
     checkout = Workspace.of(run)
-    built = set(checkout.files_changed_since_base()) - {run_record.name(run)}
+    built = _built(run)
     names = {entry.name for entry in resolved_table(run.target, head, run.run_kind)}
-    if built or not {step.name, step.on_moved} <= names:
+    if built or not needed <= names:
         raise Refused(f"the codebase has moved since run {run.id}'s dialogue read it, and the run cannot start again"
                       " from its head" + (f": {', '.join(sorted(built))} were built" if built else
                                           ": its settings there give this kind of run another table")
@@ -356,6 +376,19 @@ def _restart_if_moved(store, run, step) -> bool:
     checkout.move_to(head)
     records.restart_from(store, run.id, head)
     return True
+
+
+def _moved_since_approval(store, run, steps) -> str | None:
+    """Where a run whose dialogue's plan was approved has built nothing, and the codebase has moved since its base,
+    start it again from the head (FR-125, FR-173). Returns the step that re-checks the plan if it did, else None."""
+    dialogue_step = next((entry for entry in steps if entry.on_moved), None)
+    if dialogue_step is None:
+        return None
+    current = records.current_plan(store, run.id)
+    if not current or current.decision != "approved" or _built(run):
+        return None
+    restarted = _restart_if_moved(store, run, {run.current_step, dialogue_step.on_moved})
+    return dialogue_step.on_moved if restarted else None
 
 
 def agree(run_id=None) -> dict:
@@ -423,7 +456,9 @@ def stop(run_id=None) -> dict:
 
 
 def resume(run_id=None) -> dict:
-    """Carry on a run that stopped as needs-me, from the step it stopped at. Earlier work is kept."""
+    """Carry on a run that stopped as needs-me, from the step it stopped at. Earlier work is kept. An approved run that
+    has built nothing starts again from the codebase's head if the head has moved, and its plan is re-checked first
+    (FR-125, FR-173)."""
     store = _open()
     run = _find(store, run_id)
     if run.outcome != "needs-me":
@@ -440,11 +475,16 @@ def resume(run_id=None) -> dict:
         Workspace.of(run).undo()        # whatever the stopped agent left half-done
     # A code step writes nothing of its own: what is uncommitted when one stops is the work it was
     # checking (the build's, when the tests failed), and the step that carries on checks it again.
+    restarted_at = _moved_since_approval(store, run, steps)
+    if restarted_at is not None:
+        run = store.get("runs", run.id)
+        steps = driver.table_of(run)        # the table of its new base
+    at = restarted_at or run.current_step
     own_files.snapshot(config.factory_paths(), store.files.snapshot_dir(run.id))   # the factory as it is now
-    state = "planning" if workflow.is_planning(run.current_step, steps) else "working"
-    reopened = records.reopen(store, run.id, state)
-    run_record.write(store, reopened, Workspace.of(reopened), run_record.resumed_message(reopened))    # FR-094
-    return _launch_at(store, reopened, run.current_step)
+    state = "planning" if workflow.is_planning(at, steps) else "working"
+    reopened = records.reopen(store, run.id, state, at)
+    run_record.write(store, reopened, Workspace.of(reopened), run_record.resumed_message(reopened, at))    # FR-094
+    return _launch_at(store, reopened, at)
 
 
 def answer(run_id=None, text="", by="operator") -> dict:

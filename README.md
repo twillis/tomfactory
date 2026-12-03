@@ -263,8 +263,10 @@ the plan they propose, and then approve it, as "Planning is a dialogue" below de
 ```bash
 factory questions                   # the agents' questions, each agent's on its own
 factory answer                      # opens them in your editor; write each answer under its question, save
-factory answer --file answers.md    # or the same text from a file (or - for standard input)
+factory answer --file answers.md    # or the batch from a file, or one waiting question's answer as plain text
+                                    # (or - for standard input)
 factory answer --by orchestrator    # recorded as the orchestrator's, not yours (operator is the default)
+factory answer --by orchestrator -- 176 "-- a SQL comment"   # after --, the answer may start with - or hold --
 factory note "Ruling: ..."          # a ruling or fact every agent reads from its next round on
 factory plan                        # the plan they propose, with its estimate
 factory agree                       # agree to it: this is not yet approval
@@ -289,12 +291,15 @@ After `factory approve` you are not needed until the notification that the run h
 
 ```bash
 factory status                      # what is it doing now?
-factory watch                       # follow it as it happens
+factory watch                       # follow the run that holds the line as it happens
 factory show                        # the whole run: every step, what it was asked, what it produced
 factory show --step 12              # one step in full, with everything the agent did
 factory stop                        # stop a run; nothing it started is left running
 factory resume                      # carry on a run that stopped as needs-me, from where it stopped
 ```
+
+An approved run that stopped before it built anything starts again from the codebase's head when you resume it, if
+the head has moved, and its plan is re-checked against it first, as at approval (FR-125, FR-173).
 
 Resuming puts back whatever a stopped agent left half-done. Where the step that stopped is the factory's
 own (the tests failing after the build used its attempts), the build's work is kept: mend what was
@@ -302,7 +307,8 @@ wrong, commit it in the run's checkout, and the resumed step checks the work aga
 That is the way through when the test writer's mends (`mend_tests`, above) did not settle it.
 
 Every command that takes a run works on the most recent run unless you give its number:
-`factory show 3`. `factory plan`, `factory status` and `factory show` take `--json`.
+`factory show 3`. The exception is `factory watch`, which follows the run that holds the line, so it never waits on a
+queued one. `factory plan`, `factory status` and `factory show` take `--json`.
 
 `factory status` and `factory show` take `--read-only`, for a reader such as the viewer (FR-146). Every other command
 first tidies the home: a run whose driver has died is ended as needs-me, "interrupted", and an older database is
@@ -1055,6 +1061,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `records.py` | control | The rules about what a run's record must say |
 | `run_record.py` | control | A run's record as a document in the codebase: `docs/runs/`, from approval to its end |
 | `dialogue.py` | control | A planning dialogue's rounds, the batch you answer, what it waits for, and its transcript |
+| `outline.py` | control | A Markdown outline: an embedded document's headings set below its section in a prompt |
 | `agent.py` | effect | The only code that knows which agent program is used |
 | `workspace.py` | effect | Git, and only this module runs it: the run's checkout, commits, undo |
 | `own_files.py` | effect | Fingerprints, snapshots and restores the factory's own files |
@@ -1096,7 +1103,8 @@ Be clear-eyed about these before pointing it at anything you care about.
 - **Tests can be weak.** The test writer must state edge cases and its tests must fail
   first, but nothing proves the tests are the right ones.
 - **One machine, one run at a time.** A run that ends as needs-me can be carried on with
-  `factory resume`, which redoes only the step it stopped at.
+  `factory resume`, which redoes only the step it stopped at; an approved run that has built nothing starts again
+  from the codebase's head if it has moved, its plan re-checked first.
 - **The agent program's cost figures are estimates**, reported by the program itself.
 
 ## Testing the factory
