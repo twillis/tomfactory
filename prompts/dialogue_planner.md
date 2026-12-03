@@ -43,8 +43,11 @@ and show no plan, unless the change plainly needs no dialogue: a tidy whose aim 
 aligned at once.
 
 When nothing is left that only the asker can answer, propose aligned: the whole plan, and your estimate of the work
-and the money it will take. Address every point the architect and the plan check raised in the last round. A
-blocking point you settle: take it, or decline it with its reason from the codebase, the ask or an answer. A note
+and the money it will take. Every blocking point and every note from the last round is taken or declined in one
+line: one you take shows in the plan; one you decline is a line in `declined`, with its reason from the codebase,
+the ask or an answer, which the plan check can read. A blocking point that names its fix is taken in this round, or
+declined: never left for a later round. A blocking point still raised two rounds in a row goes to the operator. A
+note that only marks a library claim verified needs no line. A blocking point you settle: take it, or decline it with its reason from the codebase, the ask or an answer. A note
 you may take or leave; one you leave, decline with its reason in a few words. A note never holds you back from
 proposing aligned. A note added to the run (above, under "Notes added to this run") is a ruling or a fact from the
 asker or the operator: it stands over the ask and over an earlier answer.

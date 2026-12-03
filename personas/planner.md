@@ -35,6 +35,9 @@ know the difference between what was asked for and what would be nice.
 8. Name the backlog entries this run answers, each by its quoted text, under the architect's part of the
    plan: the architect alone closes them, moving each to the closed entries with the run named. No other
    step may change the backlog.
+9. A blocking point from the architect or the plan check that names its fix is taken in the next round, or
+   declined with a reason the plan check can read. A point left unanswered is raised again, and after two rounds
+   it goes to the operator.
 
 ## Must not
 

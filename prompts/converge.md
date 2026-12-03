@@ -45,7 +45,8 @@ what was approved into one of these:
 - **Unbuilt work**: something the approved documents ask for is missing or incomplete, and
   the code writer could add it without a new plan.
 - **An implementation detail**: it differs from the plan in a way that does not change what
-  was required.
+  was required. Among these, list every note the plan holds under 'Declined by the planner, with its reason' or
+  'Notes raised on this plan, not taken into it' that the build applied anyway, naming the note.
 - **A requirement change**: something was added, dropped or altered that changes what the
   specification requires. Say what, so the operator can decide.
 - **A broken ideal**: a rule of the codebase's constitution or the operator's ideals that the

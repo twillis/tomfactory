@@ -13,6 +13,7 @@ from factory import records, workflow
 
 BUDGET, POINTS = "budget", "points"         # the factory's own questions in a batch (FR-124, FR-120)
 SIMILAR = 5                                 # how many earlier runs the estimate is shown beside (FR-123)
+STUCK_AFTER = 2                             # rounds in a row of blocking points before the asker is shown them (FR-172)
 ROLES = {"reviewer": "the plan check"}      # a speaker is named by its persona, but the reviewer by its part here
 FATES = {"pending": "proposed for agreement", "agreed": "agreed by the asker", "approved": "agreed, and approved",
          "abandoned": "abandoned"}
@@ -53,7 +54,7 @@ def close_round(store, run, steps, settings) -> workflow.Run | workflow.Wait:
         if earlier.payload["outcome"] != "points":
             break
         in_a_row += 1
-    outcome = workflow.round_outcome([s.produced for s in said.values()], in_a_row, run.attempt_limit)
+    outcome = workflow.round_outcome([s.produced for s in said.values()], in_a_row, min(run.attempt_limit, STUCK_AFTER))
     spent = allowances(store, run.id, said)[-1]
     over = outcome != "aligned" and workflow.dialogue_over_budget(spent, settings.dialogue_budget_dollars)
     with store.transaction():
