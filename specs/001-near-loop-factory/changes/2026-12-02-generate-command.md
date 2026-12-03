@@ -49,3 +49,6 @@ and an agent may make such an edit where the codebase's docs allow it; the step'
 
 **How it is built:** through the factory, as its first request on itself (spec 007). Any part that must change a
 `hand_built` file (tomfactory's `.factory.toml`) is named by the plan and left to the operator's hands.
+
+**Built** as FR-171, on FR-170's guard: the settings in `factory/config.py`, the generator run by `factory/driver.py`
+after the step, and every step that can write told by `prompts/fragments/generating.md` rather than by `limits`.
