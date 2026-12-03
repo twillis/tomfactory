@@ -4,12 +4,13 @@ The driver is general. It names no step and no persona, and decides nothing: it 
 whatever step the run is on, in the way that step's entry says, and asks workflow.py what
 each result means and what happens next.
 
-One execution of a step has three stages:
+One execution of a step has four stages:
 
-  prompt   for an agent step: the persona, the prompt with its inputs filled in, and how to ask
-  execute  the agent program runs it, if it is an agent step
-  verify   the always-applied checks, undoing a change the step was not allowed to make;
-           then whether it asked a question; then the step's own checks
+  prompt    for an agent step: the persona, the prompt with its inputs filled in, and how to ask
+  execute   the agent program runs it, if it is an agent step
+  generate  for an agent step that changed one of the codebase's generate inputs, its generator runs (FR-171)
+  verify    the always-applied checks, undoing a change the step was not allowed to make;
+            then whether it asked a question; then the generator's outcome; then the step's own checks
 
 and then the step is committed if its entry says so, and its record completed.
 """
@@ -160,7 +161,9 @@ def run_step(store, run, step, checkout, settings, adapter, personas_dir, prompt
         doing.errors = errors
         reply = execute(doing, asked, adapter, personas_dir) if step.kind == "agent" else None
         refused = delete_asked(doing, reply, paths)
-        result, done, changed = verify(doing, reply, before, dirty_before, paths, refused)
+        context = context_for(doing, reply, before, dirty_before, paths, refused)
+        ran = generate(doing, reply, context)
+        result, done, changed = verify(doing, reply, context, ran)
 
     if step.advisory and result.failure not in (None, "guard"):
         checkout.discard(changed)       # a failed advisory step leaves nothing behind for the next to commit
@@ -190,6 +193,36 @@ def delete_asked(doing, reply, paths) -> list[str]:
     doing.emit("deleted", f"deleted: {', '.join(gone) or 'nothing'}", {"asked": names, "deleted": gone,
                                                                        "refused": refused})
     return refused
+
+
+def generate(doing, reply, context) -> CheckResult | None:
+    """Run the codebase's generator after an agent step whose own change touched one of its generate inputs, unless
+    the step failed or asked a question (FR-171). What it changes goes in `context.generated`, for FR-170's guard to
+    judge. Returns its outcome, for verify to judge; None if it was not called for."""
+    settings, step = doing.settings, doing.step
+    if step.kind != "agent" or not settings.generate_command:
+        return None
+    if not workflow.reply_failure(reply, doing.checkout.path, doing.timeout).passed:
+        return None
+    if workflow.question_in(step, reply.envelope) is not None:
+        return None
+    if not any(config.under(name, settings.generate_inputs) for name in context.changed):
+        return None
+    after_agent = doing.checkout.dirty()
+    try:
+        exit_code, output, contained = checks.run_generator(context)
+    except sandbox.Unavailable as refused:          # not run at all, rather than run uncontained
+        return CheckResult(False, f"the codebase's generator was not run: it could not be contained: {refused}",
+                           name="generate")
+    context.generated = workspace.changed(after_agent, doing.checkout.dirty())
+    files = sorted(context.generated)
+    ended = "hit the time limit" if exit_code is None else f"exited {exit_code}"
+    said = f"`{settings.generate_command}` {ended}; it wrote: {', '.join(files) or 'nothing'}"
+    doing.emit("generated", said, {"exit_code": exit_code, "files": files})
+    passed = exit_code == 0
+    note = said if passed else f"the codebase's generator failed: {said}"
+    return CheckResult(passed, note, output=output, timed_out=exit_code is None, contained=contained,
+                       name="generate")
 
 
 def merge_questions(store, run, checkout, settings, adapter, personas_dir, prompts_dir) -> None:
@@ -247,6 +280,12 @@ def prompt(doing, prompts_dir) -> str:
         parts.append(fill(_fragment(prompts_dir, "asking"), {"answers": answers}))
     if step.capabilities == "read+edit":     # it cannot delete a file; the factory does, when asked (FR-135)
         parts.append(_fragment(prompts_dir, "deleting"))
+    settings = doing.settings
+    if step.capabilities == "read+edit" and settings.generate_command:     # what the factory generates (FR-171)
+        parts.append(fill(_fragment(prompts_dir, "generating"), {
+            "generate_command": settings.generate_command,
+            "generate_inputs": ", ".join(settings.generate_inputs),
+            "generate_outputs": ", ".join(settings.generate_outputs)}))
     parts.append(fill(_fragment(prompts_dir, "reply"), {"shape": reply_shape(step)}))
     return "\n".join(part.rstrip() + "\n" for part in parts)
 
@@ -278,16 +317,22 @@ def execute(doing, asked, adapter, personas_dir):
     return reply
 
 
-def verify(doing, reply, before, dirty_before, paths, refused=()):
-    """Apply the checks. Returns (how the step went, every check's result, the files it changed). `refused`: the
-    deletions the agent asked for that the factory would not make (FR-135)."""
-    result = workflow.reply_failure(reply, doing.checkout.path, doing.timeout) if reply else StepResult(True)
-    envelope = reply.envelope if reply else None
-    context = checks.CheckContext(
+def context_for(doing, reply, before, dirty_before, paths, refused) -> checks.CheckContext:
+    """What the checks look at. Its `changed` is the step's own change, its deletions with it, taken before the
+    codebase's generator runs. `refused`: the deletions the agent asked for that the factory would not make
+    (FR-135)."""
+    return checks.CheckContext(
         run=doing.run, step=doing.step, checkout=doing.checkout, target_config=doing.settings,
-        changed=workspace.changed(dirty_before, doing.checkout.dirty()), envelope=envelope, before=before,
-        factory_paths=paths, stderr_file=doing.errors, on_child=doing.on_child, timeout=doing.timeout,
+        changed=workspace.changed(dirty_before, doing.checkout.dirty()), envelope=reply.envelope if reply else None,
+        before=before, factory_paths=paths, stderr_file=doing.errors, on_child=doing.on_child, timeout=doing.timeout,
         store=doing.store, refused=list(refused))
+
+
+def verify(doing, reply, context, ran=None):
+    """Apply the checks to what `context` holds; `ran` is the generator's outcome, if it ran (FR-171). Returns (how
+    the step went, every check's result, the files it and the generator changed)."""
+    result = workflow.reply_failure(reply, doing.checkout.path, doing.timeout) if reply else StepResult(True)
+    envelope = context.envelope
     done = []
 
     def check(name):
@@ -298,8 +343,9 @@ def verify(doing, reply, before, dirty_before, paths, refused=()):
 
     for outcome in [check(name) for name in checks.ALWAYS]:
         if not outcome.passed:
-            UNDO[outcome.name](doing, outcome, paths)
-            doing.emit("guard", f"undone: {outcome.note}", {"check": outcome.name, "files": sorted(context.changed)})
+            UNDO[outcome.name](doing, outcome, context.factory_paths)
+            undone = context.generated if outcome.name == "generated_inside" else context.changed
+            doing.emit("guard", f"undone: {outcome.note}", {"check": outcome.name, "files": sorted(undone)})
             if result.passed:
                 result = StepResult(False, "guard", outcome)
     question = workflow.question_in(doing.step, envelope)
@@ -308,6 +354,14 @@ def verify(doing, reply, before, dirty_before, paths, refused=()):
         done.append(outcome)
         doing.emit("check", f"{outcome.name}: asked", asdict(outcome))
         result = StepResult(False, "question", outcome)
+    if ran is not None:                 # the codebase's generator ran, or could not be contained (FR-171)
+        done.append(ran)
+        doing.emit("check", f"{ran.name}: {'passed' if ran.passed else 'failed'}", asdict(ran))
+    if result.passed and ran is not None and not ran.passed:
+        if ran.contained is None:       # it never ran: it could not be contained
+            result = StepResult(False, "error", ran, message=ran.note)
+        else:
+            result = workflow.failed(ran.name, ran, doing.timeout)
     if result.passed:
         try:
             for name in workflow.checks_for(doing.step):
@@ -325,7 +379,7 @@ def verify(doing, reply, before, dirty_before, paths, refused=()):
     if doing.step.routes and isinstance(envelope, dict):
         result.verdict = envelope.get("verdict")
         result.named = tuple(map(str, envelope.get(workflow.DEFECTIVE_TESTS) or ()))
-    return result, done, context.changed
+    return result, done, context.changed | context.generated
 
 
 # How a guard's failure is put right: the step's change undone, or the factory's files put back.
@@ -342,7 +396,8 @@ def _restore_factory(doing, outcome, paths):
     outcome.note += f"; they were put back, and the changed versions are kept in {kept}"
 
 
-UNDO = {"changes_allowed": _undo_change, "deletions_inside": _undo_change, "factory_untouched": _restore_factory}
+UNDO = {"changes_allowed": _undo_change, "deletions_inside": _undo_change, "generated_inside": _undo_change,
+        "factory_untouched": _restore_factory}
 
 
 def produced(reply, done) -> dict:
