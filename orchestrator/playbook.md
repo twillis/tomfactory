@@ -211,6 +211,9 @@ written").
 - The documenter cannot write tomfactory's README (outside `docs_paths`): add what a run leaves for it at merge.
 - Do not edit the factory's main while a factory run is open: its plan goes stale.
 - Say what was not taken from a retro, and why.
+- When he or you override, mend or catch what a step let through, or a step flags what he rules fine, add a line
+  to `orchestrator/overrides.md` (the calibration log; his "A", 2026-12-03). Every so often, request a run that reads it
+  and improves the prompts its lines point at.
 - Do not commit the factory or the target unless he says so.
 
 ## Recording his rulings
