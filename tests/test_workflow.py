@@ -246,3 +246,17 @@ def test_the_planner_and_reviewer_are_told_what_kind_of_run_it_is(run_kind, told
         for step in (s for s in table if s.name in ("plan", "review")):
             assert "run_kind" in step.inputs, f"{run_kind}: {step.name} is not told"
 
+
+
+@pytest.mark.fr("FR-050")
+@pytest.mark.parametrize("result, expected", [
+    (StepResult(False, "question", failed_check=CheckResult(False, "run the checker", name="measure")),
+     workflow.Ask("run the checker", measure=True)),
+    (StepResult(False, "question", failed_check=CheckResult(False, "which layer?", name="question")),
+     workflow.Ask("which layer?")),
+    (StepResult(False, "malformed", failed_check=CheckResult(False, "no envelope", name="envelope_valid")),
+     Run("document")),
+], ids=["a measurement is asked", "a question is asked", "any other failure goes on"])
+def test_an_advisory_step_that_asks_is_asked_like_any_step(result, expected):
+    """Run 184's architect asked for a measurement and was passed over: the run went on without its work."""
+    assert workflow.next_step(step("architecture_review"), result, {}, 3) == expected

@@ -226,7 +226,7 @@ The factory is a proof of concept whose purpose is for the operator to see it wo
 
 - **FR-048**: After the tests pass, an architect persona MUST review the change for how well it will bear maintenance and change — repeated code, unclear boundaries between layers, the wrong tool for the job — and state its suggestions and warnings.
 - **FR-049**: The architect's suggestions and warnings MUST be recorded as a backlog in the target codebase's documentation and on the run's record. They MUST NOT, by themselves, fail the run.
-- **FR-050**: A step MAY be marked advisory. When an advisory step fails — its reply is malformed, it times out, the agent program fails — the run MUST carry on and the failure MUST be recorded. An advisory step that changes what it may not is still undone and still stops the run.
+- **FR-050**: A step MAY be marked advisory. When an advisory step fails — its reply is malformed, it times out, the agent program fails — the run MUST carry on and the failure MUST be recorded. An advisory step that changes what it may not is still undone and still stops the run. An advisory step that asks a question, or asks for a measurement, MUST be asked like any step, and the run waits for the answer: a question passed over is work silently undone (run 184's architect, 2026-12-03).
 
 **Spec kit, where the target uses it**
 
