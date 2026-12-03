@@ -72,6 +72,10 @@ measuring first and about how the plan check will read the request are for the p
   from the reference's (Python's `int()` reads `1_0`; Java's `Long/parseLong` refuses it), and ask for a case each.
 - Do not ask a request to keep to the line length or the test budget: both are smells the factory measures and
   reports (FR-107), and a request that asks for them turns them back into reasons to reject.
+- Name the codebase's current highest requirement number when the run will add one; do not guess the next (run
+  181's request said "follows FR-169" after FR-170 had landed).
+- A plan carried over from an abandoned run is pasted in whole, never named: agents cannot read an abandoned run's
+  record (run 181).
 - Keep it to a paragraph. The standing documents are the specification; the request points at them.
 
 ## While a run is open
@@ -159,6 +163,8 @@ written").
   that matter on the running system (a scratch database, dropped after).
 - Bring him: what was built, the numbers against earlier runs, the deviations that need a ruling,
   the retro's points for the factory, and a recommendation for what comes next.
+- Merge the run's own branch, read from the factory (`runs.branch`), never one found by a pattern: a pattern can
+  match an older abandoned run's branch too, and `git merge` given two makes an octopus merge (RE4, 2026-12-02).
 - Merge with `--no-ff`, run the target's tests on main, record in the run order what was built and
   what was deferred and to which run. Where the record has a "Coverage" line (FR-110), put it in
   the merge message's body.
@@ -178,10 +184,16 @@ written").
 
 ## Improving the factory
 
-- Between runs, from the retros. Tests first, the factory's whole suite green, the README and the
-  specification updated, a change record in the factory's `specs/001-near-loop-factory/changes/`.
+- Through the factory itself (spec 007): a change record in `specs/001-near-loop-factory/changes/`, then a request
+  with `--target tomfactory`. Its gates and guards are `hand_built` in its `.factory.toml`; a plan that needs one
+  changed names it, and the orchestrator writes it by hand on a branch, for his review, merged to main before the
+  run is approved (approval restarts an unbuilt run from main's head; nobody merges main into a run's branch).
+- After every merge to the factory's main, run the canary from the known-good copy, from inside the checkout:
+  `~/.tomfactory/known-good/.venv/bin/python -P -m factory canary .` (`-P`, or the checkout's own factory is
+  imported and the canary refuses). The head must be a merge and the checkout clean.
+- The documenter cannot write tomfactory's README (outside `docs_paths`): add what a run leaves for it at merge.
+- Do not edit the factory's main while a factory run is open: its plan goes stale.
 - Say what was not taken from a retro, and why.
-- Do not commit the factory or the target unless he says so.
 
 ## Recording his rulings
 
