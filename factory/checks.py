@@ -293,6 +293,15 @@ def run_tests(ctx) -> tuple[int | None, str, dict]:
     return _set_up_then(ctx, config.test_argv(ctx.target_config))
 
 
+
+def run_generator(ctx) -> tuple[int | None, str, dict]:
+    """Run the codebase's generator in the checkout (FR-171), contained as its tests are: its tools, never the network,
+    its home read-only. The environment the run's baseline set up is already in the checkout. Returns (exit code,
+    output, containment); the exit code is None at the time limit. Raises sandbox.Unavailable, running nothing, if it
+    cannot be contained."""
+    done, output = _contained(ctx, config.generate_argv(ctx.target_config), False)
+    return (None if done.timed_out else done.exit_code), output, {"network": False}
+
 def _set_up_then(ctx, argv) -> tuple[int | None, str, dict]:
     """The codebase's setup command, if it names one, then `argv`, both contained as its tests are."""
     settings, how = ctx.target_config, {"network": ctx.target_config.test_network}
