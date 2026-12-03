@@ -57,6 +57,18 @@
     FR-173 in `specs/001-near-loop-factory/spec.md`.
   - To see it: `pytest tests/test_queue.py tests/test_dialogue.py tests/test_cli.py tests/test_prompt_outline.py`.
 
+- **The final review judges a Then step's glue (FR-175).** Where a change adds or changes the glue binding a scenario in
+  a hand-built feature file, the final review reads each Then step's function and checks that it asserts what the
+  sentence says. A plain or tidy run rejects a step that asserts less, naming the step. A sprint or spec kit run
+  reports it in its reasons, as a finding for the operator at merge.
+  - The review finds the hand-built files in `hand_built` in `.factory.toml` at the checkout's root. A codebase that
+    lists none has nothing judged. The factory parses no Gherkin; Given and When steps are not judged.
+  - Converge does not yet send a weak Then step to mend_tests. That follows as a hand-built change by the orchestrator,
+    after this run.
+  - Where it lives: `prompts/review.md` and `prompts/converge.md` ("Acceptance scenarios"), FR-175 in
+    `specs/001-near-loop-factory/spec.md`, and the playbook's "Acceptance scenarios (Gherkin)" section.
+  - To see it: `pytest tests/test_cycle.py -k glue`.
+
 ### Notes for the operator
 
 - The factory's record of the tests after the build: `820 passed, 63 skipped, 5 deselected, 1 warning in 228.19s`.
@@ -100,3 +112,8 @@
 - Unanticipated, and in `docs/backlog.md`: a document's `# ` lines are rewritten wherever it is embedded, including
   unfenced check output such as `{{failure}}`, where a test runner's `# ` lines are taken as headings. A run restarted
   twice tells `recheck_plan` only of its last move.
+- For FR-175, the factory's record of the tests after the build: `878 passed, 63 skipped, 5 deselected, 1 warning in
+  240.23s (0:04:00)`.
+- This run adds 10 lines of tests, within the codebase's budget of 300.
+- Smell the factory recorded for FR-175, not fixed in this change: `specs/001-near-loop-factory/spec.md:397`, the FR-175
+  line, is 1023 characters, over the 120-character limit.
