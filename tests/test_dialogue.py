@@ -154,12 +154,17 @@ def test_points_for_the_planner_alone_go_round_again_without_the_asker(home, spr
     assert operations.waiting(run.id)["for"] == "agreement"
 
 
-@pytest.mark.fr("FR-120")
-def test_points_still_raised_after_the_attempt_limit_of_rounds_are_put_to_the_asker(home, sprint, fake_notify):
+@pytest.mark.fr("FR-172")
+@pytest.mark.parametrize("attempts, rounds", [
+    (None, 2),      # the default attempt limit, 3: two rounds, not three
+    (2, 2),         # an attempt limit of two still decides
+    (1, 1),         # an attempt limit under two: after one round, as before
+])
+def test_points_still_raised_two_rounds_in_a_row_are_put_to_the_asker(home, sprint, fake_notify, attempts, rounds):
     point = "the plan never says where hello.py goes"
     stubborn = [speaks(), planner_says(), speaks(blocking=[point]), speaks(blocking=())]
-    run, fake = start(sprint, stubborn * 2, attempts=2)
-    assert names(home, run) == SPEAKERS * 2
+    run, fake = start(sprint, stubborn * rounds, **({"attempts": attempts} if attempts else {}))
+    assert names(home, run) == SPEAKERS * rounds
     waiting = operations.questions(run.id).questions
     assert len(waiting) == 1 and waiting[0].asked_by == "factory" and point in waiting[0].question
 

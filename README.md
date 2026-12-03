@@ -481,8 +481,8 @@ transcript, and so the run's record. Refused on a run that has ended, or one not
   `operator_feedback` takes only the operator's. A batch with an
   answer missing is refused, naming it, and what you wrote is kept for next time. The next round is given every
   question and answer so far.
-- Only blocking points for the planner: the agents go round again at once, without you. After as many rounds in a
-  row as the run's attempt limit, the blocking points are put to you as a question.
+- Only blocking points for the planner: the agents go round again at once, without you. After two rounds in a row
+  (or the run's attempt limit, if lower), the blocking points are put to you as a question.
 - Nothing blocking and nothing asked: the planner has proposed **aligned**, with the whole plan and its estimate.
   Only the agents propose it, and only when no one else raised anything blocking that round; notes raised beside it
   are shown to you with the plan, under "Notes raised on this plan, not taken into it". You `factory agree`, or

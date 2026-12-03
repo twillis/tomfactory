@@ -28,8 +28,10 @@ whether it is a suggestion or a warning. Keep an entry short enough to read at a
 reasoning belongs in your reply, not in the backlog. If you have nothing to add, change nothing.
 
 The backlog holds what is still to do. An entry this change has answered, every entry the plan
-names as answered among them, or one an earlier change answered and nobody closed, is moved
-whole to `{{backlog_done_file}}`, with the run that answered it (this run is `{{run_name}}`); an
+names as answered among them, or one an earlier change answered and nobody closed, is closed:
+delete its line from `{{backlog_file}}` and append it to the end of `{{backlog_done_file}}`, with
+the run that answered it (this run is `{{run_name}}`). Leave every other line of both files as it
+is: do not reorder, reword or reformat them. Never rewrite either file whole; an
 entry answered in part stays, saying what is left. No later step will close one you leave.
 
 ## Functions this change made that may be hard to follow

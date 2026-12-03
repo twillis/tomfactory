@@ -14,6 +14,9 @@ That work is yours, not the asker's.
   ("Who uses it first? a) you  b) a client"). Never a long question in several parts.
 - A plan names the backlog entries the run answers, each by its quoted text, for the architect, who alone closes
   them after the build, with the run named. No other step changes the backlog.
+- Approval restarts a run that has built nothing from the head of main (FR-125): what is committed to main before
+  approval is in the build. So a plan never asks the operator to merge main into the run's branch: that is work on
+  the branch, and approval then refuses.
 - Each question must stand alone: it is read on its own, away from the others. Restate its setup and name its
   referents (the table, the column, the value); never write "the same setup", "the first measurement" or "those
   rows".
