@@ -23,8 +23,8 @@ import signal
 import time
 from dataclasses import asdict, dataclass, replace
 
-from factory import (agent, checks, config, dialogue, notify, own_files, proc, records, run_record, sandbox, speckit,
-                     tables, workflow, workspace)
+from factory import (agent, checks, config, dialogue, notify, outline, own_files, proc, records, run_record, sandbox,
+                     speckit, tables, workflow, workspace)
 from factory.workflow import Ask, CheckResult, End, Replan, StepResult, Wait
 from factory.workspace import Workspace
 
@@ -692,12 +692,17 @@ PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 
 
 def fill(prompt_text, inputs) -> str:
-    """Replace each {{name}} in a prompt with its input; "(none)" where there is nothing to give."""
+    """Replace each {{name}} in a prompt with its input; "(none)" where there is nothing to give. A document's
+    headings are pushed below the prompt's heading above its placeholder, unless the placeholder is fenced (FR-173)."""
     def replace(match):
         name = match.group(1)
         if name not in inputs:
             raise LookupError(f"the prompt uses {{{{{name}}}}}, which this step's entry does not list as an input")
-        return inputs[name].strip() or "(none)"
+        before = prompt_text[:match.start()]
+        body = inputs[name].strip()
+        if not outline.inside_fence(before):
+            body = outline.nested(body, outline.section_level(before))
+        return body or "(none)"
     return PLACEHOLDER.sub(replace, prompt_text)
 
 

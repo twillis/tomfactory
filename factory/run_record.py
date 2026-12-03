@@ -51,8 +51,8 @@ def paused_message(store, run) -> str:
     return _message(run, run.current_step, f"Paused at the dialogue's budget: {title(store, run)}")
 
 
-def resumed_message(run) -> str:
-    return _message(run, run.current_step, f"Resumed at {run.current_step}")
+def resumed_message(run, at) -> str:
+    return _message(run, at, f"Resumed at {at}")
 
 
 def coverage_line(steps) -> str | None:

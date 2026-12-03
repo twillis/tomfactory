@@ -40,6 +40,23 @@
     `factory/dialogue.py`.
   - To see it: `pytest tests/test_what_agents_are_told.py tests/test_dialogue.py`.
 
+- **Commands and driver (FR-173).** Five frictions from the change record of 2026-12-02 are built, each test first.
+  Item 2 is not built.
+  - `factory watch` with no run follows the run that holds the line, not the newest, so it never waits on a queued
+    run. A queued run is followed only when you name it.
+  - `factory answer` takes an answer holding `--`, or starting with `-`, after a `--` separator. `answer --file` takes
+    one waiting question's answer as plain text, as well as a batch. The README shows both; the code is unchanged.
+  - `factory status` shows an ended run's outcome, whatever questions it left unanswered, not "a question for you".
+  - A document the factory embeds in a prompt has its headings pushed below the prompt's heading above the placeholder.
+    Lines inside fenced code are not headings, and a placeholder inside fenced code is filled as it is.
+  - `factory resume` of an approved run that has built nothing starts again from the codebase's head if the head has
+    moved, and re-checks its plan first, as approval does (FR-125). It is refused where the head's settings give the
+    run another table.
+  - Where it lives: `factory/cli.py`, `factory/operations.py`, `factory/driver.py`, `factory/outline.py` (new),
+    `factory/workspace.py`, `factory/records.py`, `factory/run_record.py`, `factory/speckit.py`, `README.md`, and
+    FR-173 in `specs/001-near-loop-factory/spec.md`.
+  - To see it: `pytest tests/test_queue.py tests/test_dialogue.py tests/test_cli.py tests/test_prompt_outline.py`.
+
 ### Notes for the operator
 
 - The factory's record of the tests after the build: `820 passed, 63 skipped, 5 deselected, 1 warning in 228.19s`.
@@ -66,3 +83,20 @@
   - `factory/checks.py`'s `lines_within_length` docstring, which is hand-built, still says documentation is not
     measured. The plan check's note names it; this run did not check it.
   - Whether `specs/` should be unmeasured by `lines_within_length`: a choice in `.factory.toml`, which is hand-built.
+- For FR-173, the factory's record of the tests after the build: `863 passed, 63 skipped, 5 deselected, 1 warning in
+  235.05s (0:03:55)`. Coverage is not measured on this codebase.
+- This run adds 206 lines of tests, within the codebase's budget of 300.
+- Approval now refuses a restart where untracked files were left as well as committed or changed ones, since those
+  count as built.
+- Smells the factory recorded for FR-173, not fixed in this change:
+  - Lines longer than 120 characters: `factory/speckit.py:107` (128), `specs/001-near-loop-factory/changes/2026-12-02-frictions-from-runs-151-to-168.md:1` (195).
+  - Cognitive complexity over 15: `cli.status` (17).
+- Not done here, and left for you:
+  - `factory/checks.py:498` (hand-built): optionally change its `files_changed_since_base() | dirty()` to
+    `checkout.touched_since_base()`, the last copy of that expression.
+  - `README.md`'s `factory resume` line still reads "from where it stopped". For a run restarted from the head, it
+    carries on at `recheck_plan`.
+  - Item 2 (in `factory/tables.py`, yours).
+- Unanticipated, and in `docs/backlog.md`: a document's `# ` lines are rewritten wherever it is embedded, including
+  unfenced check output such as `{{failure}}`, where a test runner's `# ` lines are taken as headings. A run restarted
+  twice tells `recheck_plan` only of its last move.

@@ -373,6 +373,26 @@ The factory is a proof of concept whose purpose is for the operator to see it wo
 
   *(Added 2026-12-03, from the change record: bttr_erp's runs 151 to 163, bttr_realestate's runs 164 to 168, and
   runs 178 to 181 and their retros.)*
+- **FR-173**: The factory's commands and its driver, from the change record
+  `specs/001-near-loop-factory/changes/2026-12-02-frictions-from-runs-151-to-168.md`, items 4, 5, 6, 8 and 9:
+  - `factory watch` with no run given MUST follow the run that holds the line (FR-161). Only when no run holds it
+    does it follow the most recent. It never follows a queued run unless one is named.
+  - `factory answer` takes an answer holding `--`, or starting with `-`, when the answer follows a `--` separator.
+    `answer --file` takes one waiting question's answer as plain text, as well as a batch. Both are what the command
+    already does. This requirement documents them in the README and pins them with tests; it adds no new duty.
+  - `factory status` MUST show an ended run's outcome, whatever questions the run left unanswered.
+  - Where the factory fills a prompt with a document (any `{{input}}`), the document's headings MUST be pushed below
+    the level of the prompt's heading above the placeholder. The headings keep their order relative to one another.
+    Lines inside fenced code are not headings. A placeholder that sits inside fenced code in the prompt is filled
+    with the document as it is.
+  - `factory resume` of a run whose plan was approved in a dialogue and which has built nothing (nothing committed,
+    changed or newly added since its base) MUST start its checkout again from the codebase's head when the head has
+    moved since the run's base commit. It then re-checks the plan before carrying on, as approval does (FR-125).
+    Resume is refused, as approval is, where the head's settings give the run another table. A run that has built
+    something, or whose plan is not yet approved, resumes as before.
+
+  *(Added 2026-12-03, from the change record: run 166's status, run 170's step 3089, run 180's resume, and the
+  watchers of 2026-12-01.)*
 - **FR-082**: A codebase MAY state its own ideals in a committed file, `IDEALS.md`. Where it does, every run on it is held to those, read from the commit the run starts at, in place of the operator's personal ideals; and no step may change that file except as the operator's own commit.
 
 **Resuming**

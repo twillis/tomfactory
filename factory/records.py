@@ -135,8 +135,8 @@ def set_aside(gw, run_id):
 
 
 def restart_from(gw, run_id, commit):
-    """The one way a run's starting commit changes: a plan agreed in a dialogue, approved after the codebase moved,
-    is built from the codebase as it is now, nothing having been built on it yet (FR-125)."""
+    """A run's starting commit changes only where a run that has built nothing starts again from the codebase's
+    head: a plan approved after the codebase moved (FR-125), or such a run resumed (FR-173)."""
     with gw.transaction():
         run = gw.get("runs", run_id)
         moved = gw.update("runs", {"id": run_id}, {"base_commit": commit})[0]
@@ -145,15 +145,15 @@ def restart_from(gw, run_id, commit):
     return moved
 
 
-def reopen(gw, run_id, state):
-    """Take back a run's needs-me ending so it can carry on. The ending it had stays in its history."""
+def reopen(gw, run_id, state, at):
+    """Take back a run's needs-me ending so it can carry on at step `at`. The ending it had stays in its history."""
     with gw.transaction():
         run = gw.get("runs", run_id)
         if run.outcome != "needs-me":
             raise ValueError(f"run {run_id} did not end as needs-me, so it cannot be reopened")
         reopened = gw.update("runs", {"id": run_id}, {"state": state, "outcome": None, "reason": None,
                                                        "ended_at": None})[0]
-        event(gw, run_id, "run_state", f"resumed at {run.current_step}",
+        event(gw, run_id, "run_state", f"resumed at {at}",
               {"state": state, "resumed_from": {"outcome": run.outcome, "reason": run.reason}})
     return reopened
 
