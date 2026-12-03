@@ -185,7 +185,7 @@ An agent step's prompt is `prompts/<step name>.md` with placeholders written `{{
 | `test_paths` | The target's test paths |
 | `docs_paths` | The target's documentation paths |
 | `test_files` | The test files this run's `write_tests` step changed |
-| `limits` | The target's `line_length` and `test_budget_lines`, or that it sets none, to write within; measured after as smells, never gates (FR-153) |
+| `limits` | The target's `line_length` (naming the `docs_paths` it does not measure), `test_budget_lines` and, where readability is measured, `readability_limit`, or that it sets none, to write within; measured after as smells, never gates (FR-153, FR-172) |
 | `failure` | On a rework: the failed check and its note |
 | `speckit_instructions` | Where the target uses spec kit and the step names commands: the instruction text of those commands, from the target's own copy |
 | `speckit_context` | What spec kit's scripts set up for this step: the feature directory and the paths of its documents |

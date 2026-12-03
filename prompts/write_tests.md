@@ -56,6 +56,9 @@ order; do the tasks that are yours, and do not mark tasks done.
 Test files under the test paths, covering the edge cases and failure cases as well as the
 main path. Do not write any of the implementation.
 
+Every behaviour the plan says the documentation will state gets one test of its own: a documented claim with no test
+is a claim nobody checked.
+
 Never drop a case the plan lists. Where a planned case cannot show what it is there for (a key
 from the wrong table, a value refused for another reason first) and what it is meant to show is
 plain, write it so it shows that, and say in `summary` what you changed and why. Where its

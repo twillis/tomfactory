@@ -32,6 +32,9 @@ Except the backlog, `{{backlog_file}}`, and its closed entries, `{{backlog_done_
 has already closed what this change answered. Do not change them; the factory undoes a change to them and stops the
 run.
 
+Outside those paths, write nothing: not at the codebase's root, not a scratch or summary file. A file outside them is
+undone and stops the run; your `summary` is the place for what you would put in one.
+
 ## What to produce
 
 A short written account of the change in the documentation paths. Do not change code or tests. Write nothing

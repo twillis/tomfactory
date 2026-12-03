@@ -9,7 +9,9 @@ factory next. It is advice; it changes nothing and does not decide anything abou
 
 ## What the factory measured
 
-These figures come from the factory's own records, not from any agent.
+These figures come from the factory's own records, not from any agent. Where these figures and your own reading of
+the record (the diff, an agent's words, a finding) disagree, the figures stand: report the figure, and the
+disagreement as a point under **What did not**.
 
 {{run_facts}}
 
