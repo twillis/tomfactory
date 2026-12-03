@@ -36,6 +36,31 @@ Each is to be built test first when no run is open, or declined with its reason.
    the operator). Proposed: when the factory embeds a document (plan, request, dialogue, record) in a prompt, it pushes
    the document's headings below the embedding section's level.
 
+**Found later, 2026-12-02 and 03 (runs 178 to 181, and their retros):**
+
+9. **`factory resume` restarts an unbuilt run on its old checkout.** Run 180 stopped at its baseline; main then moved
+   (the fix it needed), and `resume` ran the baseline again on the old code. Approval already restarts an unbuilt run
+   from main's head (FR-125). Proposed: resuming a run that has built nothing does the same.
+10. **A planner that does not know approval restarts an unbuilt run from main.** Run 180's plan told the operator to
+    merge main into the run's branch; doing so made approval refuse ("were built"). Proposed: the dialogue prompts say
+    it, so no plan asks for it.
+11. **Plans that make library claims nobody checked** (run 178: "`$sort` cannot be written as a keyword"; wrong, found
+    at converge). Proposed: the plan check marks each claim about a library's behaviour verified (how) or unverified.
+12. **An architect's planning note neither taken nor declined** (run 178's `_list_path` rename, back as backlog). The
+    same shape as item 1. Proposed: with item 1, every blocking point and every note is taken or declined in one line.
+13. **A documented claim with no test** (run 178: `page.tenant` None under `/ref`). Proposed: the test writer derives
+    one test per behaviour the plan's docs section states.
+14. **The build does not keep to the codebase's limits it is told of** (run 181: `verify` at complexity 41, a
+    1,110-character spec line against 120). Proposed: the build prompt names `readability_limit` and `line_length`.
+15. **The architect rewrote the whole backlog file to move closed entries** (run 181). Proposed: it appends to
+    `backlog-done.md` and leaves the rest alone.
+16. **A retro that misread a run's own measurements** (run 181's retro said converge rewrote tests; the factory's
+    count of 0 was right). Proposed: the retro is told to trust the factory's measured figures over its own reading.
+
+Not for a factory run: **a test defect mended once more** (item 2) lives in `tables.py`, hand-built, for the
+operator's own hands. And for the orchestrator's playbook, not the factory: a request names the codebase's highest
+requirement number, and pastes a carried-over plan in whole rather than naming it (run 181's retro).
+
 Not proposed: cutting a gate. The full suite still runs at baseline and after the build; it now takes about two
 minutes on bttr_erp because the target's own test command runs on eight workers (bttr_erp's `.factory.toml`, 2026-12-01),
 which needed no factory change.
