@@ -265,12 +265,12 @@ def next_step(step, result, attempts, limit, found=None, reports=()) -> Run | Wa
     note = result.failed_check.note if result.failed_check else ""
     if result.failure == "guard":
         return End("needs-me", f"the {step.name} step changed what it may not, and the change was undone: {note}")
-    if step.advisory and result.failure:    # an advisory step's failure is on the record; the run goes on
-        return Run(step.on_pass)
-    if result.failure == "question":
+    if result.failure == "question":        # asked, advisory or not: a skipped question is work silently undone
         if attempts.get(step.name, 0) >= limit:
             return End("needs-me", f"the {step.name} step has run {limit} times and is still asking: {note}")
         return Ask(note, measure=result.failed_check.name == "measure")
+    if step.advisory and result.failure:    # an advisory step's failure is on the record; the run goes on
+        return Run(step.on_pass)
     if result.failure == "timeout":
         return End("needs-me", f"the {step.name} step was stopped at its time limit of {result.message}")
     if result.failure == "error":
