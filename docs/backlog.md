@@ -33,3 +33,35 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ### README.md
 
 - **Warning** — `README.md` "A codebase that needs things installed" (about line 601): add `generate_command`, `generate_inputs` and `generate_outputs` beside `setup_command`; the plan check's note to give it to the builder was not taken, and the documenter cannot reach README.md. (S9: a reader can tell where a thing lives.)
+
+## From run 20261203-103250-frictions-prompts (FR-172, what agents are told)
+
+### prompts and personas
+
+- **Warning** — `prompts/dialogue_planner.md` and `personas/planner.md` priority 9: say "goes to the operator" without the number "two rounds"; the count lives in `dialogue.STUCK_AFTER` (and is one for an attempt limit of 1), so changing it means editing two prose files and the phrase pinned in `tests/test_what_agents_are_told.py`. (Explicit interfaces; the architect's note in the dialogue, not taken.)
+- **Suggestion** — `prompts/dialogue_planner.md` "What to do": delete the old "A blocking point you settle: take it, or decline it … A note you may take or leave; one you leave, decline …" sentences, which the new "taken or declined in one line" sentence now says, and rewrap the line, which runs past 120. (S9.)
+
+### factory/dialogue.py
+
+- **Suggestion** — `factory/dialogue.py` `close_round` (complexity 20): extract the rounds-in-a-row loop as a named function and name `stuck_after = min(run.attempt_limit, STUCK_AFTER)` (line 57 is now over 120); the rest is a flat sequence and reads fine. (Ideal: readable top to bottom.)
+
+### factory/config.py
+
+- **Suggestion** — `factory/config.py` `TargetConfig`: give "readability is measured" (a `readability_command` and a `readability_report`) one home as a property, used by `driver._limits` (line 475) and, at the operator's edit, `checks.py:543`; today the condition is written in both, so the prompt can name a limit the check does not measure. (S9.)
+
+### factory/workflow.py (hand-built: the operator's edit)
+
+- **Suggestion** — `factory/workflow.py` `round_outcome`: take the stuck cap (`min(attempt_limit, 2)`) into the rule itself, so `dialogue.close_round` passes the attempt limit and the stuck rule has one home; today half of it is in `dialogue.py`. (Layers.)
+
+### factory/checks.py (hand-built: the operator's edit)
+
+- **Suggestion** — `factory/checks.py` `lines_within_length` docstring (about line 230): "Documentation is not measured" is untrue for `specs/`; say the lines under `docs_paths` are not measured, as `_limits` now does.
+- **Suggestion** — `.factory.toml` (hand-built): decide whether `specs/` (whose FR lines run long by convention) should be unmeasured by `lines_within_length`; today every FR line is a line-length smell. (Plan's note.)
+
+### README.md and the specification
+
+- **Warning** — `README.md` lines 708-712 and FR-101 (`specs/001-near-loop-factory/spec.md:282`): replace "documentation is not" measured with "lines under the documentation paths are not", and add the complexity limit to what `limits` tells the writers; both now contradict `_limits` (the plan check's notes, not taken). (S9.)
+
+### tests
+
+- **Suggestion** — `tests/test_tuning.py` `test_points_still_blocking_after_the_attempt_limit_are_put_to_the_asker_as_before`: delete it; its case (attempt limit 2) is a row of `tests/test_dialogue.py`'s parametrised stuck test, and its name no longer describes the rule. (S9: each behaviour tested once.)
