@@ -559,6 +559,50 @@ def readable(ctx) -> CheckResult:
                               " this step changed: " + ", ".join(scored(score) for score in high))
 
 
+# ---- shapes: code that fits none of the codebase's accepted shapes (FR-174) ----
+
+FINDING_KEYS = ("path", "name", "line_start", "line_end", "note")
+
+
+def shape_findings(report) -> list[dict] | None:
+    """The findings in the shape report at `report`: a JSON list, each with its file's path, the function's, class's
+    or import's name, its first and last lines, and a note saying what it does not fit. None where the report is not
+    there or is not that."""
+    try:
+        findings = json.loads(report.read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(findings, list) or not all(isinstance(f, dict) and set(FINDING_KEYS) <= f.keys()
+                                                 for f in findings):
+        return None
+    return [{key: finding[key] for key in FINDING_KEYS} for finding in findings]
+
+
+@register("shapes")
+def shapes(ctx) -> CheckResult:
+    """The functions, classes and imports the step added or changed that fit none of the codebase's accepted shapes
+    (FR-174). The codebase's `shape_command`, run contained as its tests are, writes `shape_report`; the factory
+    knows no shapes, it reads the report and removes it. A smell: a flag for the architect, never a gate."""
+    settings = ctx.target_config
+    if not (settings.shape_command and settings.shape_report):
+        return CheckResult(True, "shapes are not checked on this codebase")
+    report = ctx.checkout.path / settings.shape_report
+    report.unlink(missing_ok=True)      # a report left by an earlier step must not pass for this one's
+    done, output = _contained(ctx, config.shape_argv(settings), False)
+    findings = None if done.timed_out else shape_findings(report)
+    report.unlink(missing_ok=True)
+    if findings is None:
+        return CheckResult(False, _said("the shape command wrote no report the factory can read", output),
+                           output=output, timed_out=done.timed_out, contained={"network": False})
+    added = {name: ctx.checkout.added_lines(name) for name in ctx.changed}
+    changed = [f for f in findings
+               if any(f["line_start"] <= line <= f["line_end"] for line in added.get(f["path"], ()))]
+    if not changed:
+        return CheckResult(True, "everything this step changed fits an accepted shape")
+    return CheckResult(False, "fits no accepted shape, in what this step changed: "
+                       + "; ".join(f"{f['path']}:{f['name']} ({f['note']})" for f in changed))
+
+
 # ---- a spike: its probe, run by the factory, and its findings (FR-114, FR-115) ----
 
 def probe_runs(store, run_id) -> list[dict]:
