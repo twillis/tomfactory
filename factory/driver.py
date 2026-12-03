@@ -464,13 +464,19 @@ def _test_files(src):
 
 
 def _limits(src):
-    """The limits the codebase sets on what a writer adds, to write within from the start (FR-153). They are measured
-    after the step, as smells (FR-107), and never send work back."""
-    length, budget = src.settings.line_length, src.settings.test_budget_lines
-    longest = (f"{length} characters, counting indentation, for each line you add to code or tests (documentation is"
-               " not measured)" if length else "this codebase sets no longest line")
+    """The limits the codebase sets on what a writer adds, to write within from the start (FR-153, FR-172). They are
+    measured after the step, as smells (FR-107), and never send work back."""
+    settings = src.settings
+    length, budget = settings.line_length, settings.test_budget_lines
+    unmeasured = ", ".join(settings.docs_paths)
+    longest = (f"{length} characters, counting indentation, for each line you add to code or tests (lines under"
+               f" {unmeasured} are not measured)" if length else "this codebase sets no longest line")
     tests = f"{budget} lines at most" if budget else "this codebase sets no budget"
-    return (f"- The longest line: {longest}.\n- The tests one run adds: {tests}.\n\n"
+    measured = settings.readability_command and settings.readability_report    # as the `readable` check decides
+    complexity = (f"{settings.readability_limit} at most for each function the build or a code tidy adds or changes"
+                  if measured else "this codebase measures no cognitive complexity")
+    return (f"- The longest line: {longest}.\n- The tests one run adds: {tests}.\n"
+            f"- Cognitive complexity: {complexity}.\n\n"
             "The factory measures these after you finish and reports what is over them to the operator. They never"
             " send work back, so they are no reason to leave a thing out: write within them from the start.")
 

@@ -1,4 +1,4 @@
-# Change record: frictions from runs 151 to 168 (proposed 2026-12-02, not built)
+# Change record: frictions from runs 151 to 168 (proposed 2026-12-02; items 1, 3, 7 and 10 to 16 built as FR-172, 2026-12-03; the rest not built)
 
 Proposed by the orchestrator, from the records of bttr_erp's runs 151 to 163 and bttr_realestate's runs 164 to 168.
 Each is to be built test first when no run is open, or declined with its reason. Ordered by what each cost.

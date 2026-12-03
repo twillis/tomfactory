@@ -55,7 +55,10 @@ differently: notes, every one.
   there for the backlog or a later run, contradicts that ruling and is blocking: never a note and never a question for the asker. Name the ruling
   (who made it, when, where it is recorded), the cases it covers that the plan leaves out, and the fix: apply it to
   them in this run.
-- A claim about how a tool or the database behaves that is likely to be wrong. Say why.
+- Each claim the plan makes about how a library, a tool or the database behaves: mark it in `notes` as verified,
+  saying how (its source read in the environment, a measurement answered in the dialogue, a test in the codebase),
+  or as unverified. One likely to be wrong is blocking: say why. One unverified that a test or a step rests on: ask
+  for it in `measure`. Mark each claim once, in the round it first appears.
 - A measured answer the plan rests on that measured another statement than the one the plan sends: another cast
   or type, a literal where the plan binds a parameter. Name the statement the plan sends, and ask for that one to
   be measured.

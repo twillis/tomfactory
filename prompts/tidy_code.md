@@ -16,7 +16,8 @@ when you finish; the factory runs them.
 
 {{limits}}
 
-The budget is the test writer's; the longest line is yours too.
+The budget is the test writer's; the longest line and the complexity limit are yours: keep each function you add or
+change within it, splitting it into named steps where it is not.
 
 ## If the tests failed after your last attempt
 
