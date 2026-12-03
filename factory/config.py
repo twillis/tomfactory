@@ -38,6 +38,9 @@ class TargetConfig:
     no_tests_exit_code: int = _setting(5, "the test command's exit code for \"no tests found\"")
     test_paths: tuple = _setting(("tests/",), "where tests live; only the test writer may change these")
     docs_paths: tuple = _setting(("docs/", "CHANGELOG.md"), "where the documenter may write")
+    generate_command: str = _setting("", "run, contained, after an agent step that changed a generate input;"
+                                     " \"\" for none (FR-171)")
+    generate_inputs: tuple = _setting((), "the files or folders whose change calls for the generator (FR-171)")
     generate_outputs: tuple = _setting((), "the only files or folders its generator may change; a step may still"
                                        " edit them after it (FR-170)")
     hand_built: tuple = _setting((), "files or folders no run may change: its gates and guards, kept for the operator"
@@ -111,10 +114,15 @@ def read_target_config(target, commit) -> TargetConfig:
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{target}/.factory.toml is not valid TOML: {error}") from error
     known = {name: values[name] for name in TargetConfig.__dataclass_fields__ if name in values}
-    for name in ("test_paths", "docs_paths", "generate_outputs", "hand_built", "tools", "readable", "readable_docs",
-                 "probe_cannot_run_exit_codes"):
+    for name in ("test_paths", "docs_paths", "generate_inputs", "generate_outputs", "hand_built", "tools", "readable",
+                 "readable_docs", "probe_cannot_run_exit_codes"):
         if name in known:
             known[name] = tuple(known[name])
+    if known.get("generate_command"):       # a generator with nothing to call for it, or nowhere to write (FR-171)
+        for name in ("generate_inputs", "generate_outputs"):
+            if not known.get(name):
+                raise ConfigError(f"{target}/.factory.toml: generate_command needs {name}: the generator runs only"
+                                  " when one of its inputs changed, and may change only its outputs")
     if known.get("climbs_to", "standard") not in ("light", "middle", "standard", "strongest"):
         raise ConfigError(f"{target}/.factory.toml: climbs_to must be light, middle, standard or strongest")
     if known.get("effort_climbs_to", "high") not in ("low", "medium", "high", "xhigh", "max"):
@@ -164,6 +172,10 @@ def tests_readable_argv(settings: TargetConfig) -> list[str]:
 
 def readability_argv(settings: TargetConfig) -> list[str]:
     return _argv(settings.readability_command)
+
+
+def generate_argv(settings: TargetConfig) -> list[str]:
+    return _argv(settings.generate_command)
 
 
 def red_argv(settings: TargetConfig, paths) -> list[str]:

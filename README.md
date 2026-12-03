@@ -868,6 +868,26 @@ itself, in a committed `IDEALS.md` at its root. Where it does, every run on it i
 those instead, whoever makes the request, read from the commit the run starts at; no step
 may change the file.
 
+### A codebase's own generator
+
+A codebase whose files are written by a generator (migrations from a declaration, code from a schema) names it
+in its `.factory.toml`, so no agent writes generated files by hand and nobody is asked to run it and paste
+the result back (FR-170, FR-171):
+
+```toml
+generate_command = "sh scripts/generate.sh"      # split into words, no shell of its own: several commands go in a committed script
+generate_inputs = ["estate/declaration.yaml"]    # a step that changes one of these calls for the generator
+generate_outputs = ["estate/migrations/"]        # the only places the generator may change
+```
+
+After an agent step whose own change touched an input, the factory runs the generator in the run's
+checkout, contained as the tests are (no network, its home read-only), before the step's checks; what it
+writes is committed with the step's work. Anything it changes outside `generate_outputs`, or any hand-built
+or protected file, fails the step and is undone. A generator that exits non-zero fails the step, and the
+next attempt is shown what it printed. A step may still edit a generated file by hand afterwards, where the
+codebase allows it. Every writing step is told this. A `generate_command` without inputs or outputs is
+refused when the settings are read.
+
 ### The factory maintains itself
 
 Changes to the factory go through the factory, like any codebase's (spec 007). tomfactory has its own
