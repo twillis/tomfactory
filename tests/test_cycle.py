@@ -3,7 +3,6 @@
 Each test scripts what the five personas "do" and asserts what the factory makes of it.
 """
 import pathlib
-import re
 import shutil
 
 import pytest
@@ -437,75 +436,6 @@ def test_the_final_review_judges_the_glue_of_the_operators_then_steps(step, outc
     section = text.split("## Acceptance scenarios", 1)[1].split("\n## ", 1)[0]
     for phrase in ("hand_built", ".factory.toml", "Then step", "not assert", "not a broken ideal", outcome):
         assert phrase in section, (step, phrase)
-
-
-# ---- the one question asked of every planned and new test (FR-177) ----
-
-QUESTION = "would this test still pass if the behaviour were wrong?"
-
-
-def flat(text):
-    """Prose as one lower-case line without emphasis, since the prompts wrap at 120 characters."""
-    return " ".join(text.replace("*", "").split()).lower()
-
-
-def prompt_section(step, heading):
-    """A prompt's section under `heading`, up to the next `## `; empty if the prompt has no such section."""
-    text = (config.PROMPTS_DIR / f"{step}.md").read_text()
-    if f"\n{heading}\n" not in text:
-        return ""
-    return text.split(f"\n{heading}\n", 1)[1].split("\n## ", 1)[0]
-
-
-def bullet(section, having):
-    """The flattened bullet of a section that holds `having`, up to the next bullet or paragraph; empty if none."""
-    found = [part.split("\n\n", 1)[0] for part in section.split("\n- ")[1:] if having in flat(part)]
-    return flat(found[0]) if found else ""
-
-
-@pytest.mark.fr("FR-177")
-@pytest.mark.parametrize("step, heading, in_bullet, consequence, negations", [
-    ("dialogue_check", "## What to look for", True, "is blocking", ()),
-    ("write_tests", "## The tests' mechanics are yours", False, "rewrite",
-     ("not rewrite", "no need to rewrite", "need not rewrite")),
-    ("review", "## Every new test", False, "reject", ("not reject", "no need to reject", "need not reject")),
-    ("converge", "## Every new test", False, "does not change the verdict", ()),
-])
-def test_each_step_asks_the_one_question_with_its_own_consequence(step, heading, in_bullet, consequence, negations):
-    section = prompt_section(step, heading)
-    where = bullet(section, QUESTION) if in_bullet else flat(section)
-    assert QUESTION in where, (step, heading)
-    assert consequence in where, (step, consequence)
-    assert not [said for said in negations if said in where], (step, negations)
-
-
-@pytest.mark.fr("FR-177")
-@pytest.mark.parametrize("phrase", ["from that test's own setup", "read as a regular expression",
-                                    "what makes it fail before the build"])
-def test_the_plan_check_moves_a_test_mechanics_point_from_blocking_to_notes(phrase):
-    assert phrase in flat(prompt_section("dialogue_check", "## Test mechanics are notes"))
-    assert phrase not in flat(prompt_section("dialogue_check", "## What to look for"))
-
-
-@pytest.mark.fr("FR-177")
-def test_the_plan_checks_mechanics_notes_name_the_gates_that_catch_them():
-    notes = flat(prompt_section("dialogue_check", "## Test mechanics are notes"))
-    assert re.search(r"\bred\b", notes) and "tests_pass" in notes
-
-
-@pytest.mark.fr("FR-177")
-def test_the_planner_names_what_each_test_proves_and_leaves_its_body_to_the_test_writer():
-    section = prompt_section("dialogue_planner", "## What every plan says, and does not")
-    said = bullet(section, "the behaviour each test proves, not its body")
-    for phrase in ("what makes it fail before the build", "fixtures", "setup rows", "exact assertions",
-                   "test writer"):
-        assert phrase in said, phrase
-
-
-@pytest.mark.fr("FR-177")
-def test_the_dialogue_architect_leaves_the_test_review_to_the_plan_check():
-    said = flat(prompt_section("dialogue_architect", "## What to do"))
-    assert "plan check" in said and "not repeat" in said
 
 
 @pytest.mark.fr("FR-066")

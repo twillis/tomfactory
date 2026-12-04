@@ -73,13 +73,6 @@ the function does not assert, as a finding for the operator at merge. It is not 
 the test paths, which the code writer may not change. It does not change the verdict. Given and When steps are not
 judged here.
 
-## Every new test
-
-Ask of every test the change adds, not only the glue of Then steps: "would this test still pass if the behaviour
-were wrong?" Where the answer is yes, put in `reasons` a sentence naming the test and the wrong behaviour it would
-let through, as a finding for the operator at merge. It is not unbuilt work: the test is under the test paths,
-which the code writer may not change. It does not change the verdict.
-
 ## Smells
 
 The factory measures line length and the lines of tests a run adds itself, and reports what it finds as smells in the run's record. A line over the codebase's length, or tests over its budget, is not a reason to reject, and not unbuilt work, even where the request asks for them.
