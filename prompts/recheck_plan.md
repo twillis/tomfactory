@@ -21,9 +21,7 @@ the codebase as it is now, in the current directory, and say what has gone stale
 - A file the plan adds that now exists, or one it changes that has moved, been renamed or been rewritten.
 - A requirement, ruling or record the plan rests on that has changed.
 - Work that was merged meanwhile and does part of what the plan does, or does it another way.
-- A planned test that, against the codebase as it is now, cannot tell right from wrong. Ask of each planned test,
-  "would this test still pass if the behaviour were wrong?": a yes is stale. A planned test's expected value, or
-  whether it still fails first, is not stale: tests_pass and red catch those.
+- A planned test whose expectation the new code makes wrong, or one that now passes before the build.
 - A step given a file it may not write: the test writer only under {{test_paths}}; the documenter and the architect
   only under {{docs_paths}}.
 

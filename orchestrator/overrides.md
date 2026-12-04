@@ -41,3 +41,8 @@ Each line: date, run, the step that judged, what it judged, what the human found
   save, one rule written twice (twice over), a link read from labelling's filtered list, a containment slot left
   undefined. Sent back on the operator's "A". Evidence for his lean (2026-12-03) to revert the trim: the arguing it
   dropped was cheap, and the check now lets correctness and design defects through as notes. Decide after 203.
+- 2026-12-03, the dialogue trim (FR-177, runs 201 and 202) reverted on the operator's word ("revert the trim for
+  sure") after run 203: planning was cheaper (one round, $1.55 and $3.34), but real correctness and design defects
+  came back as notes, and the tests the trimmed process produced were weak in all three runs. The run records and
+  retros of 201 and 202 are kept. What stands: the measurement (386 objections), the playbook's run-kind rule, and
+  the backlogged idea of a mechanical check (mutation) for tests that cannot fail.

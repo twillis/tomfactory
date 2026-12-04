@@ -97,24 +97,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Warning** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": the four reading rules are written twice and nothing checks they match; when converge routes a weak Then step to mend_tests (the orchestrator's follow-up), move them into one fragment, `prompts/scenarios.md`, attached by `driver.prompt` to both final reviews, leaving each prompt only its outcome. (S9: one home.)
 - **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": pass the hand-built list as an input filled from `TargetConfig.hand_built` instead of telling the reviewer to read the `hand_built` key of `.factory.toml`, so the setting's name and file live only in `factory/config.py` and drop "If there is no `.factory.toml`", a case `read_target_config` already refuses. (Coupling; the operator chose reading the file, Q492 "a", so for the operator to take or leave.)
 
-## From run 20261203-235535-dialogue-trim (FR-177, planning stops arguing test mechanics)
-
-### prompts
-
-- **Suggestion** — `prompts/plan.md` and `prompts/dialogue_planner.md` "What every plan says, and does not": the FR-177 bullet is copied in both, held together by a match test (run 202); make it one fragment both get from `factory/driver.py` (hand-built) and drop the match test. (S9: one home.)
-- **Warning** — `prompts/recheck_plan.md:24-26` (and FR-177's re-check sentence): ask the one question only of planned tests that "What the codebase gained" could affect; as written it re-reviews every test the plan check already passed and can send an approved plan back for what the dialogue settled. (Layers: one job per step.)
-- **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Every new test": a second section written twice beside "Acceptance scenarios"; put it in the same shared fragment the FR-175 warning above proposes, leaving each prompt only its consequence (reject, or report). (S9: one home.)
-
-### orchestrator (the operator's edit)
-
-- **Warning** — `orchestrator/playbook.md:151` ("At the approval") still recommends against approval for a test expectation the design cannot meet, now a note in the plan check; and line 185 names only FR-175's Then steps; bring both in line with FR-177. (Left for the operator at merge by the plan.)
-
-### tests
-
-- **Suggestion** — `tests/test_cycle.py` FR-175 and FR-177 prompt-text tests: move them to `tests/test_what_agents_are_told.py`, and replace the `" ".join(...split())` copies in `test_tuning.py`, `test_dialogue.py:136`, `test_who_answered.py` and `test_what_agents_are_told.py:42` with `conftest`'s `read` and `flat`. (S9: one obvious place; helpers moved by run 202.)
-- **Suggestion** — `tests/test_cycle.py` `holds_and_fails_reworded`: its second assert checks only that `contrary` lacks `phrase`, true by construction; reword the raw prompt and run the whole `read`/`section`/`passage` check on it, as the architect test's `scattered` case does. (FR-177's own question.)
-- **Suggestion** — `tests/test_cycle.py` `test_the_planner_names_what_each_test_proves…`: drop the `plan` case; the match test already ties `plan.md`'s bullet to `dialogue_planner.md`'s, so it tests one behaviour twice. (S9: each behaviour once.)
-
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
 - **Idea** — project-defined gates: a codebase names its own checks and what a failure does, beyond the factory's (his words: "a way for a project to define it's gates beyond what the factory does. Bc gherkin might not be a thing on every project"). FR-175 put a Gherkin duty in the factory's own prompts; a project gate would hold it instead.
