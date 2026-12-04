@@ -8,7 +8,7 @@ import pytest
 
 from factory import checks, config, operations, tables, workflow
 from factory.store import open_store
-from tests.conftest import aligned_round, commit_files, drive_with, planner_says, speaks, sprint_settings
+from tests.conftest import aligned_round, commit_files, drive_with, flat, planner_says, read, speaks, sprint_settings
 from tests.fake_agent import FakeAgent
 
 SPEAKERS = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialogue_check"]
@@ -32,10 +32,6 @@ def answered(run_id, answer="a") -> str:
     return operations.questions(run_id).text.replace("\nanswer:\n", f"\nanswer: {answer}\n")
 
 
-def text_of(file) -> str:
-    return " ".join((config.PACKAGE_DIR.parent / file).read_text().split())
-
-
 # ---- FR-154: a point a ruling settles is applied and cited, never asked ----
 
 @pytest.mark.fr("FR-154")
@@ -47,14 +43,14 @@ def text_of(file) -> str:
     ("personas/planner.md", ("never left for the backlog", "applied whole")),
 ])
 def test_every_speaker_is_told_to_apply_and_cite_a_ruling_not_ask_about_it(file, says):
-    text = text_of(file)
+    text = flat(read(file))
     for phrase in says:
         assert phrase in text, phrase
 
 
 @pytest.mark.fr("FR-154")
 def test_the_analyst_is_no_longer_told_to_put_what_the_record_says_to_the_asker():
-    assert "only when the asker may want it otherwise" not in text_of("prompts/dialogue_analyst.md")
+    assert "only when the asker may want it otherwise" not in flat(read("prompts/dialogue_analyst.md"))
 
 
 # ---- FR-155: a ruling applied in part is blocking ----
@@ -67,7 +63,7 @@ def test_the_analyst_is_no_longer_told_to_put_what_the_record_says_to_the_asker(
     ("personas/reviewer.md", ("applied in part",)),
 ])
 def test_a_ruling_applied_in_part_is_blocking_for_the_plan_check_and_the_architect(file, says):
-    text = text_of(file)
+    text = flat(read(file))
     for phrase in says:
         assert phrase in text, phrase
 
@@ -188,8 +184,8 @@ def test_an_index_of_rulings_among_the_standing_documents_is_named_to_be_read_fi
 
 @pytest.mark.fr("FR-157")
 def test_the_speakers_are_told_to_read_an_index_of_rulings_first_where_there_is_one():
-    assert "an index of rulings" in text_of("prompts/fragments/dialogue.md")
-    assert "bttr" not in text_of("prompts/fragments/dialogue.md")
+    assert "an index of rulings" in flat(read("prompts/fragments/dialogue.md"))
+    assert "bttr" not in flat(read("prompts/fragments/dialogue.md"))
 
 
 # ---- FR-159: plan for what the change touches, and presume the rest works ----
@@ -200,11 +196,11 @@ def test_the_speakers_are_told_to_read_an_index_of_rulings_first_where_there_is_
     "a backlog note, never a blocking point", "to the cases this change touches", "what changed in the draft",
 ])
 def test_every_speaker_is_told_to_plan_for_what_the_change_touches(phrase):
-    assert phrase in text_of("prompts/fragments/dialogue.md")
+    assert phrase in flat(read("prompts/fragments/dialogue.md"))
 
 
 @pytest.mark.fr("FR-159")
 @pytest.mark.parametrize("file", ["prompts/dialogue_planner.md", "prompts/dialogue_check.md",
                                   "prompts/dialogue_architect.md"])
 def test_a_ruling_is_applied_whole_to_what_the_change_touches(file):
-    assert "the change touches" in text_of(file)
+    assert "the change touches" in flat(read(file))

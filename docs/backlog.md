@@ -101,8 +101,8 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ### prompts
 
-- **Warning** — `prompts/recheck_plan.md:24`: trim "a planned test whose expectation the new code makes wrong, or one that now passes before the build" to FR-177's one question; red and tests_pass catch both, and plans no longer spell out expectations. (S9; tidy left by the plan.)
-- **Suggestion** — `prompts/plan.md` "What every plan says, and does not": it now lacks the dialogue planner's FR-177 bullet; make the section one fragment both plan prompts get from `factory/driver.py` (hand-built), so plain runs stop spelling out test bodies and the two copies cannot drift. (S9; tidy left by the plan.)
+- **Suggestion** — `prompts/plan.md` and `prompts/dialogue_planner.md` "What every plan says, and does not": the FR-177 bullet is copied in both, held together by a match test (run 202); make it one fragment both get from `factory/driver.py` (hand-built) and drop the match test. (S9: one home.)
+- **Warning** — `prompts/recheck_plan.md:24-26` (and FR-177's re-check sentence): ask the one question only of planned tests that "What the codebase gained" could affect; as written it re-reviews every test the plan check already passed and can send an approved plan back for what the dialogue settled. (Layers: one job per step.)
 - **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Every new test": a second section written twice beside "Acceptance scenarios"; put it in the same shared fragment the FR-175 warning above proposes, leaving each prompt only its consequence (reject, or report). (S9: one home.)
 
 ### orchestrator (the operator's edit)
@@ -111,8 +111,9 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ### tests
 
-- **Suggestion** — `tests/test_cycle.py` `flat`, `prompt_section`, `bullet` and the FR-177 tests: prompt-text checks in the file that scripts the personas; move them to `tests/test_what_agents_are_told.py` (helpers in `conftest.py`) and use them for the FR-175 test's own section split (line 437) and the dozen `" ".join(...split())` copies across the tests. (S9: one obvious place.)
-- **Suggestion** — `tests/test_cycle.py` `test_each_step_asks_the_one_question_with_its_own_consequence`: the hand-listed negations let "never reject" or "don't rewrite" through; assert a positive phrase from each section ("yes, reject", "rewrite the test until"), as the plan check's row does with "is blocking". (FR-177's own question.)
+- **Suggestion** — `tests/test_cycle.py` FR-175 and FR-177 prompt-text tests: move them to `tests/test_what_agents_are_told.py`, and replace the `" ".join(...split())` copies in `test_tuning.py`, `test_dialogue.py:136`, `test_who_answered.py` and `test_what_agents_are_told.py:42` with `conftest`'s `read` and `flat`. (S9: one obvious place; helpers moved by run 202.)
+- **Suggestion** — `tests/test_cycle.py` `holds_and_fails_reworded`: its second assert checks only that `contrary` lacks `phrase`, true by construction; reword the raw prompt and run the whole `read`/`section`/`passage` check on it, as the architect test's `scattered` case does. (FR-177's own question.)
+- **Suggestion** — `tests/test_cycle.py` `test_the_planner_names_what_each_test_proves…`: drop the `plan` case; the match test already ties `plan.md`'s bullet to `dialogue_planner.md`'s, so it tests one behaviour twice. (S9: each behaviour once.)
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
