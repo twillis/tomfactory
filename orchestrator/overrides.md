@@ -35,3 +35,9 @@ Each line: date, run, the step that judged, what it judged, what the human found
   on the operator's "A" as no worse than before. Lesson: a prompt that asks an agent to break its own test is not
   a gate. Points at a mechanical one: the factory mutates the behaviour (or the prompt's wording) and requires a
   new test to fail, as the orchestrator's hand check of E1's lock did (run 193). Backlogged; designed after run 203.
+- 2026-12-03, run 203 (bttr_erp through-a-link sections), the first real run under the trim (FR-177): planned in
+  one round for $3.34 (runs 196 and 198: 3-4 rounds, $6.62-8.22), but five real defects came back as notes, none
+  of them test mechanics: a create page offering Add on a read-only section, rows that may post and break every
+  save, one rule written twice (twice over), a link read from labelling's filtered list, a containment slot left
+  undefined. Sent back on the operator's "A". Evidence for his lean (2026-12-03) to revert the trim: the arguing it
+  dropped was cheap, and the check now lets correctness and design defects through as notes. Decide after 203.
