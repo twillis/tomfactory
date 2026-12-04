@@ -4,6 +4,20 @@ Maintenance notes from the architect. Each entry can be handed to the factory as
 (`--tidy code` or `--tidy tests` for most). A **Warning** will cause trouble if left; a **Suggestion** would make
 the code better. Closed entries are in `docs/backlog-done.md`.
 
+## From run 212 (target_c E8), found by the orchestrator, 2026-12-04
+
+### factory/operations.py, factory/workspace.py
+
+- **Warning** — a restart from main's head is recorded but the checkout does not move. Run 212 ended needs-me at
+  `baseline`; the target's head had moved (25eeccf to ae99625); `factory resume` logged `restarted_from` 25eeccf →
+  ae99625 and set `runs.base_commit` to ae99625, yet the run's branch afterwards (b121f2a, 476dad5, 4d110fa) has
+  25eeccf as its parent and lacks ae99625. `recheck_plan` then found the plan stale and the dialogue wrote plan 2
+  against ae99625 (copied into `.factory-main/`), but `baseline` ran on 25eeccf's code and failed the same way. Likely
+  place: `Workspace.move_to` resets the checkout, and a later step (the re-plan's record commit, or `undo`) puts the
+  branch back on its old tip. Pin with a test: resume a needs-me run that built nothing after the head moves; assert
+  the checkout's HEAD contains the new head, and that `base_commit` and the checkout agree after the re-plan. The run
+  was abandoned and requested again (the operator's "a"); fix between runs, never mid-run.
+
 ## From run 20261203-021306-generate-command-2 (FR-171, a codebase's generate command)
 
 ### factory/driver.py
