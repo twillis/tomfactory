@@ -1,5 +1,4 @@
-"""Shared fixtures, the helpers that read the factory's prompts and personas, and the rule that every test names the
-requirement it covers (constitution S8)."""
+"""Shared fixtures, and the rule that every test names the requirement it covers (constitution S8)."""
 import pathlib
 import re
 import shutil
@@ -30,31 +29,6 @@ def _keep_monkeypatch(monkeypatch, tmp_path_factory):
 
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-
-
-# ---- reading the factory's own prompts and personas, whose prose wraps at 120 characters ----
-
-def read(file) -> str:
-    """A file of the factory's own, by its path from the factory's root (`prompts/review.md`)."""
-    return (ROOT / file).read_text()
-
-
-def flat(text) -> str:
-    """Prose as one lower-case line without emphasis, so a phrase is found wherever its lines wrap."""
-    return " ".join(text.replace("*", "").split()).lower()
-
-
-def section(text, heading) -> str:
-    """The text under `heading` (`## What to do`), up to the next `## `; empty if there is no such heading."""
-    if f"\n{heading}\n" not in text:
-        return ""
-    return text.split(f"\n{heading}\n", 1)[1].split("\n## ", 1)[0]
-
-
-def passage(text, having) -> str:
-    """The first bullet or paragraph of `text` that holds `having` (lower-case), flattened; empty if none."""
-    found = [flat(part) for part in re.split(r"\n\s*\n|\n(?=- )", text) if having in flat(part)]
-    return found[0] if found else ""
 
 
 def requirements() -> set[str]:

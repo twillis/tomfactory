@@ -409,11 +409,7 @@ The factory is a proof of concept whose purpose is for the operator to see it wo
   `2026-12-03-planning-objections-measured.md` (operator's repo, artifacts/technical): of 386 blocking points raised
   in planning across 76 runs, 180 were test mechanics and later gates caught 167 of those (tests_pass 114, red 53);
   what only planning caught, 11 points (up to 31 counting close calls), was tests that cannot tell right from
-  wrong.)* A plan made outside the dialogue (`prompts/plan.md`) names each test's behaviour and what makes it fail
-  first, as the dialogue's plan does, in the same words. The re-check of an approved plan (FR-125) asks the one
-  question of each planned test against the codebase as it is now, and a yes is stale. A planned test's expected
-  value, or whether it still fails first, is not stale: tests_pass and red catch those. *(Extended 2026-12-03 by run
-  202, the FR-177 follow-up, from run 201's backlog.)*
+  wrong.)*
 - **FR-082**: A codebase MAY state its own ideals in a committed file, `IDEALS.md`. Where it does, every run on it is held to those, read from the commit the run starts at, in place of the operator's personal ideals; and no step may change that file except as the operator's own commit.
 
 **Resuming**
