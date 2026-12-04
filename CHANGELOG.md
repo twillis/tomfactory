@@ -68,6 +68,28 @@
   - Where it lives: `prompts/review.md` and `prompts/converge.md` ("Acceptance scenarios"), FR-175 in
     `specs/001-near-loop-factory/spec.md`, and the playbook's "Acceptance scenarios (Gherkin)" section.
   - To see it: `pytest tests/test_cycle.py -k glue`.
+- **Planning stops arguing test mechanics (FR-177).** In the dialogue, the plan names the behaviour each test proves and
+  what makes it fail before the build. The test writer chooses the fixtures, setup rows, assertions and
+  parametrisation. The measurement behind it: of 386 blocking points raised in planning across 76 runs, 180 were about
+  test mechanics, and later gates caught 167 of those (tests_pass 114, red 53). What only planning caught, 11 points
+  (up to 31 counting close calls), was tests that cannot tell right from wrong. The operator's "A", 2026-12-03.
+  - Every step that writes or judges tests asks one question of each test: "would this test still pass if the
+    behaviour were wrong?". The plan check blocks on a yes. The test writer rewrites such a test until the answer is
+    no. The final review rejects on a yes. Converge reports a yes in its reasons and does not change its verdict, as
+    FR-175 does.
+  - The plan check raises test mechanics as notes, naming the gate that catches each: red for a test that does not
+    fail first, tests_pass for a wrong expected value or a regex in `match=`, the budget smell for test volume.
+  - The dialogue's architect judges design, layers and the ideals, and does not repeat the plan check's test review.
+  - Where it lives: `prompts/dialogue_planner.md`, `prompts/dialogue_check.md`, `prompts/dialogue_architect.md`,
+    `prompts/write_tests.md`, `prompts/review.md` and `prompts/converge.md`, and FR-177 in
+    `specs/001-near-loop-factory/spec.md`. Nothing under `factory/` changed.
+  - Not done here, and left for you:
+    - Red refusing a test that fails on an error rather than an assertion. That is a change to `factory/checks.py`,
+      to be built by hand.
+    - `orchestrator/playbook.md`: "At the approval" still recommends against approval for "a test expectation the
+      design cannot meet", and the FR-175 bullet under "Acceptance scenarios (Gherkin)" does not mention the wider
+      question.
+  - To see it: `pytest tests/test_cycle.py -k "one_question or mechanics or proves or architect_leaves"`.
 
 ### Notes for the operator
 
@@ -117,3 +139,7 @@
 - This run adds 10 lines of tests, within the codebase's budget of 300.
 - Smell the factory recorded for FR-175, not fixed in this change: `specs/001-near-loop-factory/spec.md:397`, the FR-175
   line, is 1023 characters, over the 120-character limit.
+- For FR-177, the factory's record of the tests after the build: `897 passed, 63 skipped, 5 deselected, 1 warning in
+  246.08s (0:04:06)`. Coverage is not measured on this codebase.
+- This run adds 70 lines of tests, within the codebase's budget of 300. No test was cut or rewritten.
+- Smells the factory recorded for FR-177: none.
