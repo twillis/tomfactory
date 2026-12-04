@@ -51,6 +51,15 @@ What was wrong, if anything:
 Where spec kit is in use, the task list in the feature directory says what to do and in what
 order; do the tasks that are yours, and do not mark tasks done.
 
+## The tests' mechanics are yours
+
+The plan names each behaviour and what makes its test fail first. You choose the fixtures, setup rows, assertions
+and parametrisation, within the codebase's conventions and limits.
+
+Ask of each test you write: "would this test still pass if the behaviour were wrong?" Where the answer is yes,
+rewrite the test until it is no. Give your answer in `summary`, one short line per test, naming the wrong behaviour
+that would make it fail.
+
 ## What to produce
 
 Test files under the test paths, covering the edge cases and failure cases as well as the
