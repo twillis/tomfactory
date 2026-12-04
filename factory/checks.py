@@ -209,8 +209,10 @@ def rulings_checked(ctx) -> CheckResult:
 
 @register("tests_added")
 def tests_added(ctx) -> CheckResult:
-    """The step changed at least one file under the test paths."""
-    added = any(under(name, ctx.target_config.test_paths) for name in ctx.changed)
+    """The step changed at least one file under the test paths, or the run has written one already: a test writer sent
+    back by red to name a test in `already_true` rightly changes nothing else (target_c run 213)."""
+    written = set(ctx.changed) | ctx.checkout.touched_since_base()
+    added = any(under(name, ctx.target_config.test_paths) for name in written)
     return CheckResult(added, "" if added else
                        f"no test file was written under {', '.join(ctx.target_config.test_paths)}")
 
@@ -555,11 +557,15 @@ def _already_true(ctx) -> list[str]:
 def _unnamed(holding, named) -> list[str]:
     """The holding tests no entry of `named` names: an entry names a test by its full id, as the report spells it or
     as pytest does (`tests/test_x.py::test_y`), its name, or its name without the parameters (so `test_x` names every
-    `test_x[...]`)."""
+    `test_x[...]`). An entry with words after its name, "test_x[a], [b]" or "test_x (all 8 cases)", names it by its
+    first word without the parameters, so every case of that test (target_c run 213)."""
     def names(test, entry):
         name = test.rsplit("::", 1)[-1]
-        entry = entry.replace(".py::", "::").replace("/", ".")
-        return entry in (test, name, name.split("[", 1)[0]) or test.endswith("::" + entry)
+        entry, *words = entry.strip().split(maxsplit=1)
+        entry = entry.rstrip(",;").replace(".py::", "::").replace("/", ".")
+        if words:
+            entry = entry.split("[", 1)[0]
+        return entry in (test, test.split("[", 1)[0], name, name.split("[", 1)[0]) or test.endswith("::" + entry)
     return [test for test in holding if not any(entry and names(test, entry) for entry in named)]
 
 

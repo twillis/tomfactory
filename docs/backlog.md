@@ -17,6 +17,9 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   branch back on its old tip. Pin with a test: resume a needs-me run that built nothing after the head moves; assert
   the checkout's HEAD contains the new head, and that `base_commit` and the checkout agree after the re-plan. The run
   was abandoned and requested again (the operator's "a"); fix between runs, never mid-run.
+- **Warning** — `tests/test_questions.py::test_measurements_the_operator_answers_do_not_use_up_a_steps_attempts` failed
+  once in the whole suite (2026-12-04, 953 passed) and passes alone and with its file, with and without that day's
+  `checks.py` change: a flaky test, likely timing under load. Find what it waits on.
 
 ## From run 20261203-021306-generate-command-2 (FR-171, a codebase's generate command)
 

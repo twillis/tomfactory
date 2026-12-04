@@ -70,6 +70,15 @@ def test_tests_added_requires_a_changed_file_under_the_test_paths(make):
     assert run("tests_added", make(changed=["tests/test_hello.py"])).passed
 
 
+@pytest.mark.fr("FR-006")
+def test_tests_added_counts_a_test_file_the_run_wrote_earlier(make):
+    """A test writer sent back by red only to name a test in `already_true` changes no file (target_c run 213)."""
+    context = make(changed=[])
+    (context.checkout.path / "tests").mkdir(exist_ok=True)
+    (context.checkout.path / "tests" / "test_new.py").write_text("def test_new():\n    assert False\n")
+    assert run("tests_added", context).passed
+
+
 @pytest.mark.fr("FR-045")
 def test_edge_cases_must_be_stated(make):
     assert not run("edge_cases_stated", make(envelope={"edge_cases": []})).passed

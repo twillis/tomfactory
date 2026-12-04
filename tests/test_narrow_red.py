@@ -199,6 +199,10 @@ PINNED = "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_pin
     # A name without its parameters names every case of a parametrised test; another name names nothing here.
     ({"tests/test_new.py": PINNED}, ["test_pins"], True, "fail"),
     ({"tests/test_new.py": PINNED}, ["test_pin"], False, "test_pins[1]"),
+    # Words after the name (target_c run 213): the first word, without its parameters, names every case.
+    ({"tests/test_new.py": PINNED}, ["tests/test_new.py::test_pins (both cases)"], True, "fail"),
+    ({"tests/test_new.py": PINNED}, ["tests/test_new.py::test_pins[1], [2]"], True, "fail"),
+    ({"tests/test_new.py": PINNED}, ["test_pin (both cases)"], False, "test_pins[1]"),
 ])
 def test_each_new_test_fails_before_the_build_unless_named_as_already_true(red, written, already_true, passes, says):
     result = red(written, settings=STRICT, already_true=already_true)
