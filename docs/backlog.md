@@ -97,6 +97,23 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Warning** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": the four reading rules are written twice and nothing checks they match; when converge routes a weak Then step to mend_tests (the orchestrator's follow-up), move them into one fragment, `prompts/scenarios.md`, attached by `driver.prompt` to both final reviews, leaving each prompt only its outcome. (S9: one home.)
 - **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": pass the hand-built list as an input filled from `TargetConfig.hand_built` instead of telling the reviewer to read the `hand_built` key of `.factory.toml`, so the setting's name and file live only in `factory/config.py` and drop "If there is no `.factory.toml`", a case `read_target_config` already refuses. (Coupling; the operator chose reading the file, Q492 "a", so for the operator to take or leave.)
 
+## From run 20261203-235535-dialogue-trim (FR-177, planning stops arguing test mechanics)
+
+### prompts
+
+- **Warning** — `prompts/recheck_plan.md:24`: trim "a planned test whose expectation the new code makes wrong, or one that now passes before the build" to FR-177's one question; red and tests_pass catch both, and plans no longer spell out expectations. (S9; tidy left by the plan.)
+- **Suggestion** — `prompts/plan.md` "What every plan says, and does not": it now lacks the dialogue planner's FR-177 bullet; make the section one fragment both plan prompts get from `factory/driver.py` (hand-built), so plain runs stop spelling out test bodies and the two copies cannot drift. (S9; tidy left by the plan.)
+- **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Every new test": a second section written twice beside "Acceptance scenarios"; put it in the same shared fragment the FR-175 warning above proposes, leaving each prompt only its consequence (reject, or report). (S9: one home.)
+
+### orchestrator (the operator's edit)
+
+- **Warning** — `orchestrator/playbook.md:151` ("At the approval") still recommends against approval for a test expectation the design cannot meet, now a note in the plan check; and line 185 names only FR-175's Then steps; bring both in line with FR-177. (Left for the operator at merge by the plan.)
+
+### tests
+
+- **Suggestion** — `tests/test_cycle.py` `flat`, `prompt_section`, `bullet` and the FR-177 tests: prompt-text checks in the file that scripts the personas; move them to `tests/test_what_agents_are_told.py` (helpers in `conftest.py`) and use them for the FR-175 test's own section split (line 437) and the dozen `" ".join(...split())` copies across the tests. (S9: one obvious place.)
+- **Suggestion** — `tests/test_cycle.py` `test_each_step_asks_the_one_question_with_its_own_consequence`: the hand-listed negations let "never reject" or "don't rewrite" through; assert a positive phrase from each section ("yes, reject", "rewrite the test until"), as the plan check's row does with "is blocking". (FR-177's own question.)
+
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
 - **Idea** — project-defined gates: a codebase names its own checks and what a failure does, beyond the factory's (his words: "a way for a project to define it's gates beyond what the factory does. Bc gherkin might not be a thing on every project"). FR-175 put a Gherkin duty in the factory's own prompts; a project gate would hold it instead.
