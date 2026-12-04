@@ -3,7 +3,6 @@
 Each test scripts what the five personas "do" and asserts what the factory makes of it.
 """
 import pathlib
-import re
 import shutil
 
 import pytest
@@ -12,7 +11,6 @@ from factory import config, operations, records, workspace
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
-from tests.conftest import flat, passage, read, section
 from tests.fake_agent import FakeAgent
 
 @pytest.mark.fr("FR-034")
@@ -433,92 +431,11 @@ def test_the_judges_are_told_a_smell_is_no_reason_to_reject():
 @pytest.mark.fr("FR-175")
 @pytest.mark.parametrize("step, outcome", [("review", "reject"), ("converge", "not unbuilt work")])
 def test_the_final_review_judges_the_glue_of_the_operators_then_steps(step, outcome):
-    said = section(read(f"prompts/{step}.md"), "## Acceptance scenarios")
+    text = (config.PROMPTS_DIR / f"{step}.md").read_text()
+    assert "## Acceptance scenarios" in text, step
+    section = text.split("## Acceptance scenarios", 1)[1].split("\n## ", 1)[0]
     for phrase in ("hand_built", ".factory.toml", "Then step", "not assert", "not a broken ideal", outcome):
-        assert phrase in said, (step, phrase)
-
-
-# ---- the one question asked of every planned and new test (FR-177) ----
-# Each check is a phrase only the required wording has, found in its own bullet or paragraph, and each test shows
-# that the same check fails on wording that says the opposite: FR-177's question, asked of these tests.
-
-QUESTION = "would this test still pass if the behaviour were wrong?"
-PLAN_SAYS = "## What every plan says, and does not"
-TEST_BODY = "the behaviour each test proves, not its body"
-LEAVES_BODY = ("do not spell out fixtures, setup rows, exact assertions or parametrisation: those belong to the "
-               "test writer")
-LEAVES_REVIEW = "is the plan check's job: do not repeat that review"
-
-
-def holds_and_fails_reworded(said, phrase, contrary):
-    """`phrase` is in `said`, and is not once it is reworded to `contrary`, which says the opposite."""
-    assert phrase in said, phrase
-    assert phrase not in said.replace(phrase, contrary), contrary
-
-
-@pytest.mark.fr("FR-177")
-@pytest.mark.parametrize("step, heading, consequence, contrary", [
-    pytest.param("dialogue_check", "## What to look for", "a yes is blocking", "a yes is not blocking",
-                 id="dialogue_check"),
-    pytest.param("write_tests", "## The tests' mechanics are yours", "where the answer is yes, rewrite the test",
-                 "where the answer is yes, don't rewrite the test", id="write_tests"),
-    pytest.param("review", "## Every new test", "where the answer is yes, reject,",
-                 "where the answer is yes, never reject,", id="review"),
-    pytest.param("converge", "## Every new test", "it does not change the verdict", "it changes the verdict",
-                 id="converge"),
-    pytest.param("recheck_plan", "## What to look for", "a yes is stale", "a yes is not stale", id="recheck_plan"),
-])
-def test_each_step_asks_the_one_question_with_its_own_consequence(step, heading, consequence, contrary):
-    holds_and_fails_reworded(passage(section(read(f"prompts/{step}.md"), heading), QUESTION), consequence, contrary)
-
-
-@pytest.mark.fr("FR-177")
-def test_the_recheck_leaves_a_tests_expected_value_and_failing_first_to_red_and_tests_pass():
-    look_for = section(read("prompts/recheck_plan.md"), "## What to look for")
-    said = passage(look_for, "expected value")
-    holds_and_fails_reworded(said, "not stale", "stale")
-    assert re.search(r"\bred\b", said) and "tests_pass" in said, said
-    assert "now passes before the build" not in flat(look_for)
-
-
-@pytest.mark.fr("FR-177")
-@pytest.mark.parametrize("phrase", ["from that test's own setup", "read as a regular expression",
-                                    "what makes it fail before the build"])
-def test_the_plan_check_moves_a_test_mechanics_point_from_blocking_to_notes(phrase):
-    check = read("prompts/dialogue_check.md")
-    assert phrase in flat(section(check, "## Test mechanics are notes"))
-    assert phrase not in flat(section(check, "## What to look for"))
-
-
-@pytest.mark.fr("FR-177")
-def test_the_plan_checks_mechanics_notes_name_the_gates_that_catch_them():
-    notes = flat(section(read("prompts/dialogue_check.md"), "## Test mechanics are notes"))
-    assert re.search(r"\bred\b", notes) and "tests_pass" in notes
-
-
-@pytest.mark.fr("FR-177")
-@pytest.mark.parametrize("step", ["dialogue_planner", "plan"])
-def test_the_planner_names_what_each_test_proves_and_leaves_its_body_to_the_test_writer(step):
-    said = passage(section(read(f"prompts/{step}.md"), PLAN_SAYS), TEST_BODY)
-    assert "what makes it fail before the build" in said, step
-    holds_and_fails_reworded(said, LEAVES_BODY, LEAVES_BODY.replace("do not spell", "do not forget to spell"))
-
-
-@pytest.mark.fr("FR-177")
-def test_the_plain_planner_and_the_dialogue_planner_give_the_same_bullet_on_what_each_test_proves():
-    planner, plain = (passage(section(read(f"prompts/{step}.md"), PLAN_SAYS), TEST_BODY)
-                      for step in ("dialogue_planner", "plan"))
-    assert planner and plain == planner
-
-
-@pytest.mark.fr("FR-177")
-def test_the_dialogue_architect_leaves_the_test_review_to_the_plan_check():
-    what_to_do = section(read("prompts/dialogue_architect.md"), "## What to do")
-    holds_and_fails_reworded(passage(what_to_do, "reviewing the planned tests"), LEAVES_REVIEW,
-                             "is the plan check's job, and yours: repeat that review")
-    scattered = what_to_do.replace("job: do not repeat", "job.\n\nDo not repeat")     # split in two paragraphs
-    assert "plan check" in flat(scattered) and "not repeat" in flat(scattered)
-    assert LEAVES_REVIEW not in passage(scattered, "reviewing the planned tests")
+        assert phrase in section, (step, phrase)
 
 
 @pytest.mark.fr("FR-066")

@@ -76,11 +76,6 @@ step: name it in the plan as left for the operator at merge.
 - **Where it differs from what it carries over.** Where the design carries behaviour over from existing code or
   reference material, name each place it differs from that source, and why.
 - **A test for every refusal.** List a test case for every refusal the build will make, including the edge cases.
-- **The behaviour each test proves, not its body.** For each planned test, name the requirement, the behaviour the
-  test proves, and what makes it fail before the build: the reason it fails (what it needs that is not there yet),
-  not a forecast of which tests red will report. Do not spell out fixtures, setup rows, exact assertions or
-  parametrisation: those belong to the test writer. Ask one question of each test, "would this test still pass if
-  the behaviour were wrong?", and plan tests whose answer is no.
 - **New queries in the form the code will use.** Write any new query in the form the code will use (the library's
   own calls), not as text in another language.
 - **Do not predict which tests fail before the build.** The factory runs them and records what failed.
