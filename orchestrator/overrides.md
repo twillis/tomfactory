@@ -28,3 +28,10 @@ Each line: date, run, the step that judged, what it judged, what the human found
   operator's "A". Rule for requests: tests that only pin what is there, with nothing to build, are `tidy-tests`, and
   carry no docs or backlog edits; those go in a hand commit after merge. Points at `factory request --kind` help
   text, and a plan check that refuses a request whose asks its run kind cannot make.
+- 2026-12-03, run 202 (FR-177 follow-up): the first test writer and final review to run under FR-177 both had
+  the one question ("would this test still pass if the behaviour were wrong?") in their prompts, and neither
+  applied it: the writer's contrary-wording checks pass by construction (an assert that cannot fail, a reworded
+  prompt never read), one checks "not stale", which "a yes is not stale" contains, and the review accepted. Merged
+  on the operator's "A" as no worse than before. Lesson: a prompt that asks an agent to break its own test is not
+  a gate. Points at a mechanical one: the factory mutates the behaviour (or the prompt's wording) and requires a
+  new test to fail, as the orchestrator's hand check of E1's lock did (run 193). Backlogged; designed after run 203.
