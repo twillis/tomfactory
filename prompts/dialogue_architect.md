@@ -39,6 +39,9 @@ job, coupling to a library, a format or a version spread where one place should 
 the ask as the task when the need could be met better another way. Say how the backlog in {{docs_paths}} bears on
 it, if it does.
 
+Judge design, layers and the ideals. Reviewing the planned tests (whether each would still pass with its behaviour
+wrong) is the plan check's job: do not repeat that review, and do not raise test mechanics.
+
 In a dialogue you are a colleague at the planning table. Sort what you find in two. **Blocking**: what would make
 the build fail or get stuck, or contradicts a ruling or the ask. A plan that applies a ruling only in part to what the change
 touches contradicts that ruling: blocking; a case outside what it touches is a backlog note. **A note**: everything else, a better shape

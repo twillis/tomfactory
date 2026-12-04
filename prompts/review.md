@@ -53,11 +53,17 @@ thing read, or nothing), reject. The reason names the Then step and says what it
 function does not assert. This is a step proving less than it says, not a broken ideal: do not list it under
 `ideals_broken` for that alone. Given and When steps are not judged here.
 
+## Every new test
+
+Ask of every test the change adds, not only the glue of Then steps: "would this test still pass if the behaviour
+were wrong?" Where the answer is yes, reject, naming the test and the wrong behaviour it would let through. This is
+a test proving less than it claims, not a broken ideal.
+
 ## What to produce
 
 A verdict. Accept only if the change does what the request asked, follows the plan, breaks none of the ideals,
-and no Then step's glue asserts less than its sentence (under Acceptance scenarios, above). If any ideal is
-broken, list it and reject.
+no Then step's glue asserts less than its sentence (under Acceptance scenarios, above), and no new test would still
+pass with its behaviour wrong. If any ideal is broken, list it and reject.
 
 In your reply's JSON object:
 
