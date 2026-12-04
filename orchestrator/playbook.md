@@ -148,9 +148,12 @@ written").
 - The plan check's findings have already gone to the planner, who amended the plan and says what it took
   and declined (in a dialogue, in the round after; the proposed plan lists what it declined). Read the declined ones
   first: a finding declined wrongly is the operator's to send back.
-- Recommend approve unless a finding would cost a failed or stuck build: a test expectation the
-  design cannot meet, an import that cannot load, a guard he asked for that is missing. Wording,
-  stale notes and findings he has ruled out of scope are not reasons for another pass.
+- Recommend approve unless a finding would cost a failed or stuck build: an import that cannot load, a guard he
+  asked for that is missing, or a planned test that would still pass if the behaviour were wrong. A test's
+  mechanics (a wrong expected value, a test that would not fail first) are not reasons for another pass: red and
+  tests_pass catch them (FR-177, his "A", 2026-12-03, on the measurement of 386 planning objections). Wording,
+  stale notes and findings he has ruled out of scope are not reasons either. Send a plan back only for what is
+  wrong, not for small notes: each round costs a dollar or two and ten minutes.
 - An approval cannot carry a comment. If something must change before the build, send it back
   with a short numbered comment. Measure a claim before putting it in a comment when you can.
 - Approval is his: never approve without his word. Merging an accepted run is the orchestrator's
@@ -182,12 +185,16 @@ written").
 - Name the feature files the run brings to life in the request's text; there is no factory option for it (his "b",
   2026-12-03: until several are in flight at once). At merge, run them with `pytest --gherkin-terminal-reporter -v`
   and show him the scenario lines.
-- The final review checks that each Then step the run binds asserts what its sentence says (FR-175). In a plain or
+- The final review checks that each Then step the run binds asserts what its sentence says (FR-175), and asks of
+  every new test whether it would still pass if the behaviour were wrong (FR-177). In a plain or
   tidy run it rejects, and the work goes back. In a sprint or spec kit run, converge reports it in its reasons, at
   the end of the run's record: read those before merging, beside the scenario lines.
 
 ## A spike
 
+- Choose the run kind by what is built. Tests that only pin what is there, with nothing to build, are
+  `--kind tidy-tests`, never a change (a change needs one test that fails first, runs 199); and a tidy carries no
+  docs or backlog edits, which go in a hand commit after merge (run 200).
 - A question whose answer is not known is a spike (`--kind spike`), not an argument in a plan. The target needs
   `probe_command` in its committed `.factory.toml` (for bttr_erp, `.venv/bin/python -m pytest -q -s -p
   no:cacheprovider {path}`); the factory refuses a spike without it.
