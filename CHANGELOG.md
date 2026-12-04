@@ -90,6 +90,22 @@
       design cannot meet", and the FR-175 bullet under "Acceptance scenarios (Gherkin)" does not mention the wider
       question.
   - To see it: `pytest tests/test_cycle.py -k "one_question or mechanics or proves or architect_leaves"`.
+- **FR-177 follow-up: the plain plan and the re-check.** The plain plan (`prompts/plan.md`) gets the same bullet on what
+  each test proves as the dialogue planner has, in the same words. The re-check of an approved plan
+  (`prompts/recheck_plan.md`) asks the one question of each planned test against the codebase as it is now, and a yes
+  sends the plan back. A planned test's expected value, or whether it still fails first, is left to tests_pass and red.
+  - The FR-177 tests now fail on contrary wording. Each check runs on the real prompt and on a copy with the required
+    wording turned to its opposite, and the copy must fail. The `plan.md` and re-check cases fail before the build.
+  - The prompt-reading helpers (`read`, `flat`, `section`, `passage`) live in `tests/conftest.py`. The FR-175 test and
+    `tests/test_rulings.py` use them in place of their own copies.
+  - Not done here, and left for you:
+    - The fragment that would give `prompts/plan.md` and `prompts/dialogue_planner.md` one shared bullet is in
+      `factory/driver.py`, which is hand-built. For now a test checks the two copies match.
+    - The prompt-text tests in `tests/test_cycle.py` are not yet moved to `tests/test_what_agents_are_told.py`, and the
+      other whitespace-collapsing copies in the tests are unchanged.
+    - `orchestrator/playbook.md`'s "At the approval" was already updated by hand (b033da6). Closing its backlog
+      warning is yours.
+  - To see it: `pytest tests/test_cycle.py -k "one_question or recheck or proves or architect_leaves"`.
 
 ### Notes for the operator
 
@@ -143,3 +159,8 @@
   246.08s (0:04:06)`. Coverage is not measured on this codebase.
 - This run adds 70 lines of tests, within the codebase's budget of 300. No test was cut or rewritten.
 - Smells the factory recorded for FR-177: none.
+- For the FR-177 follow-up (run 202), the factory's record of the tests after the build: `901 passed, 63 skipped,
+  5 deselected, 1 warning in 246.46s (0:04:06)`. Coverage is not measured on this codebase.
+- This run adds 91 lines of tests and removes or rewrites 56, within the codebase's budget of 300 for lines added. No
+  test file was deleted.
+- Smells the factory recorded for the FR-177 follow-up: none.
