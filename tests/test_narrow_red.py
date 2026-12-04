@@ -26,7 +26,7 @@ NARROW = "python -m pytest -q -p no:cacheprovider --junitxml=red-report.xml {pat
 def red(tmp_path):
     """The red check over a fresh checkout: `committed` is the codebase as the run found it, `written` what the test
     writer left (None deletes a file), `settings` what its .factory.toml adds."""
-    def run(written, committed=None, settings=None, already_true=None):
+    def run(written, committed=None, settings=None, already_true=None, named_before=()):
         codebase = {"tests/test_old.py": OLD, **(committed or {})}
         target = commit_files(operations.init_target(tmp_path / "target"), codebase)
         checkout = Workspace.create(target, tmp_path / "ws", "factory/1-red", git(target, "rev-parse", "HEAD"))
@@ -38,7 +38,7 @@ def red(tmp_path):
                                     target_config=target_config, changed=set(), envelope=None, before="",
                                     stderr_file=open(tmp_path / f"{name}.txt", "w"), on_child=lambda group: None,
                                     timeout=60)
-            written_by = WrittenBy(already_true, checks.get("baseline")(context("baseline")))
+            written_by = WrittenBy([*named_before, already_true], checks.get("baseline")(context("baseline")))
         for name, text in written.items():
             file = checkout.path / name
             if text is None:
@@ -62,14 +62,16 @@ class WrittenBy:
     """The factory's records, as far as red reads them: the run, its baseline's check (which tests were there before)
     and its test writer's step with `already_true`."""
 
-    def __init__(self, already_true, baseline):
+    def __init__(self, attempts, baseline):
+        """`attempts`: each test writer attempt's `already_true`, oldest first."""
         self.run = Row(id=1)
-        self.steps = {"baseline": Row(checks=[{**dataclasses.asdict(baseline), "name": "baseline"}]),
-                      "write_tests": Row(produced={"summary": "tests", "already_true": already_true})}
+        self.steps = {"baseline": [Row(checks=[{**dataclasses.asdict(baseline), "name": "baseline"}])],
+                      "write_tests": [Row(produced={"summary": "tests", "already_true": named}) for named in attempts]}
 
     def query(self, table, where=None, order=None, limit=None):
         assert table == "steps" and where["run_id"] == 1
-        return [self.steps[where["name"]]]
+        rows = self.steps[where["name"]][::-1] if order == "-id" else self.steps[where["name"]]
+        return rows[:limit] if limit else rows
 
 
 # ---- the setting ----
@@ -207,6 +209,17 @@ PINNED = "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_pin
 def test_each_new_test_fails_before_the_build_unless_named_as_already_true(red, written, already_true, passes, says):
     result = red(written, settings=STRICT, already_true=already_true)
     assert result.passed is passes and says in result.note
+
+
+@pytest.mark.fr("FR-176")
+@pytest.mark.parametrize("named_before, already_true, passes", [
+    # A test writer sent back names only what red named last (target_c run 214): every attempt's names count.
+    ([["test_pins[1]"]], ["test_pins[2]"], True),
+    ([["test_pins[1]"]], [], False),
+])
+def test_already_true_counts_every_attempts_names(red, named_before, already_true, passes):
+    result = red({"tests/test_new.py": PINNED}, settings=STRICT, already_true=already_true, named_before=named_before)
+    assert result.passed is passes
 
 
 @pytest.mark.fr("FR-176")

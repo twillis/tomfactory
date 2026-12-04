@@ -545,12 +545,13 @@ def _known_before(ctx) -> set | None:
 
 
 def _already_true(ctx) -> list[str]:
-    """What the run's latest test writer named in `already_true`: new tests that pin behaviour already there, which
-    the plan names, and so pass before the build (FR-176). Each entry is a test's name, or a name and why."""
+    """What the run's test writer named in `already_true`: new tests that pin behaviour already there, which
+    the plan names, and so pass before the build (FR-176). Each entry is a test's name, or a name and why. Every attempt's
+    names count: a test writer sent back names only what red named last, not what it named before (target_c run 214)."""
     if ctx.store is None or ctx.run is None:
         return []
-    written = ctx.store.query("steps", {"run_id": ctx.run.id, "name": ALREADY_TRUE_FROM}, order="-id", limit=1)
-    named = ((written[0].produced or {}).get("already_true") if written else None) or []
+    attempts = ctx.store.query("steps", {"run_id": ctx.run.id, "name": ALREADY_TRUE_FROM})
+    named = [entry for attempt in attempts for entry in (attempt.produced or {}).get("already_true") or []]
     return [str(entry.get("test", "")) if isinstance(entry, dict) else str(entry) for entry in named]
 
 
