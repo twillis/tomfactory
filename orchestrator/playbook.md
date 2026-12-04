@@ -182,6 +182,9 @@ written").
   for him to fix (RE5's "240,000.00", where the app said "240000.00": he ruled the app changes).
 - Commit the scenarios before requesting the run. A feature file with no glue is not collected, so it does not fail
   the baseline; the run's glue makes it fail at red and the build makes it pass.
+- A scenario that already has glue is different: rewording it on main before its run makes main's baseline fail, and
+  the run stops before it builds (target_c E8, run 212, 2026-12-04). Reword it in the run's request and change the
+  feature file at merge, or mark its glue expected to fail (non-strict xfail) on main with the run named to remove it.
 - Name the feature files the run brings to life in the request's text; there is no factory option for it (his "b",
   2026-12-03: until several are in flight at once). At merge, run them with `pytest --gherkin-terminal-reporter -v`
   and show him the scenario lines.
