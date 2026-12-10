@@ -60,6 +60,7 @@ conversation was carried over.
   the same day: "maybe decorators. Or something else bc it really clouds up the interesting bits but we can
   review later". To review with him: where the bookkeeping sits in driver.py and carrier.py once run 217 lands,
   and whether a decorator or context manager around a step (or a LangGraph node) could hold it.
+  Measured after run 217 (2026-12-10): three shapes, not one. The wrapper around a step is before-and-after code, so a context manager fits it (sketch: docs/sketches/2026-12-10-run-step-recorded.md). "Hand it to the operator", in four places, and the five reads before engine.next_step are plain extractions. A decorator would hide the rule that every record is written before a node returns. His read of the sketch: "i mean it does read better".
 
 ## Refactor list
 
