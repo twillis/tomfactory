@@ -16,6 +16,7 @@ and then the step is committed if its entry says so, and its record completed.
 """
 import json
 import pathlib
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, replace
 
 from factory import (checks, config, dialogue, engine, inputs, notify, own_files, proc, records, run_record,
@@ -52,9 +53,13 @@ class Doing:
     effort: str | None = None      # the effort this attempt runs at (FR-158)
     standing: tuple | None = None  # a dialogue's speaker: the head of main now, and the files copied from it (FR-134)
     built_on: list | None = None   # an agent step's: the docs of the codebases this one is built on (FR-164)
+    outcome: tuple | None = None   # (reply, done, result), set by went() for recorded() to finish with
 
     def emit(self, kind, summary, payload=None):
         records.event(self.store, self.run.id, kind, summary, payload, step_id=self.record.id)
+
+    def went(self, reply, done, result):
+        self.outcome = (reply, done, result)
 
     def on_child(self, group):
         records.move(self.store, self.run.id, child_pgid=group)
@@ -65,39 +70,69 @@ def run_step(store, run, step, checkout, settings, adapter, personas_dir, prompt
     paths = config.factory_paths()
     before, (head, dirty_before) = own_files.fingerprint(paths), counted_from(store, run, step, checkout)
     doing = Doing(store, run, step, checkout, settings, step.timeout or settings.step_timeout_seconds)
-    if step.dialogue:       # the standing documents as on main now: rulings made mid-dialogue reach it (FR-134)
-        doing.standing = checkout.mirror_main(STANDING)
-    if step.kind == "agent" and settings.readable_docs:     # the docs of what it is built on, never its source
-        doing.built_on = checkout.mirror_built_on(settings.readable_docs)
+    mirror_documents(doing)
+    choose_model(doing)
     asked = prompt(doing, prompts_dir) if step.kind == "agent" else ""
-    doing.record = records.start_step(store, run.id, step.name, step.kind, step.persona, asked)
-    climbed = records.attempts_climbed(store, run.id, step.name) if step.kind == "agent" else 0
-    doing.grade = engine.grade_for(step, climbed, settings.climbs_to) if step.kind == "agent" else None
-    doing.effort = engine.effort_for(step, climbed, settings.effort_climbs_to) if step.kind == "agent" else None
-    doing.emit("step_start", step.name, {"attempt": doing.record.attempt, "persona": step.persona,
-                                         "head": head, "dirty_before": dirty_before, "model": doing.grade,
-                                         "effort": doing.effort})
-    with store.files.stderr_file(run.id, doing.record.id) as errors:
-        doing.errors = errors
+
+    with recorded(doing, asked, head, dirty_before):
         reply = execute(doing, asked, adapter, personas_dir) if step.kind == "agent" else None
         refused = delete_asked(doing, reply, paths)
         context = context_for(doing, reply, before, dirty_before, paths, refused)
         ran = generate(doing, reply, context)
         result, done, changed = verify(doing, reply, context, ran)
+        keep_or_discard(doing, reply, result, changed)
+        doing.went(reply, done, result)          # what `recorded` writes when the block ends
 
+    return result, reply.envelope if reply else None
+
+
+@contextmanager
+def recorded(doing, asked, head, dirty_before):
+    """What is kept about one execution of a step, around its work. Before: the step's record and its start event.
+    During: its error log, open. After: its finish and its end event, from what the work said with `doing.went`.
+    If the work raises, nothing is finished and the error goes up, as before."""
+    store, run, step = doing.store, doing.run, doing.step
+    doing.record = records.start_step(store, run.id, step.name, step.kind, step.persona, asked)
+    doing.emit("step_start", step.name, {"attempt": doing.record.attempt, "persona": step.persona,
+                                         "head": head, "dirty_before": dirty_before, "model": doing.grade,
+                                         "effort": doing.effort})
+    with store.files.stderr_file(run.id, doing.record.id) as errors:
+        doing.errors = errors
+        yield doing
+    reply, done, result = doing.outcome
+    records.finish_step(store, doing.record.id, produced(reply, done), [asdict(outcome) for outcome in done],
+                        result.passed, result.failure, reply.tokens if reply else None,
+                        reply.cost_estimate if reply else None)
+    doing.emit("step_end", f"{step.name}: {'passed' if result.passed else result.failure}",
+               {"passed": result.passed, "failure": result.failure})
+
+
+def mirror_documents(doing) -> None:
+    """Copy into the checkout what the step reads from outside it."""
+    step, settings, checkout = doing.step, doing.settings, doing.checkout
+    if step.dialogue:       # the standing documents as on main now: rulings made mid-dialogue reach it (FR-134)
+        doing.standing = checkout.mirror_main(STANDING)
+    if step.kind == "agent" and settings.readable_docs:     # the docs of what it is built on, never its source
+        doing.built_on = checkout.mirror_built_on(settings.readable_docs)
+
+
+def choose_model(doing) -> None:
+    """The grade (FR-109) and effort (FR-158) an agent step's attempt runs on, climbing with its attempts."""
+    store, run, step, settings = doing.store, doing.run, doing.step, doing.settings
+    climbed = records.attempts_climbed(store, run.id, step.name) if step.kind == "agent" else 0
+    doing.grade = engine.grade_for(step, climbed, settings.climbs_to) if step.kind == "agent" else None
+    doing.effort = engine.effort_for(step, climbed, settings.effort_climbs_to) if step.kind == "agent" else None
+
+
+def keep_or_discard(doing, reply, result, changed) -> None:
+    """A failed advisory step's change is discarded; a passed step is committed if its entry says so."""
+    store, run, step, checkout = doing.store, doing.run, doing.step, doing.checkout
     if step.advisory and result.failure not in (None, "guard"):
         checkout.discard(changed)       # a failed advisory step leaves nothing behind for the next to commit
     if result.passed and step.commit_after:
         commit = checkout.commit(run_record.step_message(store, run, step, reply.envelope if reply else None))
         if commit:
             doing.emit("commit", f"{step.name}: {commit[:10]}", {"commit": commit})
-
-    records.finish_step(store, doing.record.id, produced(reply, done), [asdict(outcome) for outcome in done],
-                        result.passed, result.failure, reply.tokens if reply else None,
-                        reply.cost_estimate if reply else None)
-    doing.emit("step_end", f"{step.name}: {'passed' if result.passed else result.failure}",
-               {"passed": result.passed, "failure": result.failure})
-    return result, reply.envelope if reply else None
 
 
 def delete_asked(doing, reply, paths) -> list[str]:
@@ -369,8 +404,8 @@ def validate(workflow, personas_dir=None, prompts_dir=None) -> None:
 
 # ---- the run's state, outside any one step ----
 
-def wait_for_operator(store, run, step, envelope) -> None:
-    """Store what the operator must decide on, mark the run as waiting, and say so.
+def record_plan(store, run, envelope) -> None:
+    """Store the plan the operator must decide on (FR-095).
 
     A step that only checks a plan writes no plan of its own: the operator is shown the latest
     plan, with that step's findings beneath it (FR-095).
@@ -385,8 +420,6 @@ def wait_for_operator(store, run, step, envelope) -> None:
         found = envelope["findings"] or ["nothing found"]
         text += "\n\n## Findings from the plan check\n\n" + "\n".join(f"- {item}" for item in found)
     records.add_plan(store, run.id, text, planned.get("ideals_addressed") or [], planned.get("conflicts") or [])
-    records.await_operator(store, run.id)
-    tell(store, run.id, f"Run {run.id}: {step.name} ready — waiting for you", " ".join(run.request.split()[:12]))
 
 
 def set_aside(store, run, checkout) -> None:
