@@ -1,6 +1,6 @@
-# Run 217
+# Run 217: accepted
 
-*A change run, started 2026-12-10 17:16 UTC.*
+*A change run, started 2026-12-10 17:16 UTC, took 74m 30s, an estimated $16.62 of agent time.*
 
 ## The request
 
@@ -718,6 +718,8 @@ The planner proposed plan version 1; it was agreed, and approved.
 
 Re-checked against the codebase at 73392b9454, which had moved: accept; found: nothing.
 
+Re-checked against the codebase at 7e2d8cd1a6, which had moved: accept; found: nothing.
+
 ## The approved plan (version 1)
 
 ### LangGraph carries a run; the factory keeps its rules and its records
@@ -961,3 +963,510 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 ## Where it conflicts with them
 
 - Constitution S9 (the smaller design) would favour no checkpoint at all, since the records alone can say where a run is; the operator chose to keep LangGraph's cache (round 1, Q563: 'let langgraph have its cache'), and the plan follows his choice.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| merge_questions | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| dialogue_analyst | 4 | passed |
+| dialogue_planner | 4 | passed |
+| dialogue_architect | 4 | passed |
+| dialogue_check | 4 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | check: baseline (failed: tests.test_questions::test_measurements_the_operator_answers_do_not_use_up_a_steps_attempts) |
+| recheck_plan | 2 | passed |
+| baseline | 2 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- The build does what the request asked. LangGraph now carries a run through a graph compiled from its workflow; engine.py still chooses every edge; the records stay the one source of truth, and the checkpoint is a cache rebuilt from them; each wait is a node of its own (factory/carrier.py).
+- Every point of the approved plan is in the change: the carrier module, the move of advance, drive and Stopped, the separate checkpoints.db, the measure flag recorded with a question, the lead's own node entered from the record, the import direction, FR-177, the corrections to the change record, the README rows and reading order, the CHANGELOG entry, the backlog tidy and the conftest switch.
+- All 17 new test cases failed before the build because factory.carrier did not exist, and the full suite then passed (911 passed, 63 skipped). The whole existing suite now runs through the carrier.
+- Test 2 checks that no paid step before the approval runs again by asserting that 'plan' gains no row and that the fake agent is called exactly 5 times after the approval. In the plain workflow, plan is the only step before the wait, so this covers what the plan asked.
+- Known risk, already in the backlog: langgraph-checkpoint is an uncapped transitive dependency. If an upgrade writes checkpoints an older reader cannot read, get_state would raise and waiting runs would end as needs-me instead of being rebuilt. You may want this taken soon after merge.
+- At merge, as planned: run `uv sync` in the main checkout and in the known-good copy before the canary. uv.lock resolved langgraph 1.3.2 and langgraph-checkpoint-sqlite 3.2.0, both newer than the 1.3.1 and 3.1.3 the spike measured but inside the caps; the test suite passed on those versions.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- advance no longer works out the run's checkout and target settings before its try block. carry now does that inside the try, so a failure to read the target's settings now ends the run as needs-me with an error event, where before it was raised without being recorded. This is consistent with the plan's 'validate, then carry, inside the existing handling'.
+- The node functions share their inputs through a small `Carried` dataclass in carrier.py. The plan did not name it, and it changes nothing that is required.
+- Test 1's 'open dialogue question (round set)' case uses a planning run at dialogue_planner, not the 'working' run the plan's case list names. A dialogue step only runs while planning, so the case still pins the same rule.
+- Test 3's 'entering the lead' case makes the process die by patching records.pending_question when it reads the question asked at write_tests, as the lead node starts. That is the patch point the plan check asked to be named, and it comes before the lead's steps row is opened, so the lead writes no record.
+- FR-177's text in spec.md adds '(LangGraph)' and the checkpoint's place ('a cache, in <home>/checkpoints.db') to the plan's wording. Both are facts the plan states elsewhere; no requirement changes.
+- When the lead cannot answer, the lead node tells the operator `asked.question`, read from the record, where the old loop sent `then.question`. They are the same text.
+- docs/backlog.md has two entries beyond the planned tidy item: a Warning that a checkpoint a newer langgraph-checkpoint cannot read would end waiting runs as needs-me, and a Suggestion to give 'put the run to the operator' one helper. It also holds the cli.py note the architect said it would add after the build. Backlog entries are the architect's to add.
+
+### Architect's warnings
+
+- factory/carrier.py _entering: a checkpoint that a newer langgraph-checkpoint (an uncapped transitive dependency) cannot read makes get_state raise and ends every waiting run needs-me instead of being rebuilt; treat an unreadable checkpoint as missing, or have README say checkpoints.db is deleted after any langgraph upgrade (coupling to a library version).
+
+### Architect's suggestions
+
+- factory/carrier.py _step: record the question with measure=result.failed_check.name == "measure", the value engine.next_step reads, instead of calling engine.asks_to_measure(envelope) again (S9: one home per rule).
+- factory/carrier.py: give 'put the run to the operator' (records.await_operator, then driver.tell, returning WAIT) one helper; it is written in _following's measurement branch, _lead and _waiting_for_answers (S9).
+- factory/carrier.py carry: delete a run's checkpoint thread from checkpoints.db when its graph reaches END, and the old thread when a restart changes base_commit, after measuring LangGraph's thread deletion (tidy left by the plan).
+- factory/cli.py:256-257: tell a measurement from a question by the open question's recorded measure flag rather than the last step's checks (S9; left by the plan).
+
+## What changed
+
+LangGraph now carries a run. The hand-written loop in driver.advance became a graph compiled from the run's workflow in the new factory/carrier.py, with a node for each step, one for the lead, and one wait node that does no paid work. engine.py still chooses every edge, and the workflows are unchanged. The records remain the one source of truth: each node writes its move, any question and the run's state before returning. LangGraph's checkpoint is a cache in <home>/checkpoints.db; when it is missing or disagrees with the records it is rebuilt from them, so no finished paid step runs again. A measurement question is recorded with its measure flag. A driver that died after a step asked a question and before the lead answered now runs the lead on resume. advance, drive and Stopped moved to carrier.py; reconcile, resume, launch and the restart code stay in operations.py and records.py. New dependencies are langgraph and langgraph-checkpoint-sqlite. To see it, run pytest tests/test_carrier.py. The operator should run uv sync before the canary. The factory's recorded test run was 911 passed, 63 skipped, 5 deselected, 1 warning; 183 test lines were added, within the budget of 300; two lines exceed 120 characters (README.md:1075 and spec.md:399). Coverage is not measured.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: README.md:1075 (141), specs/001-near-loop-factory/spec.md:399 (762)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `911 passed, 63 skipped, 5 deselected, 1 warning in 682.20s (0:11:22)`
+- Lines of tests this run added: 183; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 3; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: README.md:1075 (141), specs/001-near-loop-factory/spec.md:399 (762)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+FFFFFFFFFFFFFFFFF                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_a_driver_enters_where_the_records_alone_say[ended: not carried] _____
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_driver_enters_where_the0/home')
+state = 'ended', step = 'build', question = None, enters = None
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("state, step, question, enters", [
+        ("ended", "build", None, None),
+        ("planning", "dialogue_analyst", None, "dialogue_analyst"),
+        ("working", "build", None, "build"),
+        ("working", "write_tests", ("write_tests", None, False), "answer_question"),
+        ("working", "write_tests", ("write_tests", None, True), "write_tests"),
+        ("planning", "dialogue_planner", ("dialogue_planner", 1, False), "dialogue_planner"),
+        ("working", "test", ("build", None, False), "test"),
+        ("awaiting_approval", "dialogue_check", None, RuntimeError),
+        ("queued", None, None, RuntimeError),
+        ("working", "plan", None, RuntimeError),
+    ], ids=["ended: not carried", "planning at the first step", "working at a later step",
+            "its own question open: the lead", "a measurement open: the step again", "a dialogue's question: the step",
+            "a question asked at another step: the step", "awaiting approval: refused", "queued: refused",
+            "a step the workflow lacks: refused"])
+    def test_a_driver_enters_where_the_records_alone_say(home, state, step, question, enters):
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/test_carrier.py:50: ImportError
+_ test_a_driver_enters_where_the_records_alone_say[planning at the first step] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_driver_enters_where_the1/home')
+state = 'planning', step = 'dialogue_analyst', question = None
+enters = 'dialogue_analyst'
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("state, step, question, enters", [
+        ("ended", "build", None, None),
+        ("planning", "dialogue_analyst", None, "dialogue_analyst"),
+        ("working", "build", None, "build"),
+        ("working", "write_tests", ("write_tests", None, False), "answer_question"),
+        ("working", "write_tests", ("write_tests", None, True), "write_tests"),
+        ("planning", "dialogue_planner", ("dialogue_planner", 1, False), "dialogue_planner"),
+        ("working", "test", ("build", None, False), "test"),
+        ("awaiting_approval", "dialogue_check", None, RuntimeError),
+        ("queued", None, None, RuntimeError),
+        ("working", "plan", None, RuntimeError),
+    ], ids=["ended: not carried", "planning at the first step", "working at a later step",
+            "its own question open: the lead", "a measurement open: the step again", "a dialogue's question: the step",
+            "a question asked at another step: the step", "awaiting approval: refused", "queued: refused",
+            "a step the workflow lacks: refused"])
+    def test_a_driver_enters_where_the_records_alone_say(home, state, step, question, enters):
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/test_carrier.py:50: ImportError
+__ test_a_driver_enters_where_the_records_alone_say[working at a later step] ___
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_driver_enters_where_the2/home')
+state = 'working', step = 'build', question = None, enters = 'build'
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("state, step, question, enters", [
+        ("ended", "build", None, None),
+        ("planning", "dialogue_analyst", None, "dialogue_analyst"),
+        ("working", "build", None, "build"),
+        ("working", "write_tests", ("write_tests", None, False), "answer_question"),
+        ("working", "write_tests", ("write_tests", None, True), "write_tests"),
+        ("planning", "dialogue_planner", ("dialogue_planner", 1, False), "dialogue_planner"),
+        ("working", "test", ("build", None, False), "test"),
+        ("awaiting_approval", "dialogue_check", None, RuntimeError),
+        ("queued", None, None, RuntimeError),
+        ("working", "plan", None, RuntimeError),
+    ], ids=["ended: not carried", "planning at the first step", "working at a later step",
+            "its own question open: the lead", "a measurement open: the step again", "a dialogue's question: the step",
+            "a question asked at another step: the step", "awaiting approval: refused", "queued: refused",
+            "a step the workflow lacks: refused"])
+    def test_a_driver_enters_where_the_records_alone_say(home, state, step, question, enters):
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/test_carrier.py:50: ImportError
+_ test_a_driver_enters_where_the_records_alone_say[its own question open: the lead] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_driver_enters_where_the3/home')
+state = 'working', step = 'write_tests', question = ('write_tests', None, False)
+enters = 'answer_question'
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("state, step, question, enters", [
+        ("ended", "build", None, None),
+        ("planning", "dialogue_analyst", None, "dialogue_analyst"),
+        ("working", "build", None, "build"),
+        ("working", "write_tests", ("write_tests", None, False), "answer_question"),
+        ("working", "write_tests", ("write_tests", None, True), "write_tests"),
+        ("planning", "dialogue_planner", ("dialogue_planner", 1, False), "dialogue_planner"),
+        ("working", "test", ("build", None, False), "test"),
+        ("awaiting_approval", "dialogue_check", None, RuntimeError),
+        ("queued", None, None, RuntimeError),
+        ("working", "plan", None, RuntimeError),
+    ], ids=["ended: not carried", "planning at the first step", "working at a later step",
+            "its own question open: the lead", "a measurement open: the step again", "a dialogue's question: the step",
+            "a question asked at another step: the step", "awaiting approval: refused", "queued: refused",
+            "a step the workflow lacks: refused"])
+    def test_a_driver_enters_where_the_records_alone_say(home, state, step, question, enters):
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 
+… 195 lines left out …
+notify = [], checkpoint = 'deleted'
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("checkpoint", ["kept", "deleted"])
+    def test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost(home, target, fake_notify, checkpoint):
+>       fake = drive_with(FakeAgent(script()))
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_carrier.py:67: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/conftest.py:153: in drive_with
+    _patch.setattr(operations, "launch", in_process(fake))
+                                         ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fake = <tests.fake_agent.FakeAgent object at 0x7daec6766fd0>
+
+    def in_process(fake):
+        """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-177)."""
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/conftest.py:138: ImportError
+____ test_the_records_win_over_a_checkpoint_that_lags_them[after the move] _____
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_win_over_a_ch0/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_win_over_a_ch0/target')
+fake_notify = []
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7daec6508050>
+patched = 'move', dies = <function dies_moving_to_build at 0x7daec6747740>
+entries = [{'envelope': {'plan': 'Add hello.py that prints hello.', 'ideals_addressed': ['keeps the layers apart'], 'conflicts':...dded a greeting.\n'}}, {'envelope': {'verdict': 'accept', 'reasons': ['it matches the request'], 'ideals_broken': []}}]
+first = 'build', step = 'red', rows = 1
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("patched, dies, entries, first, step, rows", [
+        ("move", dies_moving_to_build, script(), "build", "red", 1),
+        ("pending_question", dies_entering_the_lead, ASKS, "answer_question", "write_tests", 2),
+        # Today's driver also runs the step that asked again here; what this case pins is _next_node's rule that a
+        # measurement, recorded with its measure flag, never sends a resumed run to the lead (FR-100).
+        ("await_operator", dies_on_the_next_wait, MEASURES, "write_tests", "write_tests", 2),
+    ], ids=["after the move", "entering the lead", "after a measurement is asked"])
+    def test_the_records_win_over_a_checkpoint_that_lags_them(home, target, fake_notify, monkeypatch,
+                                                              patched, dies, entries, first, step, rows):
+>       drive_with(FakeAgent(entries))
+
+tests/test_carrier.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/conftest.py:153: in drive_with
+    _patch.setattr(operations, "launch", in_process(fake))
+                                         ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fake = <tests.fake_agent.FakeAgent object at 0x7daec6767250>
+
+    def in_process(fake):
+        """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-177)."""
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/conftest.py:138: ImportError
+___ test_the_records_win_over_a_checkpoint_that_lags_them[entering the lead] ___
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_win_over_a_ch1/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_win_over_a_ch1/target')
+fake_notify = []
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7daec6508290>
+patched = 'pending_question'
+dies = <function dies_entering_the_lead at 0x7daec67477f0>
+entries = [{'envelope': {'plan': 'Add hello.py that prints hello.', 'ideals_addressed': ['keeps the layers apart'], 'conflicts':...one home'], 'warnings': []}, 'files': {'docs/backlog.md': '- the greeting text is repeated; give it one home\n'}}, ...]
+first = 'answer_question', step = 'write_tests', rows = 2
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("patched, dies, entries, first, step, rows", [
+        ("move", dies_moving_to_build, script(), "build", "red", 1),
+        ("pending_question", dies_entering_the_lead, ASKS, "answer_question", "write_tests", 2),
+        # Today's driver also runs the step that asked again here; what this case pins is _next_node's rule that a
+        # measurement, recorded with its measure flag, never sends a resumed run to the lead (FR-100).
+        ("await_operator", dies_on_the_next_wait, MEASURES, "write_tests", "write_tests", 2),
+    ], ids=["after the move", "entering the lead", "after a measurement is asked"])
+    def test_the_records_win_over_a_checkpoint_that_lags_them(home, target, fake_notify, monkeypatch,
+                                                              patched, dies, entries, first, step, rows):
+>       drive_with(FakeAgent(entries))
+
+tests/test_carrier.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/conftest.py:153: in drive_with
+    _patch.setattr(operations, "launch", in_process(fake))
+                                         ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fake = <tests.fake_agent.FakeAgent object at 0x7daec65862c0>
+
+    def in_process(fake):
+        """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-177)."""
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/conftest.py:138: ImportError
+_ test_the_records_win_over_a_checkpoint_that_lags_them[after a measurement is asked] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_win_over_a_ch2/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_win_over_a_ch2/target')
+fake_notify = []
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7daec65212e0>
+patched = 'await_operator'
+dies = <function dies_on_the_next_wait at 0x7daec67478a0>
+entries = [{'envelope': {'plan': 'Add hello.py that prints hello.', 'ideals_addressed': ['keeps the layers apart'], 'conflicts':...ry': 'Added a greeting.', 'files_changed': ['CHANGELOG.md']}, 'files': {'CHANGELOG.md': '- Added a greeting.\n'}}, ...]
+first = 'write_tests', step = 'write_tests', rows = 2
+
+    @pytest.mark.fr("FR-177")
+    @pytest.mark.parametrize("patched, dies, entries, first, step, rows", [
+        ("move", dies_moving_to_build, script(), "build", "red", 1),
+        ("pending_question", dies_entering_the_lead, ASKS, "answer_question", "write_tests", 2),
+        # Today's driver also runs the step that asked again here; what this case pins is _next_node's rule that a
+        # measurement, recorded with its measure flag, never sends a resumed run to the lead (FR-100).
+        ("await_operator", dies_on_the_next_wait, MEASURES, "write_tests", "write_tests", 2),
+    ], ids=["after the move", "entering the lead", "after a measurement is asked"])
+    def test_the_records_win_over_a_checkpoint_that_lags_them(home, target, fake_notify, monkeypatch,
+                                                              patched, dies, entries, first, step, rows):
+>       drive_with(FakeAgent(entries))
+
+tests/test_carrier.py:132: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/conftest.py:153: in drive_with
+    _patch.setattr(operations, "launch", in_process(fake))
+                                         ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fake = <tests.fake_agent.FakeAgent object at 0x7daec6586650>
+
+    def in_process(fake):
+        """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-177)."""
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/conftest.py:138: ImportError
+_ test_a_run_longer_than_langgraphs_default_limit_of_25_nodes_is_carried_to_its_end _
+
+cycle = <function cycle.<locals>.go at 0x7daec65214e0>
+
+    @pytest.mark.fr("FR-177")
+    def test_a_run_longer_than_langgraphs_default_limit_of_25_nodes_is_carried_to_its_end(cycle):
+        wrong = dict(BUILD, files={"hello.py": WRONG})
+>       run, _, store, _ = cycle(script(build=[wrong] * 12 + [BUILD]), attempts=20)    # 34 nodes after the approval
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_carrier.py:156: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/conftest.py:269: in go
+    run, _ = to_the_end(target, fake, request, attempts=attempts, run_kind=run_kind)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/conftest.py:162: in to_the_end
+    drive_with(fake)
+tests/conftest.py:153: in drive_with
+    _patch.setattr(operations, "launch", in_process(fake))
+                                         ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fake = <tests.fake_agent.FakeAgent object at 0x7daec63f4290>
+
+    def in_process(fake):
+        """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-177)."""
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/conftest.py:138: ImportError
+_ test_a_factory_error_inside_a_node_ends_the_run_needing_the_operator_and_is_raised_again _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_factory_error_inside_a_0/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_factory_error_inside_a_0/target')
+fake_notify = []
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7daec659adf0>
+
+    @pytest.mark.fr("FR-177")
+    def test_a_factory_error_inside_a_node_ends_the_run_needing_the_operator_and_is_raised_again(
+            home, target, fake_notify, monkeypatch):
+        problem = ValueError("no edge leads from here")
+    
+        def broken(*args, **kwargs):
+            raise problem
+    
+        monkeypatch.setattr(engine, "next_step", broken)
+>       drive_with(FakeAgent(script()))
+
+tests/test_carrier.py:170: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/conftest.py:153: in drive_with
+    _patch.setattr(operations, "launch", in_process(fake))
+                                         ^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+fake = <tests.fake_agent.FakeAgent object at 0x7daec65388d0>
+
+    def in_process(fake):
+        """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-177)."""
+>       from factory import carrier
+E       ImportError: cannot import name 'carrier' from 'factory' (/home/twillis/.tomfactory/workspaces/217/factory/__init__.py)
+
+tests/conftest.py:138: ImportError
+=========================== short test summary info ============================
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[ended: not carried]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[planning at the first step]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[working at a later step]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[its own question open: the lead]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[a measurement open: the step again]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[a dialogue's question: the step]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[a question asked at another step: the step]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[awaiting approval: refused]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[queued: refused]
+FAILED tests/test_carrier.py::test_a_driver_enters_where_the_records_alone_say[a step the workflow lacks: refused]
+FAILED tests/test_carrier.py::test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost[kept]
+FAILED tests/test_carrier.py::test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost[deleted]
+FAILED tests/test_carrier.py::test_the_records_win_over_a_checkpoint_that_lags_them[after the move]
+FAILED tests/test_carrier.py::test_the_records_win_over_a_checkpoint_that_lags_them[entering the lead]
+FAILED tests/test_carrier.py::test_the_records_win_over_a_checkpoint_that_lags_them[after a measurement is asked]
+FAILED tests/test_carrier.py::test_a_run_longer_than_langgraphs_default_limit_of_25_nodes_is_carried_to_its_end
+FAILED tests/test_carrier.py::test_a_factory_error_inside_a_node_ends_the_run_needing_the_operator_and_is_raised_again
+17 failed in 0.21s
+```
+
+### After the build
+
+```text
+........................................................................ [  7%]
+........................................................................ [ 14%]
+........................................................................ [ 22%]
+........................................................................ [ 29%]
+........................................................................ [ 36%]
+........................................................................ [ 44%]
+.......................................................................s [ 51%]
+sss....................................sssssssssssssssssssssssssssssssss [ 59%]
+ss..........ssssssssssssssssssssssss.................................... [ 66%]
+........................................................................ [ 73%]
+........................................................................ [ 81%]
+........................................................................ [ 88%]
+........................................................................ [ 96%]
+......................................                                   [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/217/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 5653 non-blank lines; 15 of its 484 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/driver.py:verify (41), factory/operations.py:stages (32), factory/engine.py:next_step (31), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/driver.py:run_step (21), factory/run_record.py:render (21), factory/dialogue.py:close_round (20), factory/agent.py:run_agent (18)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+911 passed, 63 skipped, 5 deselected, 1 warning in 682.20s (0:11:22)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.6 | $0.25 |
+| dialogue_planner | 1 | standard | passed | 2.5 | $1.03 |
+| dialogue_architect | 1 | standard | passed | 1.6 | $0.65 |
+| dialogue_check | 1 | standard | passed | 1.7 | $0.82 |
+| merge_questions | 1 | middle | passed | 0.1 | $0.03 |
+| dialogue_analyst | 2 | standard | passed | 0.3 | $0.23 |
+| dialogue_planner | 2 | standard | passed | 3.9 | $1.28 |
+| dialogue_architect | 2 | standard | passed | 1.0 | $0.43 |
+| dialogue_check | 2 | standard | passed | 2.2 | $0.68 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.18 |
+| dialogue_planner | 3 | standard | passed | 1.9 | $0.64 |
+| dialogue_architect | 3 | standard | passed | 0.8 | $0.42 |
+| dialogue_check | 3 | standard | passed | 1.6 | $0.66 |
+| dialogue_analyst | 4 | standard | passed | 0.1 | $0.25 |
+| dialogue_planner | 4 | standard | passed | 1.4 | $0.59 |
+| dialogue_architect | 4 | standard | passed | 0.5 | $0.49 |
+| dialogue_check | 4 | standard | passed | 0.7 | $0.54 |
+| recheck_plan | 1 | standard | passed | 0.2 | $0.24 |
+| baseline | 1 | - | check | 4.2 | $0.00 |
+| recheck_plan | 2 | standard | passed | 0.6 | $0.35 |
+| baseline | 2 | - | passed | 3.0 | $0.00 |
+| write_tests | 1 | standard | passed | 3.5 | $1.49 |
+| red | 1 | - | passed | 0.0 | $0.00 |
+| build | 1 | standard | passed | 3.7 | $1.65 |
+| test | 1 | - | passed | 11.4 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.8 | $1.75 |
+| document | 1 | light | passed | 0.4 | $0.22 |
+| converge | 1 | standard | passed | 0.9 | $1.74 |
+| retro | 1 | light | passed | 1.1 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 51.0 minutes of steps, $16.62.
+Waiting for the operator, and between steps: 23.5 minutes.
+The dialogue's speakers: $9.15 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `df0009c Resumed at recheck_plan`
+- `35dde13 Tests: The new tests check that a driver enters where the records…`
+- `5491eee Build: Added factory/carrier.py, which compiles a run's workflow into…`
+- `835e32f Backlog: A well-bounded change: LangGraph is confined to…`
+- `9136e70 Docs: LangGraph now carries a run. The hand-written loop in…`
+- `f156408 Retro: The LangGraph carrier is built and converged (911 passed, 63…`
