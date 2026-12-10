@@ -1,6 +1,8 @@
 """Questions: an agent may ask instead of finishing. A lead answers if it can; otherwise
 the question comes to the operator. Either way it is all on record (FR-061 to FR-064).
 """
+import time
+
 import pytest
 
 from factory import cli, config, operations, workflows, engine
@@ -206,8 +208,19 @@ def test_the_command_line_says_a_measurement_is_asked_for(home, target, fake_not
 
 
 @pytest.mark.fr("FR-105")
-def test_measurements_the_operator_answers_do_not_use_up_a_steps_attempts(home, target, fake_notify):
-    """target_a run 68: a planner that asked once and was sent back once had no attempts left for a fix."""
+@pytest.mark.parametrize("delay", [0, 0.01], ids=["idle machine", "busy machine"])
+def test_measurements_the_operator_answers_do_not_use_up_a_steps_attempts(home, target, fake_notify, monkeypatch,
+                                                                           delay):
+    """target_a run 68: a planner that asked once and was sent back once had no attempts left for a fix. On a busy
+    machine the question is recorded milliseconds after its step's record ends (run 217's baseline, 2026-12-10)."""
+    from factory import records
+    record_question = records.ask
+
+    def ask_late(*args, **kwargs):          # the question reaches the record `delay` seconds after its step ends
+        time.sleep(delay)
+        return record_question(*args, **kwargs)
+
+    monkeypatch.setattr(records, "ask", ask_late)
     run, fake = start(target, [{"envelope": PLAN}, WRITE_TESTS, MEASURE, MEASURE, MEASURE, BUILD, *AFTER_BUILD])
     drive_with(fake)
     run = operations.approve(run.id)

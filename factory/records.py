@@ -225,13 +225,17 @@ def attempts_counted(gw, run_id, name) -> int:
     since = sent_back_at(gw, run_id)
     answered_from_outside = [q for q in gw.query("questions", {"run_id": run_id, "step": name})
                              if q.answered_by in ANSWERERS]
+    starts = sorted(s.started_at for s in gw.query("steps", {"run_id": run_id}))
     counted = 0
     for step in gw.query("steps", {"run_id": run_id, "name": name}):
         if step.started_at < since:
             continue                                        # before the operator's latest send-back
+        # A step's question is recorded just after the step's own record ends, so it is matched to the step by
+        # "before the next step started", never by "before this one ended": on a busy machine the two are
+        # milliseconds apart.
+        until = next((at for at in starts if at > step.started_at), None)
         asked_and_answered = step.failure == "question" and any(
-            q.asked_at >= step.started_at and (step.ended_at is None or q.asked_at <= step.ended_at)
-            for q in answered_from_outside)
+            q.asked_at >= step.started_at and (until is None or q.asked_at < until) for q in answered_from_outside)
         if not asked_and_answered:
             counted += 1
     return counted
