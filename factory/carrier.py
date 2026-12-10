@@ -174,10 +174,19 @@ def _step(carried, step, state: Carrying) -> dict:
     if result.failure == "question":    # on record the moment it is asked, whatever happens next
         records.ask(store, run_id, step.name, step.persona, result.failed_check.note,
                     measure=engine.asks_to_measure(envelope))
-    attempts = {entry.name: records.attempts_counted(store, run_id, entry.name) for entry in carried.steps}
-    earlier = records.defect_reports(store, run_id)[:-1]     # the last is this reply's own, if it is one
-    then = engine.next_step(step, result, attempts, run.attempt_limit, records.found(store, run_id), earlier)
+    then = engine.next_step(step, result, **_engine_inputs(carried, run))
     return {"at": _following(carried, run, step, result, envelope, then)}
+
+
+def _engine_inputs(carried, run) -> dict:
+    """What engine.next_step reads from the records, besides the step and its result."""
+    store, run_id = carried.store, carried.run_id
+    return {
+        "attempts": {entry.name: records.attempts_counted(store, run_id, entry.name) for entry in carried.steps},
+        "limit": run.attempt_limit,
+        "found": records.found(store, run_id),
+        "reports": records.defect_reports(store, run_id)[:-1],     # the last is this reply's own, if it is one
+    }
 
 
 def _following(carried, run, step, result, envelope, then) -> str:
@@ -191,17 +200,16 @@ def _following(carried, run, step, result, envelope, then) -> str:
         if isinstance(then, Wait):
             return _waiting_for_answers(carried, run)
     if isinstance(then, Wait):
-        driver.wait_for_operator(store, run, step, envelope or {})
-        return WAIT
+        driver.record_plan(store, run, envelope or {})
+        return _put_to_operator(store, run_id, f"{step.name} ready — waiting for you",
+                                " ".join(run.request.split()[:12]))
     if isinstance(then, Replan):        # the requirement changed: back to planning, build set aside
         driver.set_aside(store, run, carried.checkout)
         records.set_plan_aside(store, run_id, result.failed_check.note if result.failed_check else "")
         records.set_state(store, run_id, "planning", current_step=then.step)
         return then.step
     if isinstance(then, Ask) and then.measure:      # the lead reads documents; it cannot measure (FR-100)
-        records.await_operator(store, run_id)
-        driver.tell(store, run_id, f"Run {run_id}: a measurement is asked for", then.question)
-        return WAIT
+        return _put_to_operator(store, run_id, "a measurement is asked for", then.question)
     if isinstance(then, Ask):
         # No move: the question just put on record at this step is the record of this move, and _next_node reads it.
         return workflows.LEAD.name
@@ -214,9 +222,16 @@ def _waiting_for_answers(carried, run) -> str:
     store, run_id = carried.store, carried.run_id
     driver.merge_questions(store, run, carried.checkout, carried.settings, carried.adapter,
                            carried.personas_dir, carried.prompts_dir)
+    waiting = records.await_operator(store, run_id)
+    says = dialogue.waiting(store, waiting)["says"]      # what a dialogue waits for is known only once the run waits
+    driver.tell(store, run_id, f"Run {run_id}: {says}", " ".join(run.request.split()[:12]))
+    return WAIT
+
+
+def _put_to_operator(store, run_id, about, body) -> str:
+    """The run waits for the operator, then the operator is told what it waits for. Returns the wait node."""
     records.await_operator(store, run_id)
-    now = dialogue.waiting(store, store.get("runs", run_id))
-    driver.tell(store, run_id, f"Run {run_id}: {now['says']}", " ".join(run.request.split()[:12]))
+    driver.tell(store, run_id, f"Run {run_id}: {about}", body)
     return WAIT
 
 
@@ -230,6 +245,4 @@ def _lead(carried, state: Carrying) -> dict:
     if engine.lead_answered(answered, said):
         records.answer(store, asked.id, said["answer"], "lead")
         return {"at": run.current_step}
-    records.await_operator(store, run_id)
-    driver.tell(store, run_id, f"Run {run_id}: a question for you", asked.question)
-    return {"at": WAIT}
+    return {"at": _put_to_operator(store, run_id, "a question for you", asked.question)}
