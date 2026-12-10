@@ -1,6 +1,6 @@
-# Run 218
+# Run 218: accepted
 
-*A tidy-code run, started 2026-12-10 19:59 UTC.*
+*A tidy-code run, started 2026-12-10 19:59 UTC, took 43m 55s, an estimated $3.90 of agent time.*
 
 ## The request
 
@@ -214,3 +214,108 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 ## Where it conflicts with them
 
 - The ask says all four hand-offs become one function, but the operator's later note (no hidden modes) and ideal 2 (no lambdas at the call sites) mean the dialogue's hand-off, which reads its title between the two writes, keeps its own three lines. The later note stands over the ask; the plan says so in step 2.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| baseline | 1 | passed |
+| tidy_code | 1 | passed |
+| test | 1 | passed |
+| review | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- run_step and recorded are exactly the sketch's 'After'. recorded is a context manager, not a decorator, so the step's start, finish and both events are still written inside the node before it returns (FR-178). If the work raises, no finish is written and the error goes up, as before.
+- The model choice stays in run_step as choose_model, called before the recorded block, as the request and the sketch ask. mirror_documents and keep_or_discard are the old lines moved without change.
+- _put_to_operator takes 'about' as the title's text and nothing else, so it has one meaning, and it waits before it tells. This applies the operator's first note whole. Both new helpers start with an underscore, which applies the second note.
+- Three hand-offs use _put_to_operator: plan ready, measurement and question. The dialogue's hand-off keeps its own wait-then-tell, because its title can only be read once the run is waiting. The approved plan states this departure from 'the four become one' and the operator's note supports it. driver.wait_for_operator's wait and tell were moved into the carrier, and the function is now record_plan, which sends no notification and has a corrected docstring.
+- _engine_inputs returns the four values engine.next_step takes, keyed by its own parameter names (engine.py:261), still read after records.ask. It sits next to _step, its only caller.
+- No test was changed and the suite passed (911 passed, 63 skipped). Not covered by any test: if choosing the grade or effort raised an error, a started step record is no longer left behind. The plan names this.
+- Closing the backlog entry is left to the architect after the build, as the plan says, so its absence from this change is expected.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- none
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `911 passed, 63 skipped, 5 deselected, 1 warning in 761.01s (0:12:41)`
+- Lines of tests this run added: 0; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 0; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: none.
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+(not run)
+```
+
+### After the build
+
+```text
+........................................................................ [  7%]
+........................................................................ [ 14%]
+........................................................................ [ 22%]
+........................................................................ [ 29%]
+........................................................................ [ 36%]
+........................................................................ [ 44%]
+.......................................................................s [ 51%]
+sss....................................sssssssssssssssssssssssssssssssss [ 59%]
+ss..........ssssssssssssssssssssssss.................................... [ 66%]
+........................................................................ [ 73%]
+........................................................................ [ 81%]
+........................................................................ [ 88%]
+........................................................................ [ 96%]
+......................................                                   [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/218/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 5686 non-blank lines; 14 of its 491 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/driver.py:verify (41), factory/operations.py:stages (32), factory/engine.py:next_step (31), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/dialogue.py:close_round (20), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+911 passed, 63 skipped, 5 deselected, 1 warning in 761.01s (0:12:41)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.4 | $0.23 |
+| dialogue_planner | 1 | standard | passed | 2.3 | $0.70 |
+| dialogue_architect | 1 | standard | passed | 1.1 | $0.56 |
+| dialogue_check | 1 | standard | passed | 0.8 | $0.47 |
+| dialogue_analyst | 2 | standard | passed | 0.1 | $0.12 |
+| dialogue_planner | 2 | standard | passed | 1.6 | $0.41 |
+| dialogue_architect | 2 | standard | passed | 0.4 | $0.21 |
+| dialogue_check | 2 | standard | passed | 0.9 | $0.35 |
+| baseline | 1 | - | passed | 12.7 | $0.00 |
+| tidy_code | 1 | standard | passed | 1.0 | $0.55 |
+| test | 1 | - | passed | 12.7 | $0.00 |
+| review | 1 | standard | passed | 0.6 | $0.31 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 34.5 minutes of steps, $3.90.
+Waiting for the operator, and between steps: 9.4 minutes.
+The dialogue's speakers: $3.05 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `c2f6744 Plan: Run 218 — the bookkeeping out of the way of the work (a tidy…`
+- `a92f9cb Tidy: Took the bookkeeping out of the way of the work, with no change…`
