@@ -28,7 +28,24 @@ def _keep_monkeypatch(monkeypatch, tmp_path_factory):
         monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(identity))
 
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+@pytest.fixture(autouse=True)
+def _no_plugins_in_the_fake_codebases_pytest(monkeypatch):
+    """A fake codebase's test command is pytest, on the factory's own Python, and every test that drives a run starts
+    it, contained, several times. Pytest loads every plugin installed beside it, and LangGraph's dependencies install
+    two (langsmith's, anyio's): 0.62 s to start an empty pytest, against 0.13 s without them, which doubled the suite
+    (2026-12-10). The fake codebases use no plugin, so their pytest loads none. The sandbox clears the environment,
+    so the setting is added to what it passes in; a real codebase's runs are untouched."""
+    wrap = sandbox._wrap
+
+    def without_plugins(*args, **kwargs):
+        wrapped = wrap(*args, **kwargs)
+        cut = wrapped.index("--")
+        return [*wrapped[:cut], "--setenv", "PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1", *wrapped[cut:]]
+
+    monkeypatch.setattr(sandbox, "_wrap", without_plugins)
+
+
+ROOT =pathlib.Path(__file__).resolve().parent.parent
 
 
 def requirements() -> set[str]:
