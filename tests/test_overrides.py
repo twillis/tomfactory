@@ -1,9 +1,9 @@
 """A project's per-step overrides in .factory.toml: a closed list of fields on steps that exist (FR-112)."""
 import pytest
 
-from factory import cli, config, operations, tables
+from factory import cli, config, operations, workflows
 from factory.operations import Refused
-from factory.workflow import Rework
+from factory.engine import Rework
 from tests.conftest import ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
@@ -20,7 +20,7 @@ def entry(table, name):
 @pytest.mark.fr("FR-112")
 @pytest.mark.fr("FR-158")
 def test_each_overridable_field_is_applied_and_smells_are_added_never_removed():
-    table = tables.overridden(tables.SPRINT_STEPS, {
+    table = workflows.overridden(workflows.SPRINT_STEPS, {
         "document": {"model": "middle", "timeout": 600},
         "dialogue_planner": {"effort": "high"},
         "build": {"smells": ["tests_within_budget", "lines_within_length"]},
@@ -29,14 +29,14 @@ def test_each_overridable_field_is_applied_and_smells_are_added_never_removed():
     assert entry(table, "build").smells == ("lines_within_length", "readable", "shapes", "tests_within_budget")
     assert entry(table, "converge").routes["rework"] == Rework("build", at_most=1, then="retro")
     assert entry(table, "dialogue_planner").effort == "high" and entry(table, "dialogue_planner").model == "standard"
-    assert entry(table, "dialogue_analyst") == entry(tables.SPRINT_STEPS, "dialogue_analyst")    # untouched: the same
-    assert entry(tables.SPRINT_STEPS, "dialogue_planner").effort is None    # the agent program's default unless set
+    assert entry(table, "dialogue_analyst") == entry(workflows.SPRINT_STEPS, "dialogue_analyst")    # untouched: the same
+    assert entry(workflows.SPRINT_STEPS, "dialogue_planner").effort is None    # the agent program's default unless set
 
 
 @pytest.mark.fr("FR-112")
 @pytest.mark.fr("FR-158")
 @pytest.mark.parametrize("overrides, says", [
-    ({"nosuch": {"model": "light"}}, "[steps.nosuch]: there is no step nosuch in this run's table"),
+    ({"nosuch": {"model": "light"}}, "[steps.nosuch]: there is no step nosuch in this run's workflow"),
     ({"build": {"checks": []}}, "[steps.build]: checks cannot be set; a project may set model, effort, timeout, smells, rework_at_most"),
     ({"build": {"persona": "x"}}, "[steps.build]: persona cannot be set"),
     ({"build": {"may_change": "anything"}}, "[steps.build]: may_change cannot be set"),
@@ -52,7 +52,7 @@ def test_each_overridable_field_is_applied_and_smells_are_added_never_removed():
 ])
 def test_an_override_that_is_not_allowed_is_refused_naming_it(overrides, says):
     with pytest.raises(ValueError) as refused:
-        tables.overridden(tables.SPRINT_STEPS, overrides)
+        workflows.overridden(workflows.SPRINT_STEPS, overrides)
     assert says in str(refused.value)
 
 
@@ -91,9 +91,9 @@ def test_climbs_to_must_be_a_grade(home, target, fake_notify):
 
 
 @pytest.mark.fr("FR-112")
-def test_the_table_command_shows_the_steps_with_the_projects_overrides(target, capsys):
+def test_the_workflow_command_shows_the_steps_with_the_projects_overrides(target, capsys):
     commit_files(target, settings('\n[steps.document]\nmodel = "middle"\ntimeout = 600\n'))
-    assert cli.main(["table", "--target", str(target)]) == 0
+    assert cli.main(["workflow", "--target", str(target)]) == 0
     lines = capsys.readouterr().out.splitlines()
     document = next(line for line in lines if line.startswith("document"))
     assert "model middle" in document and "timeout 600s" in document

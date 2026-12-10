@@ -29,7 +29,7 @@ CAPABILITIES = {
     "read+edit": ["--tools", "Read,Glob,Grep,Edit,Write", "--permission-mode", "acceptEdits"],
 }
 
-# A step asks for a grade (workflow.GRADES); only this table knows which model that is (FR-088).
+# A step asks for a grade (engine.GRADES); only this table knows which model that is (FR-088).
 # Without it every step ran on the program's own default, which was the costliest model there is.
 MODELS = {"light": "claude-haiku-5-5", "middle": "claude-sonnet-5-5", "standard": "claude-opus-5-5",
           "strongest": "claude-fable-5-2"}

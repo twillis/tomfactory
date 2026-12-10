@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import pytest
 
-from factory import agent, operations, tables, workflow
+from factory import agent, operations, workflows, engine
 from factory.run_record import facts
 from factory.store import open_store
 from tests.conftest import ARCHITECT, BUILD, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS
@@ -18,8 +18,8 @@ from tests.fake_agent import FakeAgent
     ("strongest", 0, "strongest"), ("strongest", 2, "strongest"),     # only a step that starts there runs there
 ])
 def test_a_retry_climbs_one_grade_and_never_past_the_standard_one(own, tries, grade):
-    step = replace(tables.LEAD, model=own)
-    assert workflow.grade_for(step, tries) == grade
+    step = replace(workflows.LEAD, model=own)
+    assert engine.grade_for(step, tries) == grade
 
 
 @pytest.mark.fr("FR-158")
@@ -30,13 +30,13 @@ def test_a_retry_climbs_one_grade_and_never_past_the_standard_one(own, tries, gr
     (None, 2, "max", "xhigh"), (None, 1, "medium", "medium"),
 ])
 def test_a_step_starts_at_medium_effort_and_a_retry_climbs_one_effort(own, tries, climbs_to, effort):
-    step = replace(tables.LEAD, effort=own)
-    assert workflow.effort_for(step, tries, climbs_to) == effort
+    step = replace(workflows.LEAD, effort=own)
+    assert engine.effort_for(step, tries, climbs_to) == effort
 
 
 @pytest.mark.fr("FR-109")
 def test_every_grade_names_a_model():
-    assert set(agent.MODELS) == set(workflow.GRADES)
+    assert set(agent.MODELS) == set(engine.GRADES)
 
 
 @pytest.mark.fr("FR-109")

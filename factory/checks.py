@@ -3,7 +3,7 @@
 A check is a plain function, registered by name, that looks at what a step did and says
 whether it passed and why not. Checks are how code, not an agent, decides whether work is
 acceptable. A new check is a function with `@register("name")` above it; the registry
-stamps the name on what it returns. Which checks a step gets is a rule: workflow.checks_for.
+stamps the name on what it returns. Which checks a step gets is a rule: engine.checks_for.
 """
 import functools
 import hashlib
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 
 from factory import config, own_files, proc, run_record, sandbox, speckit, workspace
 from factory.config import under
-from factory.workflow import ACCEPT, ALREADY_TRUE_FROM, KNOWN_TESTS_FROM, CheckResult, verdicts
+from factory.engine import ACCEPT, ALREADY_TRUE_FROM, KNOWN_TESTS_FROM, CheckResult, verdicts
 
 REGISTRY: dict = {}
 

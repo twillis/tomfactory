@@ -4,7 +4,7 @@ Also the three factory fixes the first retro asked for that apply to every cycle
 """
 import pytest
 
-from factory import config, operations, run_record, tables, workflow
+from factory import config, operations, run_record, workflows, engine
 from factory.store import open_store
 from tests.conftest import (ARCHITECT, BUILD, DOCUMENT, PLAN, WRITE_TESTS, aligned_round, commit_files, drive_with, git,
                             planner_says, speaks, to_the_end)
@@ -31,21 +31,21 @@ def sprint_target(target):
 
 @pytest.mark.fr("FR-093")
 @pytest.mark.parametrize("spec_kit, cycle, expected", [
-    (False, "auto", tables.STEPS), (True, "auto", tables.SPEC_KIT_STEPS),
-    (False, "sprint", tables.SPRINT_STEPS), (True, "sprint", tables.SPRINT_STEPS),   # chosen over spec kit
+    (False, "auto", workflows.STEPS), (True, "auto", workflows.SPEC_KIT_STEPS),
+    (False, "sprint", workflows.SPRINT_STEPS), (True, "sprint", workflows.SPRINT_STEPS),   # chosen over spec kit
 ])
 def test_a_codebase_chooses_its_cycle(spec_kit, cycle, expected):
-    assert tables.table_for(spec_kit, "change", cycle) is expected
-    tidy = tables.SPRINT_TIDY_CODE if cycle == "sprint" else tables.TIDY_CODE    # planned in a dialogue (FR-119)
-    assert tables.table_for(spec_kit, "tidy-code", cycle) is tidy
+    assert workflows.workflow_for(spec_kit, "change", cycle) is expected
+    tidy = workflows.SPRINT_TIDY_CODE if cycle == "sprint" else workflows.TIDY_CODE    # planned in a dialogue (FR-119)
+    assert workflows.workflow_for(spec_kit, "tidy-code", cycle) is tidy
 
 
 @pytest.mark.fr("FR-093")
 def test_the_sprint_waits_once_and_ends_with_the_sprint_review_and_the_retro():
-    steps = tables.SPRINT_STEPS
-    assert [s.name for s in steps if s.on_pass == workflow.WAIT] == ["dialogue_check"]
+    steps = workflows.SPRINT_STEPS
+    assert [s.name for s in steps if s.on_pass == engine.WAIT] == ["dialogue_check"]
     assert [s.name for s in steps][-3:] == ["converge", "retro", "finish"]
-    review = workflow.get("converge", steps)
+    review = engine.get("converge", steps)
     assert review.speckit == () and not review.ideals_stop and set(review.routes) == {"rework"}
     assert "plan" in review.inputs and "red_output" in review.inputs
 
@@ -95,14 +95,14 @@ AMENDED = "Add hello.py that prints hello; NOT NULL is checked first."
 def test_a_sprints_plan_is_checked_in_the_dialogue_before_the_one_approval_and_the_check_is_not_a_gate():
     """Since FR-119 the plan check speaks in the dialogue: it raises points on the planner's plan of its round, which
     the planner takes or declines in the next, in place of the steps check_plan and amend_plan."""
-    steps = tables.SPRINT_STEPS
-    check = workflow.get("dialogue_check", steps)
+    steps = workflows.SPRINT_STEPS
+    check = engine.get("dialogue_check", steps)
     assert (check.persona, check.capabilities, check.may_change, check.model) == ("reviewer", "read", "nothing",
                                                                                   "standard")
     assert not check.routes and {"blocking", "notes"} <= set(check.envelope)
     assert {"draft", "constitution", "ideals"} <= set(check.inputs)
-    assert check.on_pass == workflow.WAIT and check.on_approve == "baseline" and check.revise_from == "dialogue_analyst"
-    planner = workflow.get("dialogue_planner", steps)
+    assert check.on_pass == engine.WAIT and check.on_approve == "baseline" and check.revise_from == "dialogue_analyst"
+    planner = engine.get("dialogue_planner", steps)
     assert (planner.persona, planner.capabilities, planner.may_change) == ("planner", "read", "nothing")
     assert "declined" in planner.envelope and "plan_lines_within_length" in planner.smells
 
@@ -203,7 +203,7 @@ def test_the_judges_diff_leaves_out_the_runs_own_record(home, sprint_target, fak
                                          ("dialogue_planner", ("test_paths", "docs_paths")),
                                          ("dialogue_check", ("test_paths", "docs_paths"))])
 def test_the_retro_is_given_the_rules_and_the_planners_where_each_step_may_write(step, needs):
-    entry = workflow.get(step, tables.SPRINT_STEPS)
+    entry = engine.get(step, workflows.SPRINT_STEPS)
     assert set(needs) <= set(entry.inputs)
     text = (config.PROMPTS_DIR / f"{step}.md").read_text()
     assert all("{{" + name + "}}" in text for name in needs)

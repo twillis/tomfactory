@@ -7,9 +7,9 @@ import shutil
 
 import pytest
 
-from factory import operations, tables, workflow
+from factory import operations, workflows, engine
 from factory.store import open_store
-from factory.workflow import END_ACCEPTED, WAIT, End, Replan, Rework, Step
+from factory.engine import END_ACCEPTED, WAIT, End, Replan, Rework, Step
 from tests.conftest import drive_with, git
 from tests.fake_agent import FakeAgent
 
@@ -32,13 +32,13 @@ TABLE = [
 @pytest.fixture
 def made_up(monkeypatch, tmp_path, home, target, fake_notify):
     from factory import config
-    monkeypatch.setattr(tables, "table_for", lambda spec_kit, run_kind, cycle="auto": TABLE)
+    monkeypatch.setattr(workflows, "workflow_for", lambda spec_kit, run_kind, cycle="auto": TABLE)
     prompts = tmp_path / "prompts"
     prompts.mkdir()
     for name in ("draft", "design", "make", "judge"):
         (prompts / f"{name}.md").write_text(f"# {name}\n\n{{{{request}}}}\n\nEarlier problem: "
                                             + ("{{diff}}" if name == "judge" else "{{failure}}") + "\n\n"
-                                            + "".join(f"- `{key}`: it\n" for key in workflow.get(name, TABLE).envelope))
+                                            + "".join(f"- `{key}`: it\n" for key in engine.get(name, TABLE).envelope))
     shutil.copytree(config.PROMPTS_DIR / "fragments", prompts / "fragments")        # shared by every prompt
     for shared in ("answer_question.md", "merge_questions.md"):         # the steps outside every table
         (prompts / shared).write_text((config.PROMPTS_DIR / shared).read_text())

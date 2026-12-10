@@ -8,7 +8,7 @@ import stat
 
 import pytest
 
-from factory import cli, config, dialogue, driver, operations, records, run_record, tables, workflow
+from factory import cli, config, dialogue, driver, operations, records, run_record, workflows, engine
 from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import (ARCHITECT, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
@@ -60,21 +60,21 @@ def filled(run_id, answers):
 @pytest.mark.fr("FR-119")
 @pytest.mark.parametrize("kind", ["change", "tidy-code", "tidy-tests"])
 def test_on_a_sprint_codebase_an_ask_starts_a_dialogue_in_place_of_the_plan_and_its_check(kind):
-    table = tables.table_for(False, kind, "sprint")
+    table = workflows.workflow_for(False, kind, "sprint")
     assert [s.name for s in table][:4] == SPEAKERS
     assert all(s.dialogue for s in table[:4]) and not any(s.dialogue for s in table[4:])
     assert not {"plan", "check_plan", "amend_plan"} & {s.name for s in table}
-    waits = [s for s in table if s.on_pass == workflow.WAIT]
+    waits = [s for s in table if s.on_pass == engine.WAIT]
     assert [s.name for s in waits] == ["dialogue_check"]                 # the one wait: the dialogue's
     assert waits[0].revise_from == "dialogue_analyst" and waits[0].on_approve == "baseline"
 
 
 @pytest.mark.fr("FR-119")
 def test_the_plain_and_spec_kit_cycles_and_spikes_have_no_dialogue():
-    for table in (tables.STEPS, tables.SPEC_KIT_STEPS, tables.TIDY_CODE, tables.TIDY_TESTS, tables.SPIKE_STEPS):
+    for table in (workflows.STEPS, workflows.SPEC_KIT_STEPS, workflows.TIDY_CODE, workflows.TIDY_TESTS, workflows.SPIKE_STEPS):
         assert not any(s.dialogue for s in table)
-    assert tables.table_for(False, "change", "auto")[0].name == "plan"
-    assert tables.table_for(False, "spike", "sprint") is tables.SPIKE_STEPS
+    assert workflows.workflow_for(False, "change", "auto")[0].name == "plan"
+    assert workflows.workflow_for(False, "spike", "sprint") is workflows.SPIKE_STEPS
     assert not (config.PROMPTS_DIR / "check_plan.md").exists() and not (config.PROMPTS_DIR / "amend_plan.md").exists()
 
 
@@ -98,9 +98,9 @@ def test_a_whole_run_from_an_ask_through_the_dialogue_to_the_end(home, sprint, f
     ([{}, {"aligned": "yes"}, {"notes": ["x"]}, {"blocking": [], "notes": ["y"]}], 0, "aligned"),   # FR-130
 ])
 def test_how_a_round_ends(said, in_a_row, outcome):
-    assert workflow.round_outcome(said, in_a_row, 3) == outcome
-    assert workflow.after_round(outcome, "dialogue_analyst") == (
-        workflow.Run("dialogue_analyst") if outcome == "points" else workflow.Wait())
+    assert engine.round_outcome(said, in_a_row, 3) == outcome
+    assert engine.after_round(outcome, "dialogue_analyst") == (
+        engine.Run("dialogue_analyst") if outcome == "points" else engine.Wait())
 
 
 @pytest.mark.fr("FR-120")
@@ -193,7 +193,7 @@ def test_the_retro_is_given_every_question_the_dialogue_asked_and_grades_the_ref
     assert "## What the planning dialogue asked" in retro and "**The refinement**" in retro
     assert f"Round 1, dialogue_analyst, a question, answered by operator: {' '.join(WHO.split())}" in retro
     assert f"Round 1, dialogue_planner, a measurement, answered by operator: {MEASURE}" in retro
-    assert workflow.get("retro", tables.SPEC_KIT_STEPS).envelope["refinement"] == "list"
+    assert engine.get("retro", workflows.SPEC_KIT_STEPS).envelope["refinement"] == "list"
 
 # ---- FR-121: answering a batch, in the editor or from a file or stdin ----
 
@@ -370,7 +370,7 @@ def test_the_playbook_tells_an_orchestrator_to_walk_the_asker_through_a_batch_an
 def test_the_planner_proposes_aligned_with_a_plan_and_an_estimate_or_asks_something(change, passed):
     from factory import checks
     envelope = dict(planner_says()["envelope"], **change)
-    context = checks.CheckContext(run=None, step=workflow.get("dialogue_planner", tables.SPRINT_STEPS),
+    context = checks.CheckContext(run=None, step=engine.get("dialogue_planner", workflows.SPRINT_STEPS),
                                   checkout=None, target_config=config.TargetConfig(), changed=set(),
                                   envelope=envelope, before="")
     assert checks.get("dialogue_moves")(context).passed is passed
@@ -477,9 +477,9 @@ def test_similar_runs_are_the_last_five_accepted_of_the_same_kind_on_the_same_co
 def test_the_dialogue_budget_is_ten_dollars_unless_the_codebase_says_otherwise():
     assert config.TargetConfig().dialogue_budget_dollars == 10.0
     assert "dialogue_budget_dollars = 10.0" in config.DEFAULT_FACTORY_TOML
-    assert workflow.dialogue_over_budget(10.0, 10.0) and not workflow.dialogue_over_budget(9.99, 10.0)
-    assert not workflow.dialogue_over_budget(50.0, 0)
-    assert [workflow.spend_more(said) for said in ("yes", "A", " no ", "b", "maybe")] == [True, True, False, False,
+    assert engine.dialogue_over_budget(10.0, 10.0) and not engine.dialogue_over_budget(9.99, 10.0)
+    assert not engine.dialogue_over_budget(50.0, 0)
+    assert [engine.spend_more(said) for said in ("yes", "A", " no ", "b", "maybe")] == [True, True, False, False,
                                                                                           None]
 
 
@@ -626,11 +626,11 @@ def test_resume_carries_on_where_it_stopped_when_it_should_not_restart(home, spr
 
 
 @pytest.mark.fr("FR-173")
-def test_resume_is_refused_where_the_moved_heads_settings_give_the_run_another_table(home, sprint, fake_notify,
+def test_resume_is_refused_where_the_moved_heads_settings_give_the_run_another_workflow(home, sprint, fake_notify,
                                                                                      monkeypatch):
     run = stopped(home, sprint, monkeypatch)
     commit_files(sprint, {".factory.toml": config.DEFAULT_FACTORY_TOML})     # cycle "auto": no recheck_plan
-    with pytest.raises(Refused, match="another table"):
+    with pytest.raises(Refused, match="another workflow"):
         operations.resume(run.id)
     assert open_store(home).get("runs", run.id).outcome == "needs-me"
 
@@ -655,7 +655,7 @@ def test_a_tidy_may_reach_aligned_in_its_first_round_with_no_questions(home, spr
 def test_every_speaker_is_told_to_decide_how_much_dialogue_the_change_needs():
     for name in SPEAKERS:
         assert "how much dialogue" in (config.PROMPTS_DIR / f"{name}.md").read_text().lower(), name
-    assert "how_much" in workflow.get("dialogue_planner", tables.SPRINT_STEPS).envelope
+    assert "how_much" in engine.get("dialogue_planner", workflows.SPRINT_STEPS).envelope
 
 
 # ---- FR-127: the whole dialogue is in the run's record ----

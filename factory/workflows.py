@@ -1,14 +1,14 @@
-"""Control: the tables. Which steps a run goes through, in what order, for each kind of run.
+"""Control: the workflows. Which steps a run goes through, in what order, for each kind of run.
 
-Each table is data: a list of step entries, whose shape and rules are in workflow.py. To
-change what the factory does, change a table. Nothing here reads or writes anything.
+Each workflow is data: a list of step entries, whose shape and rules are in engine.py. To
+change what the factory does, change a workflow. Nothing here reads or writes anything.
 """
 from dataclasses import replace
 
-from factory.workflow import (DEFECTIVE_TESTS, EFFORTS, END_ACCEPTED, END_AS_FOUND, FOUND, GRADES, End, Replan, Rework,
+from factory.engine import (DEFECTIVE_TESTS, EFFORTS, END_ACCEPTED, END_AS_FOUND, FOUND, GRADES, End, Replan, Rework,
                               Step, WAIT)
 
-# ---- the plain table: a change, test first ----
+# ---- the plain workflow: a change, test first ----
 
 STEPS: list[Step] = [
     # "spec" allows spec kit's documents where the target uses spec kit, and nothing elsewhere:
@@ -79,19 +79,19 @@ STEPS: list[Step] = [
 _plain = {entry.name: entry for entry in STEPS}
 
 
-# Not part of any table: the lead is called on whenever a step asks a question.
+# Not part of any workflow: the lead is called on whenever a step asks a question.
 LEAD = Step("answer_question", "agent", persona="lead", on_pass="", may_ask=False, model="light",
             inputs=("request", "constitution", "ideals", "plan", "question"),
             envelope={"answer": "text", "confident": ("yes", "no")})
 
-# Not part of any table either: after a round, questions from different agents that ask the same thing are merged,
+# Not part of any workflow either: after a round, questions from different agents that ask the same thing are merged,
 # so the asker answers each once (FR-132). Advice: if it fails, the batches go to the asker as they were asked.
 # The middle grade: telling one decision asked three ways from two that only look alike is judgment (FR-151).
 MERGE = Step("merge_questions", "agent", persona="facilitator", on_pass="", may_ask=False, model="middle",
              advisory=True, inputs=("to_merge",), envelope={"merged": "list"})
 
 
-# ---- the table for a codebase that uses spec kit: a persona for each of spec kit's stages ----
+# ---- the workflow for a codebase that uses spec kit: a persona for each of spec kit's stages ----
 
 SPEC_KIT_STEPS: list[Step] = [
     Step("specify", "agent", persona="analyst", capabilities="read+edit", may_change="spec", on_pass="clarify",
@@ -267,7 +267,7 @@ SPIKE_STEPS: list[Step] = [
 ]
 
 
-# ---- the kinds of run: each one's table, without spec kit and with it ----
+# ---- the kinds of run: each one's workflow, without spec kit and with it ----
 # What the planner and reviewer are told about each kind is in prompts/run_kinds/<kind>.md.
 
 RUN_KINDS = {
@@ -277,7 +277,7 @@ RUN_KINDS = {
     SPIKE: (SPIKE_STEPS, SPIKE_STEPS),
 }
 SPRINT = {"change": SPRINT_STEPS, "tidy-tests": SPRINT_TIDY_TESTS, "tidy-code": SPRINT_TIDY_CODE}    # FR-119
-TABLES = [STEPS, SPEC_KIT_STEPS, SPRINT_STEPS, TIDY_TESTS, TIDY_CODE, SPIKE_STEPS, SPRINT_TIDY_TESTS, SPRINT_TIDY_CODE]
+WORKFLOWS = [STEPS, SPEC_KIT_STEPS, SPRINT_STEPS, TIDY_TESTS, TIDY_CODE, SPIKE_STEPS, SPRINT_TIDY_TESTS, SPRINT_TIDY_CODE]
 CYCLES = ("auto", "sprint")
 
 
@@ -304,14 +304,14 @@ def group_of(name) -> str:
 OVERRIDABLE = ("model", "effort", "timeout", "smells", "rework_at_most")
 
 
-def overridden(table, overrides) -> list[Step]:
-    """`table` with a project's per-step overrides applied (FR-112). Refuses, naming it, a step not in the table, a
+def overridden(workflow, overrides) -> list[Step]:
+    """`workflow` with a project's per-step overrides applied (FR-112). Refuses, naming it, a step not in the workflow, a
     field not overridable, or a value of the wrong kind; a smell that is not registered is refused by `validate`."""
-    names = {step.name for step in table}
-    problems = [f"[steps.{name}]: there is no step {name} in this run's table ({', '.join(sorted(names))})"
+    names = {step.name for step in workflow}
+    problems = [f"[steps.{name}]: there is no step {name} in this run's workflow ({', '.join(sorted(names))})"
                 for name in overrides if name not in names]
     result = []
-    for step in table:
+    for step in workflow:
         given = overrides.get(step.name) or {}
         problems += [f"[steps.{step.name}]: {key} cannot be set; a project may set {', '.join(OVERRIDABLE)}"
                      for key in given if key not in OVERRIDABLE]
@@ -352,7 +352,7 @@ def overridden(table, overrides) -> list[Step]:
     return result
 
 
-def table_for(spec_kit, run_kind, cycle="auto") -> list[Step]:
+def workflow_for(spec_kit, run_kind, cycle="auto") -> list[Step]:
     """The steps a run goes through: chosen by its kind, its codebase's cycle, and whether it uses spec kit.
     A sprint codebase plans a change or a tidy in a dialogue (FR-119); a spike is the same whatever it says."""
     if run_kind not in RUN_KINDS:

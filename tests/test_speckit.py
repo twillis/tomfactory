@@ -8,7 +8,7 @@ import shutil
 
 import pytest
 
-from factory import operations, records, speckit, tables
+from factory import operations, records, speckit, workflows
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, script, to_the_end, WRITE_TESTS
@@ -131,12 +131,12 @@ def test_two_people_specifying_at_once_do_not_make_the_same_feature_folder(kit_t
 
 @pytest.mark.fr("FR-056")
 def test_each_spec_kit_stage_has_the_persona_that_uses_it():
-    from factory import workflow
-    kit = tables.table_for(True, "change")
+    from factory import engine
+    kit = workflows.workflow_for(True, "change")
     used = {command for s in kit for command in s.speckit}
     assert {"specify", "clarify", "plan", "tasks", "analyze", "implement", "converge"} <= used
     assert all(s.kind == "agent" and s.persona for s in kit if s.speckit)        # a persona follows each one
-    assert [s.name for s in kit if s.on_pass == workflow.WAIT] == ["analyze"]   # one approval (FR-057)
+    assert [s.name for s in kit if s.on_pass == engine.WAIT] == ["analyze"]   # one approval (FR-057)
     names = [s.name for s in kit]
     assert "converge" in names and "review" not in names                       # converge takes the review's place
 

@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-from factory import cli, operations, tables, workflow
+from factory import cli, operations, workflows, engine
 from tests.conftest import (BUILD, PLAN, WRITE_TESTS, aligned_round, commit_files, drive_with, script, speaks,
                             sprint_settings)
 from tests.fake_agent import FakeAgent
@@ -39,23 +39,23 @@ def states(run_id, names):
 
 @pytest.mark.fr("FR-145")
 @pytest.mark.parametrize("table, path", [
-    (tables.STEPS, ["plan", *BUILT, "review", "finish"]),
-    (tables.SPEC_KIT_STEPS, ["specify", "clarify", "plan", "tasks", "analyze", *BUILT, "converge", "retro",
+    (workflows.STEPS, ["plan", *BUILT, "review", "finish"]),
+    (workflows.SPEC_KIT_STEPS, ["specify", "clarify", "plan", "tasks", "analyze", *BUILT, "converge", "retro",
                              "finish"]),
-    (tables.SPRINT_STEPS, [*DIALOGUE, *BUILT, "converge", "retro", "finish"]),
-    (tables.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "review", "finish"]),
-    (tables.SPRINT_TIDY_TESTS, [*DIALOGUE, "baseline", "tidy_tests", "test", "review", "finish"]),
-    (tables.SPIKE_STEPS, ["spike_plan", "probe", "run_probe", "write_findings", "spike_retro", "finish"]),
+    (workflows.SPRINT_STEPS, [*DIALOGUE, *BUILT, "converge", "retro", "finish"]),
+    (workflows.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "review", "finish"]),
+    (workflows.SPRINT_TIDY_TESTS, [*DIALOGUE, "baseline", "tidy_tests", "test", "review", "finish"]),
+    (workflows.SPIKE_STEPS, ["spike_plan", "probe", "run_probe", "write_findings", "spike_retro", "finish"]),
 ], ids=["plain", "spec-kit", "sprint", "tidy-code", "sprint-tidy-tests", "spike"])
 def test_the_main_path_follows_each_steps_pass_and_past_a_wait_to_where_approval_leads(table, path):
-    assert [step.name for step in workflow.main_path(table)] == path        # mend_tests and recheck_plan are off it
+    assert [step.name for step in engine.main_path(table)] == path        # mend_tests and recheck_plan are off it
 
 
 @pytest.mark.fr("FR-145")
-@pytest.mark.parametrize("step", sorted({step.name for table in tables.TABLES for step in table}))
+@pytest.mark.parametrize("step", sorted({step.name for table in workflows.WORKFLOWS for step in table}))
 def test_every_step_of_every_table_is_in_one_group(step):
-    assert [group for group, steps in tables.STAGE_GROUPS.items() if step in steps] == [tables.group_of(step)]
-    assert tables.group_of(step) in workflow.GROUPS
+    assert [group for group, steps in workflows.STAGE_GROUPS.items() if step in steps] == [workflows.group_of(step)]
+    assert workflows.group_of(step) in engine.GROUPS
 
 
 # ---- what each stage's state is, from the steps the run took ----
@@ -164,7 +164,7 @@ def test_a_run_that_took_a_step_its_table_no_longer_has_has_no_stages(home, targ
     drive_with(FakeAgent(script()))
     run = operations.request("Add a greeting", target)
     operations.abandon(run.id)
-    monkeypatch.setitem(tables.RUN_KINDS, "change", (tables.SPIKE_STEPS,) * 2)    # as if its table changed
+    monkeypatch.setitem(workflows.RUN_KINDS, "change", (workflows.SPIKE_STEPS,) * 2)    # as if its table changed
     assert operations.show(run.id).stages == []
 
 
@@ -187,6 +187,6 @@ def test_show_and_status_publish_the_stages_as_json(home, target, fake_notify, c
 
 @pytest.mark.fr("FR-145")
 def test_the_stage_vocabularies_are_written_once():
-    assert workflow.STAGE_STATES == ("done", "current", "to-come", "failed", "skipped")
-    assert workflow.GROUPS == ("planning", "waiting", "building", "reviewing")
-    assert workflow.WAITS == ("approval",) and workflow.DIALOGUE_WAITS == ("answers", "agreement", "approval")
+    assert engine.STAGE_STATES == ("done", "current", "to-come", "failed", "skipped")
+    assert engine.GROUPS == ("planning", "waiting", "building", "reviewing")
+    assert engine.WAITS == ("approval",) and engine.DIALOGUE_WAITS == ("answers", "agreement", "approval")

@@ -5,7 +5,7 @@ are tested through the `limits` input the writers are given.
 """
 import pytest
 
-from factory import config, driver
+from factory import config, inputs
 
 PROMPTS, PERSONAS = config.PROMPTS_DIR, config.PERSONAS_DIR
 
@@ -45,8 +45,8 @@ def test_each_agent_is_told_what_its_friction_taught(path, phrases):
 
 
 def limits(**settings) -> str:
-    sources = driver.Sources(None, None, None, config.TargetConfig(**settings), config.PROMPTS_DIR)
-    return driver.INPUTS["limits"](sources)
+    sources = inputs.Sources(None, None, None, config.TargetConfig(**settings), config.PROMPTS_DIR)
+    return inputs.INPUTS["limits"](sources)
 
 
 MEASURED = {"readability_command": "complexipy factory", "readability_report": "complexity.json",

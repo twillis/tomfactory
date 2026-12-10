@@ -2,7 +2,7 @@
 complexity is over the codebase's limit, measured by the codebase's own command and reported, never a gate."""
 import pytest
 
-from factory import checks, config, tables
+from factory import checks, config, workflows
 from tests.conftest import BUILD, git, names, record, script
 
 # A stand-in for complexipy, committed in the target: each function's score is how many `if` statements it holds.
@@ -119,7 +119,7 @@ def test_the_architect_is_told_when_nothing_scored_high(cycle):
 
 
 @pytest.mark.fr("FR-148")
-@pytest.mark.parametrize("step", [s for table in tables.TABLES for s in table if s.may_change == "not_tests"],
+@pytest.mark.parametrize("step", [s for table in workflows.WORKFLOWS for s in table if s.may_change == "not_tests"],
                          ids=lambda s: s.name)
 def test_every_step_that_writes_code_measures_readability(step):
     assert "readable" in step.smells

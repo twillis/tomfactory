@@ -8,7 +8,7 @@ import sys
 
 import pytest
 
-from factory import checks, config, driver, records, sandbox
+from factory import checks, config, inputs, records, sandbox
 from tests.conftest import BUILD, CODE, git, names, record, script
 
 GEN = ("import pathlib, sys\n"
@@ -140,7 +140,7 @@ def test_every_step_that_can_write_is_told_of_the_generator_where_there_is_one(c
     writers = [call["prompt"] for call in fake.calls if call["capabilities"] == "read+edit"]
     assert len(writers) == 5                    # the planner, test writer, builder, architect and documenter
     fragment = (config.PROMPTS_DIR / "fragments" / "generating.md").read_text()
-    own = max(driver.PLACEHOLDER.split(fragment)[::2], key=len).strip()      # the fragment's own words
+    own = max(inputs.PLACEHOLDER.split(fragment)[::2], key=len).strip()      # the fragment's own words
     for prompt in writers:
         told = [said in prompt for said in ("python gen.py", "spec.txt", "out/", "by hand", own)]
         assert told == [bool(settings)] * 5, prompt[-1500:]

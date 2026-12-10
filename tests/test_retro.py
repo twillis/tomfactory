@@ -3,7 +3,7 @@ import shutil
 
 import pytest
 
-from factory import operations, records, run_record, tables, workflow
+from factory import operations, records, run_record, workflows, engine
 from factory.store import open_store
 from tests.conftest import ARCHITECT, BUILD, DOCUMENT, git
 from tests.fake_agent import FakeAgent
@@ -26,9 +26,9 @@ def retro_entry(stem, fails=False):
 
 @pytest.mark.fr("FR-091")
 def test_the_retro_is_the_last_agent_step_of_a_sprint_and_never_stops_it():
-    kit = tables.SPEC_KIT_STEPS
-    retro = workflow.get("retro", kit)
-    assert workflow.get("converge", kit).on_pass == "retro" and retro.on_pass == "finish"
+    kit = workflows.SPEC_KIT_STEPS
+    retro = engine.get("retro", kit)
+    assert engine.get("converge", kit).on_pass == "retro" and retro.on_pass == "finish"
     assert retro.advisory and retro.persona == "facilitator" and retro.may_change == "docs"
     assert retro.model == "light"                                     # it summarises what code measured
     assert {"run_facts", "friction", "operator_feedback", "findings"} <= set(retro.inputs)

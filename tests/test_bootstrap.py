@@ -35,7 +35,7 @@ def test_not_even_the_test_writer_may_change_a_hand_built_path_under_the_tests()
 
 # ---- tomfactory's own settings (FR-167) ----
 
-D2 = ("factory/sandbox.py", "factory/own_files.py", "factory/checks.py", "factory/workflow.py", "factory/tables.py",
+D2 = ("factory/sandbox.py", "factory/own_files.py", "factory/checks.py", "factory/engine.py", "factory/workflows.py",
       "factory/known_good.py")
 
 

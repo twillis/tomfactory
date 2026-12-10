@@ -8,7 +8,7 @@ import datetime
 import re
 
 from factory import config, dialogue, records, workspace
-from factory.tables import SPIKE
+from factory.workflows import SPIKE
 
 
 # What each step's commit holds, by the step that wrote it (FR-103). A step not named here is named by itself.

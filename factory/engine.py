@@ -1,10 +1,10 @@
 """Control: the rules. What a step is, and what happens after each one.
 
 This is the only place those rules live (FR-038): the vocabularies, the shape of a step
-entry, and the small pure functions that read entries. The tables of steps themselves are
-in tables.py. Nothing here reads or writes anything: no files, no database, no processes.
+entry, and the small pure functions that read entries. The workflows of steps themselves are
+in workflows.py. Nothing here reads or writes anything: no files, no database, no processes.
 
-The specification for this file is specs/001-near-loop-factory/contracts/workflow.md.
+The specification for this file is specs/001-near-loop-factory/contracts/engine.md.
 """
 from dataclasses import dataclass, field, replace
 from pathlib import PurePath
@@ -129,7 +129,7 @@ class Wait:
 
 @dataclass(frozen=True)
 class Step:
-    """One entry in a table. Defaults are closed: an entry that says nothing may do nothing."""
+    """One entry in a workflow. Defaults are closed: an entry that says nothing may do nothing."""
     name: str
     kind: str                           # one of KINDS
     on_pass: str                        # the next step's name, or WAIT, or END_ACCEPTED
@@ -332,7 +332,7 @@ def comparable_name(name) -> tuple:
 # ---- a spike: a run whose product is an answer (FR-113 to FR-117) ----
 
 def ends_as_found(steps) -> bool:
-    """Is this a spike's table: one whose run ends as its findings say, never accepted or rejected?"""
+    """Is this a spike's workflow: one whose run ends as its findings say, never accepted or rejected?"""
     return any(entry.on_pass == END_AS_FOUND for entry in steps)
 
 
@@ -396,7 +396,7 @@ def _rework(target, step, note, attempts, limit) -> Run | End:
 
 
 def after_wait(decision, step, steps=(), moved=False) -> Run | End:
-    """What the operator's decision on a waiting step, in this table, leads to. A spike abandoned is
+    """What the operator's decision on a waiting step, in this workflow, leads to. A spike abandoned is
     inconclusive: it is never rejected (FR-116). A plan agreed in a dialogue and approved after the codebase
     has moved is re-checked against it first (FR-125)."""
     if decision == "approve":
@@ -409,7 +409,7 @@ def after_wait(decision, step, steps=(), moved=False) -> Run | End:
 
 
 def get(name, steps) -> Step:
-    """The entry with this name, in this table."""
+    """The entry with this name, in this workflow."""
     for entry in steps:
         if entry.name == name:
             return entry

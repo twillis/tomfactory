@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from factory import config, tables
+from factory import config, workflows
 
 HEADINGS = ["## Expertise", "## Priorities", "## Must not"]
 
@@ -28,14 +28,14 @@ def test_the_planner_states_expertise_priorities_and_what_it_must_not_do():
 @pytest.mark.fr("FR-042")
 @pytest.mark.fr("FR-118")
 def test_all_six_personas_exist_with_the_three_headings():
-    from factory import workflow
-    named = {step.persona for step in tables.STEPS if step.kind == "agent"}
+    from factory import engine
+    named = {step.persona for step in workflows.STEPS if step.kind == "agent"}
     assert named == {"planner", "test_writer", "code_writer", "architect", "reviewer", "documenter"}
-    with_spec_kit = {step.persona for step in tables.table_for(True, "change") if step.kind == "agent"}
+    with_spec_kit = {step.persona for step in workflows.workflow_for(True, "change") if step.kind == "agent"}
     assert with_spec_kit == named | {"analyst", "facilitator"}   # specify and clarify, and the sprint's retro
     for name in with_spec_kit:
         sections(name)
-    spike = {step.persona for step in tables.SPIKE_STEPS if step.kind == "agent"}          # a spike's own (FR-118)
+    spike = {step.persona for step in workflows.SPIKE_STEPS if step.kind == "agent"}          # a spike's own (FR-118)
     assert spike == {"spike", "facilitator"}
     assert {f.stem for f in config.PERSONAS_DIR.glob("*.md")} == with_spec_kit | spike | {"lead"}   # the lead answers
     assert "answer" in sections("lead")["expertise"].lower()

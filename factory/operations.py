@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass, field, replace
 
 from factory import (agent, config, dialogue, driver, known_good, own_files, proc, records, run_record, sandbox,
-                     speckit, tables, workflow, workspace)
+                     speckit, workflows, engine, workspace)
 from factory.store import open_store
 from factory.workspace import Workspace
 
@@ -39,10 +39,10 @@ class RunView:
 @dataclass
 class Stage:
     """One stage of a run, for a reader to draw what is done and what is left (FR-145)."""
-    name: str           # a step's name, or one of the operator's waits (workflow.WAITS, workflow.DIALOGUE_WAITS)
+    name: str           # a step's name, or one of the operator's waits (engine.WAITS, engine.DIALOGUE_WAITS)
     by: str             # the step's persona, "code", or "operator" for a wait
-    group: str          # one of workflow.GROUPS
-    state: str          # one of workflow.STAGE_STATES
+    group: str          # one of engine.GROUPS
+    state: str          # one of engine.STAGE_STATES
     tries: int          # how many times the step has run; 0 for a wait
 
 
@@ -63,15 +63,19 @@ class Health:
 
 
 def _open(read_only=False):
-    """The home's store, its runs reconciled first; or, read-only, as it is, changing nothing (FR-146)."""
+    """The home's store, as it is; read-only, it changes nothing (FR-146). Every operation that may change
+    something calls `_catch_up` on it next."""
     try:
-        store = open_store(config.home(create=not read_only), read_only)
+        return open_store(config.home(create=not read_only), read_only)
     except RuntimeError as problem:     # a home this version cannot read, or read-only, cannot read as it is
         raise Refused(str(problem)) from None
-    if not read_only:
-        reconcile(store)
-        start_next(store)
-    return store
+
+
+def _catch_up(store):
+    """Bring the runs up to date before an operation: end a run whose driver has died, then start the next queued
+    run if nothing holds the line. There is no daemon: the queue moves whenever any command runs."""
+    reconcile(store)
+    start_next(store)
 
 
 def reconcile(store) -> None:
@@ -87,7 +91,7 @@ def reconcile(store) -> None:
         driver.end_run(store, run.id, "needs-me", "interrupted")
 
 
-def _find(store, run_id) -> dict:
+def _find_run(store, run_id) -> dict:
     """The run with this id, or the most recent run when no id is given."""
     if run_id is None:
         latest = store.query("runs", order="-id", limit=1)
@@ -100,9 +104,9 @@ def _find(store, run_id) -> dict:
         raise Refused(f"there is no run {run_id}") from None
 
 
-def _waiting(store, run_id, with_question=False) -> dict:
+def _run_awaiting_decision(store, run_id, with_question=False) -> dict:
     """The run, if it is waiting for the operator's decision; refused otherwise."""
-    run = _find(store, run_id)
+    run = _find_run(store, run_id)
     if run.state != "awaiting_approval":
         raise Refused(f"run {run.id} is not waiting for a decision; it is {records.described(run)}")
     asked = records.pending_question(store, run.id)
@@ -124,18 +128,20 @@ def launch(store, run, state, step) -> None:
 
 def _launch_at(store, run, step) -> dict:
     """Hand the run to a driver at this step, in the state the step implies."""
-    state = "planning" if workflow.is_planning(step, driver.table_of(run)) else "working"
+    state = "planning" if engine.is_planning(step, driver.workflow_of(run)) else "working"
     launch(store, run, state, step)
     return store.get("runs", run.id)
 
 
 def run_kinds() -> list[str]:
     """The kinds of run a request can be."""
-    return list(tables.RUN_KINDS)
+    return list(workflows.RUN_KINDS)
 
 
 def get_run(run_id=None) -> dict:
-    return _find(_open(), run_id)
+    store = _open()
+    _catch_up(store)
+    return _find_run(store, run_id)
 
 
 def init_target(path, spec_kit=False) -> pathlib.Path:
@@ -168,28 +174,28 @@ def init_target(path, spec_kit=False) -> pathlib.Path:
     return path
 
 
-def resolved_table(target, commit, run_kind="change") -> list:
+def resolved_workflow(target, commit, run_kind="change") -> list:
     """The steps a run of `run_kind` on `target` at `commit` would go through, with the project's overrides
-    (FR-112), checked as a run checks its table. Refused, saying why, if they are not sound."""
+    (FR-112), checked as a run checks its workflow. Refused, saying why, if they are not sound."""
     try:
         settings = config.read_target_config(target, commit)
-        table = tables.table_for(speckit.available_at(target, commit), run_kind, settings.cycle)
-        table = tables.overridden(table, settings.steps)
-        driver.validate(table)
+        workflow = workflows.workflow_for(speckit.available_at(target, commit), run_kind, settings.cycle)
+        workflow = workflows.overridden(workflow, settings.steps)
+        driver.validate(workflow)
     except (config.ConfigError, ValueError) as problem:
         raise Refused(str(problem)) from None
-    return table
+    return workflow
 
 
-def table(target, run_kind="change") -> list:
-    """The table a run on `target` would use now (`factory table`), each agent step showing the effort it starts at."""
+def workflow(target, run_kind="change") -> list:
+    """The workflow a run on `target` would use now (`factory workflow`), each agent step showing the effort it starts at."""
     target = pathlib.Path(target).resolve()
     try:
         commit = workspace.head_of(target)
     except workspace.WorkspaceError as problem:
         raise Refused(str(problem)) from None
-    return [replace(step, effort=step.effort or workflow.EFFORT) if step.kind == "agent" else step
-            for step in resolved_table(target, commit, run_kind)]
+    return [replace(step, effort=step.effort or engine.EFFORT) if step.kind == "agent" else step
+            for step in resolved_workflow(target, commit, run_kind)]
 
 REF = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")     # what a run's ref may be (FR-160): safe in a branch and a file name
 
@@ -198,6 +204,7 @@ def request(text, target, attempts=3, run_kind="change", ref=None) -> dict:
     """Hand the factory a request. A plan is written in the background; then the run waits. `ref` names the run
     (FR-160): its branch, its record and its retro; a card's id, say. Without one, the request's first line names it."""
     store = _open()
+    _catch_up(store)
     if not text.strip():
         raise Refused("the request is empty; say what you want changed")
     if attempts < 1:
@@ -211,11 +218,11 @@ def request(text, target, attempts=3, run_kind="change", ref=None) -> dict:
         settings = config.read_target_config(target, base)
     except (workspace.WorkspaceError, config.ConfigError) as problem:
         raise Refused(str(problem)) from None
-    if run_kind not in tables.RUN_KINDS:
-        raise Refused(f"a run is one of: {', '.join(tables.RUN_KINDS)}; not {run_kind!r}")
-    if run_kind == tables.SPIKE:
+    if run_kind not in workflows.RUN_KINDS:
+        raise Refused(f"a run is one of: {', '.join(workflows.RUN_KINDS)}; not {run_kind!r}")
+    if run_kind == workflows.SPIKE:
         _can_spike(settings)
-    resolved_table(target, base, run_kind)          # a project's overrides are checked before anything is paid for
+    resolved_workflow(target, base, run_kind)          # a project's overrides are checked before anything is paid for
 
     waits = held_by(store) or records.queued(store)     # one run at a time; the rest wait their turn (FR-033, FR-161)
     run = records.new_run(store, text.strip(), target, base, ideals=config.ideals_for(target, base),
@@ -233,7 +240,7 @@ def _begin(store, run) -> dict:
     except Exception as problem:
         driver.end_run(store, run.id, "needs-me", f"the run's checkout could not be created: {problem}")
         raise Refused(f"the run's checkout could not be created: {problem}") from None
-    return _launch_at(store, run, driver.table_of(run)[0].name)    # the table of its own checkout
+    return _launch_at(store, run, driver.workflow_of(run)[0].name)    # the workflow of its own checkout
 
 
 def held_by(store) -> str:
@@ -260,10 +267,11 @@ def watched(run_id=None) -> dict:
     """The run `factory watch` follows: the run given; else the run that holds the line; else the most recent. A
     queued run is followed only when named, so a watch with no run never waits on one that has not started (FR-173)."""
     store = _open()
+    _catch_up(store)
     if run_id is not None:
-        return _find(store, run_id)
+        return _find_run(store, run_id)
     holder, _ = _holding(store)
-    return holder or _find(store, None)
+    return holder or _find_run(store, None)
 
 
 def place_in_queue(run_id) -> tuple[int, str]:
@@ -284,7 +292,7 @@ def start_next(store) -> dict | None:
     try:
         base = workspace.head_of(run.target)
         config.read_target_config(run.target, base)
-        resolved_table(run.target, base, run.run_kind)
+        resolved_workflow(run.target, base, run.run_kind)
     except (workspace.WorkspaceError, config.ConfigError, Refused) as problem:
         driver.end_run(store, run.id, "needs-me", f"the queued request could not start: {problem}")
         return None
@@ -309,7 +317,8 @@ def plan(run_id=None) -> dict:
     """The current version of a run's plan. A dialogue's plan that was replied to, or found stale, is not shown as
     the current one, nor is there one while the agents' questions wait (FR-128)."""
     store = _open()
-    run = _find(store, run_id)
+    _catch_up(store)
+    run = _find_run(store, run_id)
     current = records.current_plan(store, run.id)
     why = dialogue.not_current(store, run)
     if why:
@@ -322,12 +331,13 @@ def plan(run_id=None) -> dict:
 def waiting(run_id=None) -> dict | None:
     """What a dialogue run waits for: answers, agreement or approval; None if it is not waiting on its dialogue."""
     store = _open()
-    return dialogue.waiting(store, _find(store, run_id))
+    _catch_up(store)
+    return dialogue.waiting(store, _find_run(store, run_id))
 
 
 def _carry_on(store, run, decision, moved=False) -> dict:
     """After a decision at a wait: launch a driver at whatever step that decision leads to."""
-    then = workflow.after_wait(decision, workflow.get(run.current_step, driver.table_of(run)), moved=moved)
+    then = engine.after_wait(decision, engine.get(run.current_step, driver.workflow_of(run)), moved=moved)
     return _launch_at(store, run, then.step)
 
 
@@ -335,8 +345,9 @@ def approve(run_id=None) -> dict:
     """Approve what is waiting. The run carries on to its next wait, or to its end, unattended. A dialogue's plan is
     approved only once agreed; approved after the codebase moved, it is re-checked against it first (FR-122, FR-125)."""
     store = _open()
-    run = _waiting(store, run_id)
-    step = workflow.get(run.current_step, driver.table_of(run))
+    _catch_up(store)
+    run = _run_awaiting_decision(store, run_id)
+    step = engine.get(run.current_step, driver.workflow_of(run))
     moved = False
     if step.dialogue:
         current = records.current_plan(store, run.id)
@@ -361,17 +372,17 @@ def _built(run) -> set[str]:
 def _restart_if_moved(store, run, needed) -> bool:
     """Where the codebase has moved since the dialogue read it, start the run's checkout again from its head, so the
     plan is re-checked against it and built on it (FR-125). Refused if anything was built, or the new head's
-    settings would give a run of this kind a table without every step `needed`."""
+    settings would give a run of this kind a workflow without every step `needed`."""
     head = workspace.head_of(run.target)
     if head == run.base_commit:
         return False
     checkout = Workspace.of(run)
     built = _built(run)
-    names = {entry.name for entry in resolved_table(run.target, head, run.run_kind)}
+    names = {entry.name for entry in resolved_workflow(run.target, head, run.run_kind)}
     if built or not needed <= names:
         raise Refused(f"the codebase has moved since run {run.id}'s dialogue read it, and the run cannot start again"
                       " from its head" + (f": {', '.join(sorted(built))} were built" if built else
-                                          ": its settings there give this kind of run another table")
+                                          ": its settings there give this kind of run another workflow")
                       + "; abandon it and request again")
     checkout.move_to(head)
     records.restart_from(store, run.id, head)
@@ -394,7 +405,8 @@ def _moved_since_approval(store, run, steps) -> str | None:
 def agree(run_id=None) -> dict:
     """Agree to the plan the agents proposed aligned. Agreement is not approval: the run waits for that (FR-122)."""
     store = _open()
-    run = _waiting(store, run_id)
+    _catch_up(store)
+    run = _run_awaiting_decision(store, run_id)
     current = records.current_plan(store, run.id)
     drafted = dialogue.latest_draft(store, run.id)
     if dialogue.paused(store, run.id) and drafted and not (current and current.decision == "pending"):
@@ -411,7 +423,8 @@ def agree(run_id=None) -> dict:
 def revise(run_id=None, comment="") -> dict:
     """Send what is waiting back with a comment. Its stage is done again, in the background."""
     store = _open()
-    run = _waiting(store, run_id)
+    _catch_up(store)
+    run = _run_awaiting_decision(store, run_id)
     if not comment.strip():
         raise Refused("say what to change: a plan is sent back with a comment")
     if records.current_plan(store, run.id) is None:
@@ -425,7 +438,8 @@ def abandon(run_id=None) -> dict:
     """Give up on a request whose plan is waiting, or one still queued, or a run that ended needing you so the queue
     can go on (FR-161). Nothing in the target was changed."""
     store = _open()
-    run = _find(store, run_id)
+    _catch_up(store)
+    run = _find_run(store, run_id)
     if run.state == "queued":
         ended = driver.end_run(store, run.id, "rejected", "abandoned before it started")
         start_next(store)
@@ -434,11 +448,11 @@ def abandon(run_id=None) -> dict:
         records.set_aside(store, run.id)
         start_next(store)
         return store.get("runs", run.id)
-    run = _waiting(store, run_id, with_question=True)
+    run = _run_awaiting_decision(store, run_id, with_question=True)
     if records.current_plan(store, run.id):
         records.decide(store, run.id, "abandoned")
-    steps = driver.table_of(run)
-    then = workflow.after_wait("abandon", workflow.get(run.current_step, steps), steps)
+    steps = driver.workflow_of(run)
+    then = engine.after_wait("abandon", engine.get(run.current_step, steps), steps)
     Workspace.of(run).remove()
     ended = driver.end_run(store, run.id, then.outcome, then.reason)
     start_next(store)
@@ -447,7 +461,8 @@ def abandon(run_id=None) -> dict:
 def stop(run_id=None) -> dict:
     """Stop a run that is being worked. Nothing it started is left running; its record is kept."""
     store = _open()
-    run = _find(store, run_id)
+    _catch_up(store)
+    run = _find_run(store, run_id)
     if run.state not in ("planning", "working"):
         raise Refused(f"run {run.id} is not running; it is {records.described(run)}")
     proc.terminate(run.driver_pid, run.driver_started)     # the driver stops its step and ends the run
@@ -460,7 +475,8 @@ def resume(run_id=None) -> dict:
     has built nothing starts again from the codebase's head if the head has moved, and its plan is re-checked first
     (FR-125, FR-173)."""
     store = _open()
-    run = _find(store, run_id)
+    _catch_up(store)
+    run = _find_run(store, run_id)
     if run.outcome != "needs-me":
         raise Refused(f"run {run.id} cannot be resumed: only a run that ended as needs-me can be, "
                       f"and it is {records.described(run)}")
@@ -469,7 +485,7 @@ def resume(run_id=None) -> dict:
     other = records.open_run(store)
     if other:
         raise Refused(f"run {other.id} has not ended; let it finish, or stop or abandon it, before resuming another")
-    steps = driver.table_of(run)
+    steps = driver.workflow_of(run)
     stopped_at = next(entry for entry in steps if entry.name == run.current_step)
     if stopped_at.kind == "agent":
         Workspace.of(run).undo()        # whatever the stopped agent left half-done
@@ -478,10 +494,10 @@ def resume(run_id=None) -> dict:
     restarted_at = _moved_since_approval(store, run, steps)
     if restarted_at is not None:
         run = store.get("runs", run.id)
-        steps = driver.table_of(run)        # the table of its new base
+        steps = driver.workflow_of(run)        # the workflow of its new base
     at = restarted_at or run.current_step
     own_files.snapshot(config.factory_paths(), store.files.snapshot_dir(run.id))   # the factory as it is now
-    state = "planning" if workflow.is_planning(at, steps) else "working"
+    state = "planning" if engine.is_planning(at, steps) else "working"
     reopened = records.reopen(store, run.id, state, at)
     run_record.write(store, reopened, Workspace.of(reopened), run_record.resumed_message(reopened, at))    # FR-094
     return _launch_at(store, reopened, at)
@@ -492,10 +508,11 @@ def answer(run_id=None, text="", by="operator") -> dict:
     answer under its question, or plain words where one question waits; the next round then begins. Any other
     question: the step that asked runs again with the answer. `by` is who answered: the operator, or the
     orchestrator driving the factory for him; in a batch, one answer may say otherwise (FR-139)."""
-    if by not in workflow.ANSWERERS:
+    if by not in engine.ANSWERERS:
         raise Refused(f"{by} cannot answer here: an answer given here is the operator's or the orchestrator's")
     store = _open()
-    run = _find(store, run_id)
+    _catch_up(store)
+    run = _find_run(store, run_id)
     waiting = dialogue.batch(store, run.id)
     if waiting:
         return _answer_batch(store, run, waiting, text, by)
@@ -524,7 +541,7 @@ def _answer_batch(store, run, waiting, text, by) -> dict:
         raise Refused(f"{len(waiting)} questions are waiting: answer them with factory answer, which opens them in"
                       " your editor, or with factory answer --file, from the batch factory questions shows")
     budget = [q for q in waiting if q.step == dialogue.BUDGET]
-    more = [workflow.spend_more(answers[q.id].text) for q in budget]
+    more = [engine.spend_more(answers[q.id].text) for q in budget]
     if None in more:
         raise Refused("the budget question takes yes or no: whether to spend more on the dialogue")
     merged = dialogue.merged_into(store, run.id)
@@ -549,13 +566,14 @@ def note(run_id=None, text="", by="the operator") -> dict:
     """Add a ruling or a fact to a run while it plans in a dialogue (FR-133). Every speaker is given it, with who
     added it and when, from its next round on; it is in the dialogue's transcript, and so in the run's record."""
     store = _open()
-    run = _find(store, run_id)
+    _catch_up(store)
+    run = _find_run(store, run_id)
     if not text.strip():
         raise Refused("say what the note is: a ruling or a fact for the dialogue's agents")
     if run.state == "ended":
         raise Refused(f"run {run.id} has ended; a note reaches only a run that is planning")
-    steps = driver.table_of(run)
-    if not steps[0].dialogue or not workflow.is_planning(run.current_step, steps):
+    steps = driver.workflow_of(run)
+    if not steps[0].dialogue or not engine.is_planning(run.current_step, steps):
         raise Refused(f"run {run.id} is not planning in a dialogue, so no agent would read a note;"
                       " a run planned without one is sent back with factory revise")
     records.event(store, run.id, "note", f"note from {by}: {text.strip()}", {"text": text.strip(), "by": by})
@@ -564,7 +582,7 @@ def note(run_id=None, text="", by="the operator") -> dict:
 
 def _resume_paused(store, run, text, by) -> dict:
     """A dialogue paused at its budget goes on when the asker says yes: the next round, with a fresh allowance."""
-    if workflow.spend_more(text) is not True:
+    if engine.spend_more(text) is not True:
         raise Refused(f"run {run.id}'s dialogue is paused at its budget: answer yes to spend more, agree to its"
                       " draft plan with factory agree, or abandon it")
     number = dialogue.rounds(store, run.id)[-1].payload["round"]
@@ -579,7 +597,8 @@ def _resume_paused(store, run, text, by) -> dict:
 def questions(run_id=None) -> Batch:
     """The dialogue's questions waiting for the asker, as the text the answers are written into (FR-121)."""
     store = _open()
-    run = _find(store, run_id)
+    _catch_up(store)
+    run = _find_run(store, run_id)
     waiting = dialogue.batch(store, run.id)
     if not waiting and dialogue.paused(store, run.id):       # what it has so far, kept (FR-124)
         return Batch(run, [], dialogue.so_far(store, run))
@@ -592,7 +611,8 @@ def answer_in_editor(run_id=None, by="operator") -> dict:
     """Open the waiting batch in the asker's editor, each question with a place for its answer; saving sends them
     all at once (FR-121). Answers refused are kept in the draft, which opens again next time."""
     store = _open()
-    if not dialogue.batch(store, _find(store, run_id).id):
+    _catch_up(store)
+    if not dialogue.batch(store, _find_run(store, run_id).id):
         return answer(run_id, "", by)               # refused, saying what is waiting instead
     batch = questions(run_id)
     draft = store.files.answers_draft(batch.run.id)
@@ -612,7 +632,7 @@ def answer_in_editor(run_id=None, by="operator") -> dict:
 
 def is_dialogue(run) -> bool:
     """Does this run plan in a dialogue (FR-119)?"""
-    return driver.table_of(run)[0].dialogue
+    return driver.workflow_of(run)[0].dialogue
 
 
 @dataclass
@@ -632,6 +652,8 @@ BRIEF_WORDS = 20
 def brief(limit=10, read_only=False) -> list[Brief]:
     """The most recent runs, newest first, each with what a board needs (`factory status --brief`)."""
     store = _open(read_only)
+    if not read_only:
+        _catch_up(store)
     return [Brief(run.id, run.state, run.outcome, _first_words(run.request), run.current_step, stages(store, run))
             for run in store.query("runs", order="-id", limit=limit)]
 
@@ -644,6 +666,8 @@ def _first_words(text) -> str:
 def status(limit=10, read_only=False) -> list[RunView]:
     """The most recent runs, newest first, each with its steps so far and its stages."""
     store = _open(read_only)
+    if not read_only:
+        _catch_up(store)
     return [RunView(run, [], store.query("steps", {"run_id": run.id}), [],
                     store.query("questions", {"run_id": run.id}), dialogue.waiting(store, run), stages(store, run))
             for run in store.query("runs", order="-id", limit=limit)]
@@ -652,7 +676,9 @@ def status(limit=10, read_only=False) -> list[RunView]:
 def show(run_id=None, step=None, read_only=False) -> RunView:
     """A whole run, with its stages; or, given a step record's id, that one step with everything that happened in it."""
     store = _open(read_only)
-    run = _find(store, run_id)
+    if not read_only:
+        _catch_up(store)
+    run = _find_run(store, run_id)
     steps = store.query("steps", {"run_id": run.id})
     questions = store.query("questions", {"run_id": run.id})
     if step is None:
@@ -664,27 +690,27 @@ def show(run_id=None, step=None, read_only=False) -> RunView:
     return RunView(run, [], chosen, store.query("events", {"step_id": step}), questions)
 
 
-# ---- a run's stages: what is done and what is left, from its own table (FR-145) ----
+# ---- a run's stages: what is done and what is left, from its own workflow (FR-145) ----
 
 def stages(store, run) -> list[Stage]:
-    """The run's stages, left to right, each with its state from the steps the run took. A run whose table can no
-    longer be read at its starting commit (its codebase gone), or that took a step its table does not have (it ran
-    before the table changed), has none."""
+    """The run's stages, left to right, each with its state from the steps the run took. A run whose workflow can no
+    longer be read at its starting commit (its codebase gone), or that took a step its workflow does not have (it ran
+    before the workflow changed), has none."""
     try:
-        table = driver.table_of(run)
+        workflow = driver.workflow_of(run)
     except (config.ConfigError, workspace.WorkspaceError, ValueError, OSError):
         return []
     if run.current_step is None:            # queued, or ended before it started (FR-161): every stage still ahead
-        shown = _pipeline(table, set())
+        shown = _pipeline(workflow, set())
         for stage in shown:
             stage.state, stage.tries = ("to-come" if run.state == "queued" else "skipped"), 0
         return shown
     taken = store.query("steps", {"run_id": run.id})
-    if {s.name for s in taken} - {entry.name for entry in (*table, tables.LEAD, tables.MERGE)}:
+    if {s.name for s in taken} - {entry.name for entry in (*workflow, workflows.LEAD, workflows.MERGE)}:
         return []
     tries = Counter(s.name for s in taken)
     latest = {s.name: s.passed for s in taken}          # how each step's latest attempt went
-    shown = _pipeline(table, {*tries, run.current_step})
+    shown = _pipeline(workflow, {*tries, run.current_step})
     at = [stage.name for stage in shown].index(_at(store, run))
     ended = run.state == "ended"
     if ended and latest.get(run.current_step):          # it ended after this step, before the next one began
@@ -699,7 +725,7 @@ def stages(store, run) -> list[Stage]:
             stage.state = "done" if stage.name != "answers" or asked else "skipped"
         elif stage.name not in latest:
             stage.state = "skipped"
-        elif latest[stage.name] is False and workflow.get(stage.name, table).advisory:
+        elif latest[stage.name] is False and engine.get(stage.name, workflow).advisory:
             stage.state = "failed"              # advice that failed, and was carried past
         else:
             stage.state = "done"                # the run went on past it
@@ -707,24 +733,24 @@ def stages(store, run) -> list[Stage]:
     return shown
 
 
-def _pipeline(table, taken) -> list[Stage]:
-    """The table's main path, with the operator's waits after the step that waits, and each step off the path the
+def _pipeline(workflow, taken) -> list[Stage]:
+    """The workflow's main path, with the operator's waits after the step that waits, and each step off the path the
     run took before the step it leads to. States are filled in by `stages`."""
-    path = workflow.main_path(table)
+    path = engine.main_path(workflow)
     on_path = {entry.name for entry in path}
-    off = [entry for entry in table if entry.name in taken and entry.name not in on_path]
+    off = [entry for entry in workflow if entry.name in taken and entry.name not in on_path]
     shown = []
     for entry in path:
         shown += [_stage(other) for other in off if other.on_pass == entry.name]
         shown.append(_stage(entry))
-        if entry.on_pass == workflow.WAIT:
-            waits = workflow.DIALOGUE_WAITS if entry.dialogue else workflow.WAITS
+        if entry.on_pass == engine.WAIT:
+            waits = engine.DIALOGUE_WAITS if entry.dialogue else engine.WAITS
             shown += [Stage(name, "operator", "waiting", "", 0) for name in waits]
     return shown
 
 
 def _stage(entry) -> Stage:
-    return Stage(entry.name, entry.persona or "code", tables.group_of(entry.name), "", 0)
+    return Stage(entry.name, entry.persona or "code", workflows.group_of(entry.name), "", 0)
 
 
 def _at(store, run) -> str:
@@ -742,7 +768,8 @@ def _at(store, run) -> str:
 def follow(run_id=None, after=0) -> list:
     """The events of a run recorded after the one with this id."""
     store = _open()
-    return records.events_after(store, _find(store, run_id).id, after)
+    _catch_up(store)
+    return records.events_after(store, _find_run(store, run_id).id, after)
 
 
 def ideals() -> tuple[pathlib.Path, str]:

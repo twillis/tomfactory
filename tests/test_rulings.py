@@ -6,7 +6,7 @@ rest. The operator: "Shouldn't the team have been aware of the rulings?"
 """
 import pytest
 
-from factory import checks, config, operations, tables, workflow
+from factory import checks, config, operations, workflows, engine
 from factory.store import open_store
 from tests.conftest import aligned_round, commit_files, drive_with, planner_says, speaks, sprint_settings
 from tests.fake_agent import FakeAgent
@@ -75,14 +75,14 @@ def test_a_ruling_applied_in_part_is_blocking_for_the_plan_check_and_the_archite
 # ---- FR-156: a question asked anyway says why no ruling settles it, and the asker sees it ----
 
 def context_for(step, said):
-    return checks.CheckContext(run=None, step=workflow.get(step, tables.SPRINT_STEPS), checkout=None,
+    return checks.CheckContext(run=None, step=engine.get(step, workflows.SPRINT_STEPS), checkout=None,
                                target_config=config.TargetConfig(), changed=set(), envelope=said, before="")
 
 
 @pytest.mark.fr("FR-156")
 @pytest.mark.parametrize("step", SPEAKERS)
 def test_every_speaker_gives_rulings_checked_and_is_held_to_it(step):
-    entry = workflow.get(step, tables.SPRINT_STEPS)
+    entry = engine.get(step, workflows.SPRINT_STEPS)
     assert entry.envelope.get("rulings_checked") == "list"
     assert "rulings_checked" in entry.checks
     assert "- `rulings_checked`: one item per question" in (config.PROMPTS_DIR / f"{step}.md").read_text()

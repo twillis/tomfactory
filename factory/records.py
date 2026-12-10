@@ -15,7 +15,7 @@ Everything here is done through the gateway's five plain operations.
 import datetime
 
 from factory.store import gt, is_null, ne, not_null, now
-from factory.workflow import ANSWERERS, DEFECTIVE_TESTS
+from factory.engine import ANSWERERS, DEFECTIVE_TESTS
 from factory.workspace import slug
 
 MOVING = ("current_step", "driver_pid", "driver_started", "child_pgid")    # what changes as a run is carried on

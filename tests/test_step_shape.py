@@ -1,10 +1,10 @@
-"""What a step entry is, and the three checks applied to every step (contracts/workflow.md)."""
+"""What a step entry is, and the three checks applied to every step (contracts/engine.md)."""
 import pytest
 
-from factory import checks, own_files, tables, workflow, workspace
+from factory import checks, own_files, workflows, engine, workspace
 from factory.checks import CheckContext
 from factory.config import TargetConfig
-from factory.workflow import End, Rework, Step
+from factory.engine import End, Rework, Step
 
 
 def context(step, changed=(), envelope=None, before="", factory_paths=()):
@@ -89,7 +89,7 @@ def test_envelope_valid_checks_keys_and_types(envelope, passes, note_has):
     ({"verdict": "reject", "reasons": []}, False, ["no reason"]),
 ])
 def test_a_judging_step_passes_only_on_an_accept_that_agrees_with_itself(envelope, passes, said):
-    review = workflow.get("review", tables.STEPS)
+    review = engine.get("review", workflows.STEPS)
     result = checks.get("verdict")(context(review, envelope=envelope))
     assert result.passed is passes and all(words in result.note for words in said), result.note
     assert checks.get("envelope_valid")(context(review, envelope={**envelope, "verdict": "maybe",
@@ -121,7 +121,7 @@ def test_changes_allowed_holds_each_step_to_its_scope(scope, changed, offending)
     assert result.passed is (not offending)
     for name in offending:
         assert name in result.note
-    assert workflow.SCOPES == ("nothing", "tests", "not_tests", "docs", "docs_but_backlog", "spec", "checkout")
+    assert engine.SCOPES == ("nothing", "tests", "not_tests", "docs", "docs_but_backlog", "spec", "checkout")
 
 
 @pytest.mark.fr("FR-030")
@@ -140,7 +140,7 @@ def test_factory_untouched_compares_fingerprints(tmp_path):
 
 
 @pytest.mark.fr("FR-088")
-@pytest.mark.parametrize("step", [s for table in tables.TABLES for s in table if s.kind == "agent"] + [tables.LEAD],
+@pytest.mark.parametrize("step", [s for table in workflows.WORKFLOWS for s in table if s.kind == "agent"] + [workflows.LEAD],
                          ids=lambda s: s.name)
 def test_summarising_steps_get_the_light_model_and_no_step_starts_on_the_strongest(step):
     """FR-088 as amended 2026-11-23 (FR-109): the documenter, the retro and the lead summarise or answer from what

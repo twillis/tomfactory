@@ -5,7 +5,7 @@ import pytest
 
 from factory import checks, config, operations
 from factory.checks import CheckContext
-from factory.workflow import Step
+from factory.engine import Step
 from factory.workspace import Workspace
 from tests.conftest import commit_files, git
 
