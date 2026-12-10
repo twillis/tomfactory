@@ -19,6 +19,27 @@
 
 ### Changed
 
+- **LangGraph carries a run (FR-177).** The loop that moved a run from step to step is now a graph, compiled from the
+  run's workflow in the new `factory/carrier.py` and carried by LangGraph. Each step, the lead and each wait is a node.
+  The workflows and `engine.py` choose every edge, as before.
+  - The records stay the one source of truth. Every node writes its move, any question and the run's state before it
+    returns. LangGraph's checkpoint is a cache: where it is missing or disagrees with the records, it is rebuilt from
+    them, and no finished paid step runs again.
+  - A wait is a node of its own and does no paid work. A driver that died after a step asked a question and before the
+    lead answered now runs the lead on resume, not the step that asked again.
+  - A measurement question is recorded with its `measure` flag, so the record says what the engine decided.
+  - New dependencies: `langgraph` (`>=1.3.1,<2`) and `langgraph-checkpoint-sqlite` (`>=3.1.3,<4`), in `pyproject.toml`
+    and `uv.lock`.
+  - The checkpoint is `<home>/checkpoints.db`, a file of its own, so `factory.db` never sees LangGraph's tables. To drop
+    the cache, delete `checkpoints.db`, `checkpoints.db-wal` and `checkpoints.db-shm` while no driver runs. The records
+    are untouched, and the next launch rebuilds the checkpoint from them.
+  - `advance`, `drive` and `Stopped` moved from `driver.py` to `carrier.py`. `reconcile`, `resume`, `launch` and the
+    restart code in `operations.py` and `records.py` stay as they were: `launch` writes a run's state, step and driver
+    together, and only `operations` knows whether the codebase has moved.
+  - Where it lives: `factory/carrier.py` (new), `factory/driver.py`, `factory/operations.py`, `Files.checkpoints` in
+    `factory/store.py`, FR-177 in `specs/001-near-loop-factory/spec.md`, and `tests/test_carrier.py` (new).
+  - To see it: `pytest tests/test_carrier.py`.
+
 - **What agents are told (FR-172).** Ten frictions from the change record of 2026-12-02 are answered in the prompts and
   personas. Each is a sentence the agents read; none changes a check.
   - The planner takes a blocking point that names its fix in the next round, or declines it with a reason the plan
@@ -117,3 +138,11 @@
 - This run adds 10 lines of tests, within the codebase's budget of 300.
 - Smell the factory recorded for FR-175, not fixed in this change: `specs/001-near-loop-factory/spec.md:397`, the FR-175
   line, is 1023 characters, over the 120-character limit.
+- For FR-177, the factory's record of the tests after the build: `911 passed, 63 skipped, 5 deselected, 1 warning in
+  682.20s (0:11:22)`. Coverage is not measured on this codebase.
+- This run adds 183 lines of tests and removes or rewrites 3, within the codebase's budget of 300 for lines added.
+- Smells the factory recorded for FR-177, not fixed in this change:
+  - Lines longer than 120 characters: `README.md:1075` (141), the new `carrier.py` row, and `specs/001-near-loop-factory/spec.md:399` (762), the FR-177 line.
+- Left for you at merge: run `uv sync` in the main checkout and in the known-good copy before the canary. The run's own
+  environment gets the dependencies from `.factory.toml`'s `setup_command`.
+- Left in `docs/layering-proposal.md`: it still calls `driver.py` "the loop". It is a dated proposal, so it is not changed.

@@ -114,6 +114,19 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Warning** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": the four reading rules are written twice and nothing checks they match; when converge routes a weak Then step to mend_tests (the orchestrator's follow-up), move them into one fragment, `prompts/scenarios.md`, attached by `driver.prompt` to both final reviews, leaving each prompt only its outcome. (S9: one home.)
 - **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": pass the hand-built list as an input filled from `TargetConfig.hand_built` instead of telling the reviewer to read the `hand_built` key of `.factory.toml`, so the setting's name and file live only in `factory/config.py` and drop "If there is no `.factory.toml`", a case `read_target_config` already refuses. (Coupling; the operator chose reading the file, Q492 "a", so for the operator to take or leave.)
 
+## From run 20261210-171618-langgraph-carrier (FR-177, LangGraph carries a run)
+
+### factory/carrier.py
+
+- **Warning** — `factory/carrier.py` `_entering`: a checkpoint a newer `langgraph-checkpoint` (uncapped, transitive) cannot read makes `get_state` raise, and every waiting run ends needs-me instead of being rebuilt; treat an unreadable checkpoint as missing, or have README say to delete `checkpoints.db` (and `-wal`, `-shm`) after any langgraph upgrade. (Coupling: a version bump must not break waiting runs.)
+- **Suggestion** — `factory/carrier.py` `_step`: record the question with `measure=result.failed_check.name == "measure"`, the value `engine.next_step` reads, instead of calling `engine.asks_to_measure(envelope)` a second time after `driver.verify` did. (S9: one home per rule; the architect's note on the plan, not taken.)
+- **Suggestion** — `factory/carrier.py`: give "put the run to the operator" one helper returning `WAIT` (`records.await_operator`, then `driver.tell`); the pair is written in `_following`'s measurement branch, `_lead` and `_waiting_for_answers`, beside `driver.wait_for_operator`. (S9.)
+- **Suggestion** — `factory/carrier.py` `carry`: delete the run's checkpoint thread from `checkpoints.db` when its graph reaches END (and the old thread when a restart changes `base_commit`), so the cache holds only live runs; measure LangGraph's thread deletion first. (Tidy left by the plan.)
+
+### factory/cli.py
+
+- **Suggestion** — `factory/cli.py:256-257`: tell a measurement from a question by the open question's recorded `measure` flag, not by re-reading the last step's checks, now that the carrier records the flag. (S9: one home; left by the plan.)
+
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
 - **Idea** — project-defined gates: a codebase names its own checks and what a failure does, beyond the factory's (his words: "a way for a project to define it's gates beyond what the factory does. Bc gherkin might not be a thing on every project"). FR-175 put a Gherkin duty in the factory's own prompts; a project gate would hold it instead.

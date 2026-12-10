@@ -1072,7 +1072,8 @@ The rest of the code carries those decisions out and decides nothing:
 | `operations.py` | control | What you can do to a run, and when it is refused |
 | `engine.py` | control | **The rules** |
 | `workflows.py` | control | **The workflows**: the steps of each kind of run, and where each leads |
-| `driver.py` | control | Carries one run forward, a step at a time |
+| `carrier.py` | control | Carries a run through its workflow's graph (LangGraph), from where the records say it is, until it waits or ends |
+| `driver.py` | control | One execution of one step |
 | `inputs.py` | control | Everything a step's prompt may ask for, by name, and how a prompt is filled in |
 | `checks.py` | control | The checks applied to each step's result |
 | `records.py` | control | The rules about what a run's record must say |
@@ -1090,7 +1091,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `store.py` | data | Everything the factory keeps, behind one gateway: insert, get, query, update, delete on any table |
 | `config.py` | data | Where things are; the target's settings; your ideals |
 
-Read them in this order: `workflows.py`, `engine.py`, `driver.py`, `checks.py`, `operations.py`, then the
+Read them in this order: `workflows.py`, `engine.py`, `carrier.py`, `driver.py`, `checks.py`, `operations.py`, then the
 rest as you need them.
 
 ## What this proof of concept does not protect you from

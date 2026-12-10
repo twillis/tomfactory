@@ -1,7 +1,7 @@
 # Change record: LangGraph carries a run; the factory keeps its rules and its records (proposed 2026-12-10)
 
-Proposed by the orchestrator, from the portfolio read and the spike that followed it. **Draft, for the operator's
-review: not yet requested.**
+Proposed by the orchestrator, from the portfolio read and the spike that followed it. **Built as FR-177, in run
+217 (2026-12-10).** What was built differs from the proposal in items 1 and 3; each says how, and why.
 
 **The problem, in his words (2026-12-10):** "A lot of stuff I've seen so far is stuff similar to bookkeeping that
 looks an awful lot like sidekiq and having that inlined is noise for someone figuring out how it all works." The
@@ -29,12 +29,23 @@ choosing every edge, LangGraph 1.3 did four things:
    edges are chosen by `engine.next_step`, `after_wait` and `after_round`, unchanged. This replaces the loop in
    `driver.advance`, and the resume, reconcile and restart code in `operations` and `records` (about 237 lines,
    measured).
+   *As built:* only the loop in `driver.advance` went; it is now the graph's nodes, in `factory/carrier.py`, with
+   `advance`, `drive` and `Stopped` moved there unchanged. `reconcile`, `resume`, `launch`, `_launch_at`,
+   `_carry_on`, `_restart_if_moved`, `_moved_since_approval`, and the records' `set_state`, `await_operator`,
+   `reopen` and `restart_from` stay: `launch` writes a run's state, step and driver together, which is what lets
+   `_run_awaiting_decision` refuse a second approval and lets `reconcile` see a dead driver (FR-029); and only
+   `operations` knows whether the codebase has moved (FR-125). So the 'about 237 lines' do not go; the carrier starts
+   from what the records say once an operation has launched the run.
 2. **The records are the one source of truth.** Every node writes what happened (its step, any question, where
    the run goes next) through `records` before it returns. The graph's state holds nothing the records do not.
    `runs.current_step` and `runs.state` stay, and the views (`status`, `show`, the viewer's JSON) keep reading
    them, unchanged.
 3. **LangGraph's checkpoint is a cache.** It is kept in the factory's home database. When it is missing, or
    disagrees with the records' last move, it is rebuilt from the records (`update_state(..., as_node=...)`).
+   *As built:* it lives in a file of its own, `<home>/checkpoints.db`, not in `factory.db`, so the Gateway's catalog
+   and schema version never see LangGraph's tables, and the cache is dropped by deleting `checkpoints.db`, `-wal`
+   and `-shm` while no driver runs. (Sharing `factory.db` was measured to work too; this is a choice of separation.)
+   It is always rebuilt `as_node` the one wait node, since every launch is a departure from a wait.
 4. **A wait is a node of its own.** The operator's approval, an answer and a dialogue batch each get one: a resumed
    node runs again from its start, so a wait never shares a node with paid work (found in the spike's part 1).
 5. **What stays the factory's own:** the queue and the one-run-at-a-time hold (`start_next`, `held_by`), `request`,
