@@ -1,0 +1,180 @@
+"""LangGraph carries a run; the factory keeps its rules and its records (FR-177).
+
+Outcomes are read from the records (the steps rows, the run's state and outcome) and the fake agent's calls, never
+from LangGraph's own state: the checkpoint is a cache, and the records are the one source of truth.
+"""
+import pytest
+
+from factory import driver, engine, operations, records, workflows
+from factory.store import open_store
+from tests.conftest import BUILD, PLAN, WRONG, drive_with, names, script
+from tests.fake_agent import FakeAgent
+from tests.test_questions import LEAD_KNOWS, MEASURE, QUESTION
+
+CHECKPOINT_FILES = ("checkpoints.db", "checkpoints.db-wal", "checkpoints.db-shm")
+
+
+# ---- where a driver enters: from the records alone ----
+
+def recorded(store, state, step, question):
+    """A run on record in `state` at `step`, with `question` (asked at, round, measure) open, if one is given."""
+    queued = state == "queued"
+    run = records.new_run(store, "Add a greeting", "/nowhere", "0" * 40, current_step=step, queued=queued)
+    if state in ("working", "awaiting_approval"):
+        records.set_state(store, run.id, state, current_step=step)
+    if question:
+        asked_at, round_, measure = question
+        records.ask(store, run.id, asked_at, "test_writer", "Tabs or spaces?", round=round_, measure=measure)
+    if state == "ended":
+        records.end(store, run.id, "needs-me", "interrupted")
+    return store.get("runs", run.id)
+
+
+@pytest.mark.fr("FR-177")
+@pytest.mark.parametrize("state, step, question, enters", [
+    ("ended", "build", None, None),
+    ("planning", "dialogue_analyst", None, "dialogue_analyst"),
+    ("working", "build", None, "build"),
+    ("working", "write_tests", ("write_tests", None, False), "answer_question"),
+    ("working", "write_tests", ("write_tests", None, True), "write_tests"),
+    ("planning", "dialogue_planner", ("dialogue_planner", 1, False), "dialogue_planner"),
+    ("working", "test", ("build", None, False), "test"),
+    ("awaiting_approval", "dialogue_check", None, RuntimeError),
+    ("queued", None, None, RuntimeError),
+    ("working", "plan", None, RuntimeError),
+], ids=["ended: not carried", "planning at the first step", "working at a later step",
+        "its own question open: the lead", "a measurement open: the step again", "a dialogue's question: the step",
+        "a question asked at another step: the step", "awaiting approval: refused", "queued: refused",
+        "a step the workflow lacks: refused"])
+def test_a_driver_enters_where_the_records_alone_say(home, state, step, question, enters):
+    from factory import carrier
+
+    store = open_store(home)
+    run = recorded(store, state, step, question)
+    if enters is not RuntimeError:
+        assert carrier._next_node(store, run, workflows.SPRINT_STEPS) == enters
+        return
+    with pytest.raises(RuntimeError) as refused:        # a driver handed such a run is a factory bug: loudly
+        carrier._next_node(store, run, workflows.SPRINT_STEPS)
+    assert state in str(refused.value) and (step is None or step in str(refused.value))
+
+
+# ---- a wait, and a checkpoint kept or lost ----
+
+@pytest.mark.fr("FR-177")
+@pytest.mark.parametrize("checkpoint", ["kept", "deleted"])
+def test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost(home, target, fake_notify, checkpoint):
+    fake = drive_with(FakeAgent(script()))
+    run = operations.request("Add a greeting", target)
+    assert run.state == "awaiting_approval"
+    assert (home / "checkpoints.db").is_file(), "the checkpoint is a cache in a file of its own, beside factory.db"
+    if checkpoint == "deleted":         # how the operator drops the cache, while no driver runs
+        for name in CHECKPOINT_FILES:
+            (home / name).unlink(missing_ok=True)
+    store = open_store(home)
+    before, called = names(store, run), len(fake.calls)
+
+    run = operations.approve(run.id)
+    after = names(store, run)
+    assert after[:len(before)] == before
+    assert after[len(before)] == "baseline"             # where engine.after_wait sends an approval
+    assert "plan" not in after[len(before):]
+    assert len(fake.calls) - called == 5, "only the agent steps after the wait are paid for"
+    assert run.outcome == "accepted", run.reason
+
+
+# ---- the records win over a checkpoint that lags them ----
+
+class Died(BaseException):
+    """A driver process dying between a record write and its checkpoint. Nothing in the factory catches it."""
+
+
+def dies_moving_to_build(real):
+    def move(gw, run_id, **fields):
+        moved = real(gw, run_id, **fields)
+        if fields.get("current_step") == "build":       # the move is on record; the checkpoint never hears of it
+            raise Died()
+        return moved
+    return move
+
+
+def dies_entering_the_lead(real):
+    """Dies the moment the step's own question is read back, as the lead's node begins: before the lead's steps
+    row is opened, so no record is written by the lead."""
+    def pending_question(gw, run_id):
+        asked = real(gw, run_id)
+        if asked is not None and asked.step == "write_tests":
+            raise Died()
+        return asked
+    return pending_question
+
+
+def dies_on_the_next_wait(real):
+    def await_operator(gw, run_id):
+        raise Died()
+    return await_operator
+
+
+ASKS = [{"envelope": PLAN}, QUESTION, LEAD_KNOWS, *script()[1:]]
+MEASURES = [{"envelope": PLAN}, MEASURE, *script()[1:]]
+
+
+@pytest.mark.fr("FR-177")
+@pytest.mark.parametrize("patched, dies, entries, first, step, rows", [
+    ("move", dies_moving_to_build, script(), "build", "red", 1),
+    ("pending_question", dies_entering_the_lead, ASKS, "answer_question", "write_tests", 2),
+    # Today's driver also runs the step that asked again here; what this case pins is _next_node's rule that a
+    # measurement, recorded with its measure flag, never sends a resumed run to the lead (FR-100).
+    ("await_operator", dies_on_the_next_wait, MEASURES, "write_tests", "write_tests", 2),
+], ids=["after the move", "entering the lead", "after a measurement is asked"])
+def test_the_records_win_over_a_checkpoint_that_lags_them(home, target, fake_notify, monkeypatch,
+                                                          patched, dies, entries, first, step, rows):
+    drive_with(FakeAgent(entries))
+    run = operations.request("Add a greeting", target)
+    real = getattr(records, patched)
+    monkeypatch.setattr(records, patched, dies(real))
+    with pytest.raises(Died):
+        operations.approve(run.id)
+    monkeypatch.setattr(records, patched, real)         # the process is gone; what it wrote stays
+    store = open_store(home)
+    died = names(store, run)
+    driver.end_run(store, run.id, "needs-me", "interrupted")        # as reconcile ends a run whose driver died
+
+    run = operations.resume(run.id)
+    taken = names(store, run)
+    assert taken[len(died)] == first
+    assert taken.count(step) == rows
+    assert ("answer_question" in taken) == (first == "answer_question")
+    assert run.outcome == "accepted", run.reason
+
+
+# ---- a long run, and a factory error inside a node ----
+
+@pytest.mark.fr("FR-177")
+def test_a_run_longer_than_langgraphs_default_limit_of_25_nodes_is_carried_to_its_end(cycle):
+    wrong = dict(BUILD, files={"hello.py": WRONG})
+    run, _, store, _ = cycle(script(build=[wrong] * 12 + [BUILD]), attempts=20)    # 34 nodes after the approval
+    assert run.outcome == "accepted", run.reason
+    assert names(store, run).count("build") == 13
+
+
+@pytest.mark.fr("FR-177")
+def test_a_factory_error_inside_a_node_ends_the_run_needing_the_operator_and_is_raised_again(
+        home, target, fake_notify, monkeypatch):
+    problem = ValueError("no edge leads from here")
+
+    def broken(*args, **kwargs):
+        raise problem
+
+    monkeypatch.setattr(engine, "next_step", broken)
+    drive_with(FakeAgent(script()))
+    with pytest.raises(ValueError) as raised:
+        operations.request("Add a greeting", target)
+    assert raised.value is problem, "the node's own exception, not one LangGraph wrapped it in"
+
+    store = open_store(home)
+    run = store.query("runs", order="-id", limit=1)[0]
+    assert (run.state, run.outcome) == ("ended", "needs-me")
+    assert run.reason == "the factory itself failed: ValueError: no edge leads from here"
+    errors = [event.summary for event in store.query("events", {"run_id": run.id, "kind": "error"})]
+    assert "ValueError: no edge leads from here" in errors
