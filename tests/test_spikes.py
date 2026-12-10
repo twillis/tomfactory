@@ -8,11 +8,11 @@ import sqlite3
 
 import pytest
 
-from factory import config, operations, records, tables, workflow
+from factory import config, operations, records, workflows, engine
 from factory import store as store_module
 from factory.operations import Refused
 from factory.store import open_store
-from factory.workflow import END_AS_FOUND, End, Run, StepResult, CheckResult
+from factory.engine import END_AS_FOUND, End, Run, StepResult, CheckResult
 from tests.conftest import commit_files, git, to_the_end
 from tests.fake_agent import FakeAgent
 
@@ -75,25 +75,25 @@ def subjects(target, run):
 
 @pytest.mark.fr("FR-113")
 def test_a_spike_goes_plan_probe_run_findings_retro_end_and_never_waits():
-    steps = tables.SPIKE_STEPS
+    steps = workflows.SPIKE_STEPS
     assert [s.name for s in steps] == ["spike_plan", "probe", "run_probe", "write_findings", "spike_retro", "finish"]
-    assert all(s.on_pass not in (workflow.WAIT, workflow.END_ACCEPTED) for s in steps)
-    assert workflow.get("finish", steps).on_pass == END_AS_FOUND
+    assert all(s.on_pass not in (engine.WAIT, engine.END_ACCEPTED) for s in steps)
+    assert engine.get("finish", steps).on_pass == END_AS_FOUND
     for spec_kit in (False, True):
-        for cycle in tables.CYCLES:
-            assert tables.table_for(spec_kit, "spike", cycle) is steps
+        for cycle in workflows.CYCLES:
+            assert workflows.workflow_for(spec_kit, "spike", cycle) is steps
     assert "spike" in operations.run_kinds()
 
 
 @pytest.mark.fr("FR-113")
 def test_none_of_the_change_cycles_gates_apply_to_a_spike():
-    steps = tables.SPIKE_STEPS
+    steps = workflows.SPIKE_STEPS
     gates = {"tests_fail_first", "tests_added", "edge_cases_stated", "tests_pass", "baseline"}
     assert not gates & {name for s in steps for name in s.checks}
     assert not any(s.smells for s in steps)                                   # no budget, no line length
     assert not {"architect", "documenter", "test_writer", "code_writer"} & {s.persona for s in steps}
-    assert workflow.get("probe", steps).may_change == "checkout"
-    assert workflow.get("write_findings", steps).may_change == "docs"
+    assert engine.get("probe", steps).may_change == "checkout"
+    assert engine.get("write_findings", steps).may_change == "docs"
 
 
 @pytest.mark.fr("FR-113")
@@ -221,8 +221,8 @@ def test_findings_that_are_not_where_the_note_belongs_are_sent_back(home, tmp_pa
     ({}, "needs-me"),
 ])
 def test_a_spike_ends_as_its_findings_say(found, ends):
-    finish = workflow.get("finish", tables.SPIKE_STEPS)
-    then = workflow.next_step(finish, StepResult(True), {}, 3, found)
+    finish = engine.get("finish", workflows.SPIKE_STEPS)
+    then = engine.next_step(finish, StepResult(True), {}, 3, found)
     assert then == ends if isinstance(ends, End) else then.outcome == ends
 
 
@@ -234,14 +234,14 @@ def test_only_a_spike_ends_answered_or_inconclusive_and_a_spike_is_never_accepte
             for route in [s.on_fail, *s.routes.values()]:
                 found.add(route.outcome if isinstance(route, End) else getattr(route, "then", None))
         return {getattr(end, "outcome", end) for end in found}
-    for table in tables.TABLES:
-        spike_table = table is tables.SPIKE_STEPS
-        assert workflow.ends_as_found(table) == spike_table
-        assert not (set(workflow.FOUND) & ends(table)) or spike_table
-        assert not ({workflow.END_ACCEPTED, "rejected"} & ends(table)) or not spike_table
-    abandoned = workflow.after_wait("abandon", tables.SPIKE_STEPS[0], tables.SPIKE_STEPS)
+    for table in workflows.WORKFLOWS:
+        spike_table = table is workflows.SPIKE_STEPS
+        assert engine.ends_as_found(table) == spike_table
+        assert not (set(engine.FOUND) & ends(table)) or spike_table
+        assert not ({engine.END_ACCEPTED, "rejected"} & ends(table)) or not spike_table
+    abandoned = engine.after_wait("abandon", workflows.SPIKE_STEPS[0], workflows.SPIKE_STEPS)
     assert abandoned == End("inconclusive", "abandoned by operator")
-    assert workflow.after_wait("abandon", tables.STEPS[0], tables.STEPS).outcome == "rejected"
+    assert engine.after_wait("abandon", workflows.STEPS[0], workflows.STEPS).outcome == "rejected"
 
 
 @pytest.mark.fr("FR-116")
@@ -266,8 +266,8 @@ def test_the_store_accepts_exactly_the_outcomes_the_rules_name_and_an_older_home
     gw = open_store(home)
     made = gw.db.execute("SELECT sql FROM sqlite_master WHERE name = 'runs'").fetchone()[0]
     listed = re.search(r"outcome\s+TEXT\s+CHECK \(outcome IN \(([^)]*)\)\)", made).group(1)
-    assert tuple(name.strip(" '") for name in listed.split(",")) == workflow.OUTCOMES
-    assert set(workflow.FOUND) <= set(workflow.OUTCOMES)
+    assert tuple(name.strip(" '") for name in listed.split(",")) == engine.OUTCOMES
+    assert set(engine.FOUND) <= set(engine.OUTCOMES)
     ended = records.end(gw, 1, "answered", "it printed False")
     assert (ended.outcome, ended.request) == ("answered", "r")                 # the run it had is kept
     assert gw.db.execute("SELECT name FROM sqlite_master WHERE name = 'one_open_run'").fetchone()
@@ -279,14 +279,14 @@ def test_the_store_accepts_exactly_the_outcomes_the_rules_name_and_an_older_home
 
 @pytest.mark.fr("FR-117")
 @pytest.mark.parametrize("table, step, spent, cap, over", [
-    (tables.SPIKE_STEPS, "write_findings", 5.0, 5.0, True),                   # at the cap
-    (tables.SPIKE_STEPS, "write_findings", 4.99, 5.0, False),
-    (tables.SPIKE_STEPS, "run_probe", 9.0, 5.0, False),                 # only before an agent step
-    (tables.SPIKE_STEPS, "write_findings", 9.0, 0.0, False),                  # 0: no cap
-    (tables.STEPS, "build", 90.0, 5.0, False),                          # only a spike is boxed
+    (workflows.SPIKE_STEPS, "write_findings", 5.0, 5.0, True),                   # at the cap
+    (workflows.SPIKE_STEPS, "write_findings", 4.99, 5.0, False),
+    (workflows.SPIKE_STEPS, "run_probe", 9.0, 5.0, False),                 # only before an agent step
+    (workflows.SPIKE_STEPS, "write_findings", 9.0, 0.0, False),                  # 0: no cap
+    (workflows.STEPS, "build", 90.0, 5.0, False),                          # only a spike is boxed
 ])
 def test_before_each_agent_step_a_spike_at_its_budget_ends_inconclusive(table, step, spent, cap, over):
-    then = workflow.over_budget(table, workflow.get(step, table), spent, cap, ["spike_plan", "probe", "run_probe"])
+    then = engine.over_budget(table, engine.get(step, table), spent, cap, ["spike_plan", "probe", "run_probe"])
     assert (then is not None) == over
     if over:
         assert then.outcome == "inconclusive"
@@ -310,9 +310,9 @@ def test_the_spike_has_its_own_persona_and_a_one_paragraph_retro():
     from tests.test_personas import sections
     own = sections("spike")
     assert "ugliest" in own["expertise"].lower() and "surpris" in own["priorities"].lower()
-    steps = tables.SPIKE_STEPS
+    steps = workflows.SPIKE_STEPS
     assert {s.persona for s in steps if s.name in ("spike_plan", "probe", "write_findings")} == {"spike"}
-    retro_step = workflow.get("spike_retro", steps)
+    retro_step = engine.get("spike_retro", steps)
     assert (retro_step.persona, retro_step.model, retro_step.advisory) == ("facilitator", "light", True)
     assert "one paragraph" in (config.PROMPTS_DIR / "spike_retro.md").read_text()
     assert "`spike_plan`" in (config.PACKAGE_DIR.parent / "docs" / "roster.md").read_text()
@@ -329,10 +329,10 @@ def test_a_failed_retro_does_not_stop_a_spike(home, tmp_path, fake_notify):
 
 @pytest.mark.fr("FR-114")
 def test_a_capped_rework_may_end_the_run_when_it_has_had_its_tries():
-    run_probe = workflow.get("run_probe", tables.SPIKE_STEPS)
+    run_probe = engine.get("run_probe", workflows.SPIKE_STEPS)
     cannot = StepResult(False, "check", CheckResult(False, "no such file: x.py", name="probe_ran"))
-    assert workflow.next_step(run_probe, cannot, {"probe": 1}, 3) == Run("probe")
-    ended = workflow.next_step(run_probe, cannot, {"probe": 2}, 3)
+    assert engine.next_step(run_probe, cannot, {"probe": 1}, 3) == Run("probe")
+    ended = engine.next_step(run_probe, cannot, {"probe": 2}, 3)
     assert ended.outcome == "inconclusive" and "no such file: x.py" in ended.reason
 
 

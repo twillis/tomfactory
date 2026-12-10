@@ -5,7 +5,7 @@ showed as a 22-byte section in the step viewer. Fenced code is not an outline, i
 Only the cases that push a heading fail before the build; the rest guard the rule's limits (S8)."""
 import pytest
 
-from factory import driver
+from factory import inputs
 
 PROMPT = "# T\n\n## The approved plan\n\n{{plan}}"
 FENCED = "# T\n\n## Output\n\n```text\n{{plan}}\n```"
@@ -26,4 +26,4 @@ FENCED = "# T\n\n## Output\n\n```text\n{{plan}}\n```"
     (PROMPT, "  \n", "(none)"),
 ])
 def test_an_embedded_documents_headings_sit_below_its_section(prompt, document, shown):
-    assert driver.fill(prompt, {"plan": document}) == prompt.replace("{{plan}}", shown)
+    assert inputs.fill(prompt, {"plan": document}) == prompt.replace("{{plan}}", shown)

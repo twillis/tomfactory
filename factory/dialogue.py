@@ -4,12 +4,12 @@ What each speaker said is kept as its step's reply, the questions it put to the 
 round, the plan the planner proposed aligned as a plan, and the asker's agreement as that plan's decision: the
 factory's records, through records.py. This module closes a round, says what a waiting dialogue waits for, writes
 the batch the asker answers and reads it back, and renders the dialogue so far, for the next round's speakers and
-for the run's record. What the end of a round means is decided in workflow.py; nothing here decides it.
+for the run's record. What the end of a round means is decided in engine.py; nothing here decides it.
 """
 import re
 from typing import NamedTuple
 
-from factory import records, workflow
+from factory import records, engine
 
 BUDGET, POINTS = "budget", "points"         # the factory's own questions in a batch (FR-124, FR-120)
 SIMILAR = 5                                 # how many earlier runs the estimate is shown beside (FR-123)
@@ -41,7 +41,7 @@ def batch(store, run_id) -> list:
 
 # ---- the end of a round ----
 
-def close_round(store, run, steps, settings) -> workflow.Run | workflow.Wait:
+def close_round(store, run, steps, settings) -> engine.Run | engine.Wait:
     """Record the round that has just ended: every speaker's questions and measurements as one batch each, the
     factory's own questions where the agents are stuck or the budget is spent, and the plan proposed aligned. Then
     say where the run goes: round again at once, or wait for the asker (FR-120, FR-122, FR-124)."""
@@ -54,9 +54,9 @@ def close_round(store, run, steps, settings) -> workflow.Run | workflow.Wait:
         if earlier.payload["outcome"] != "points":
             break
         in_a_row += 1
-    outcome = workflow.round_outcome([s.produced for s in said.values()], in_a_row, min(run.attempt_limit, STUCK_AFTER))
+    outcome = engine.round_outcome([s.produced for s in said.values()], in_a_row, min(run.attempt_limit, STUCK_AFTER))
     spent = allowances(store, run.id, said)[-1]
-    over = outcome != "aligned" and workflow.dialogue_over_budget(spent, settings.dialogue_budget_dollars)
+    over = outcome != "aligned" and engine.dialogue_over_budget(spent, settings.dialogue_budget_dollars)
     with store.transaction():
         for name, record in said.items():
             for text in record.produced.get("questions") or []:
@@ -81,7 +81,7 @@ def close_round(store, run, steps, settings) -> workflow.Run | workflow.Wait:
         records.event(store, run.id, "round", f"round {number}: {outcome}",
                       {"round": number, "outcome": outcome, "said": {n: r.id for n, r in said.items()},
                        "plan": version})
-    return workflow.Wait() if over else workflow.after_round(outcome, speakers[0].name)
+    return engine.Wait() if over else engine.after_round(outcome, speakers[0].name)
 
 
 def allowances(store, run_id, speakers=()) -> list[float]:
@@ -91,7 +91,7 @@ def allowances(store, run_id, speakers=()) -> list[float]:
     The speakers are every step that has spoken in a round, and `speakers`, the names of a round being closed."""
     names = set(speakers) | {name for closed in rounds(store, run_id) for name in closed.payload["said"]}
     yeses = sorted(q.answered_at for q in store.query("questions", {"run_id": run_id, "step": BUDGET})
-                   if q.answer and workflow.spend_more(q.answer))
+                   if q.answer and engine.spend_more(q.answer))
     costs = [0.0] * (len(yeses) + 1)
     for s in store.query("steps", {"run_id": run_id}):
         if s.name in names:
@@ -243,7 +243,7 @@ def rulings_checked(store, run_id) -> dict[int, str]:
 
 class Answer(NamedTuple):
     text: str
-    by: str         # who gave it: one of workflow.ANSWERERS (FR-139)
+    by: str         # who gave it: one of engine.ANSWERERS (FR-139)
 
 
 def parse_batch(text, questions, by="operator") -> dict[int, Answer]:
@@ -268,7 +268,7 @@ def parse_batch(text, questions, by="operator") -> dict[int, Answer]:
             continue
         marked = ANSWER.match(lines[at])
         who = marked.group(1) or by
-        if who not in workflow.ANSWERERS:
+        if who not in engine.ANSWERERS:
             raise ValueError(f"Q{number}'s answer is marked as {who}'s; an answer is the operator's or the"
                              " orchestrator's: write answer:, answer (operator): or answer (orchestrator):")
         answers[number] = Answer("\n".join([lines[at][marked.end():], *lines[at + 1:]]).strip(), who)

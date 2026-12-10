@@ -159,9 +159,9 @@ def test_persona_prompt_and_capabilities_reach_the_program(stub):
 @pytest.mark.fr("FR-041")
 @pytest.mark.fr("FR-088")
 def test_a_steps_grade_becomes_a_model_here_and_nowhere_else(stub):
-    from factory import workflow
-    assert set(agent.MODELS) == set(workflow.GRADES) and len(set(agent.MODELS.values())) == len(workflow.GRADES)
-    for grade in workflow.GRADES:
+    from factory import engine
+    assert set(agent.MODELS) == set(engine.GRADES) and len(set(agent.MODELS.values())) == len(engine.GRADES)
+    for grade in engine.GRADES:
         argv = stub("structured.jsonl", model=grade)[4]["argv"]
         assert argv[argv.index("--model") + 1] == agent.MODELS[grade]
     named = pathlib.Path(agent.__file__).parent
@@ -221,7 +221,7 @@ def test_a_usage_warning_is_not_a_refusal(stub, tmp_path):
 
 @pytest.mark.fr("FR-158")
 def test_a_steps_effort_is_passed_to_the_agent_program(stub):
-    from factory import workflow
-    for effort in workflow.EFFORTS:
+    from factory import engine
+    for effort in engine.EFFORTS:
         argv = stub("structured.jsonl", model="standard", effort=effort)[4]["argv"]
         assert argv[argv.index("--effort") + 1] == effort

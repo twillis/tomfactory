@@ -3,11 +3,11 @@ the question comes to the operator. Either way it is all on record (FR-061 to FR
 """
 import pytest
 
-from factory import cli, config, operations, tables, workflow
+from factory import cli, config, operations, workflows, engine
 from factory.checks import CheckResult
 from factory.operations import Refused
 from factory.store import open_store
-from factory.workflow import Ask, StepResult, next_step
+from factory.engine import Ask, StepResult, next_step
 from tests.conftest import ARCHITECT, BUILD, DOCUMENT, drive_with, in_process, PLAN, REVIEW, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
@@ -30,11 +30,11 @@ def asked(result_note="Tabs or spaces?"):
 
 @pytest.mark.fr("FR-061")
 def test_a_question_is_one_of_the_ways_a_step_can_end():
-    build = workflow.get("build", tables.STEPS)
+    build = engine.get("build", workflows.STEPS)
     assert next_step(build, asked(), {"build": 1}, 3) == Ask("Tabs or spaces?")
     ended = next_step(build, asked(), {"build": 3}, 3)                  # it cannot ask for ever
     assert ended.outcome == "needs-me" and "build" in ended.reason and "Tabs or spaces?" in ended.reason
-    lead = tables.LEAD
+    lead = workflows.LEAD
     assert (lead.capabilities, lead.may_change, lead.may_ask) == ("read", "nothing", False)   # it answers; it cannot ask
 
 
@@ -151,10 +151,10 @@ MEASURE = {"envelope": {"measure": "Does 'create extension btree_gist' succeed o
 
 @pytest.mark.fr("FR-100")
 def test_asking_for_a_measurement_is_a_question_that_the_lead_is_not_asked():
-    build = workflow.get("build", tables.STEPS)
-    assert workflow.question_in(build, MEASURE["envelope"]) == MEASURE["envelope"]["measure"]
-    assert workflow.asks_to_measure(MEASURE["envelope"]) and not workflow.asks_to_measure(QUESTION["envelope"])
-    assert workflow.question_in(tables.LEAD, MEASURE["envelope"]) is None          # the lead cannot ask either way
+    build = engine.get("build", workflows.STEPS)
+    assert engine.question_in(build, MEASURE["envelope"]) == MEASURE["envelope"]["measure"]
+    assert engine.asks_to_measure(MEASURE["envelope"]) and not engine.asks_to_measure(QUESTION["envelope"])
+    assert engine.question_in(workflows.LEAD, MEASURE["envelope"]) is None          # the lead cannot ask either way
     measure = StepResult(False, "question", CheckResult(False, "Which version?", name="measure"))
     assert next_step(build, measure, {"build": 1}, 3) == Ask("Which version?", measure=True)
     assert next_step(build, asked(), {"build": 1}, 3) == Ask("Tabs or spaces?", measure=False)

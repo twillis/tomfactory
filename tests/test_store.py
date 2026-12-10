@@ -240,7 +240,7 @@ def test_an_older_home_is_brought_up_to_date_and_keeps_its_runs(home, left_by):
 
 @pytest.mark.fr("FR-061")
 def test_the_store_accepts_exactly_the_failure_kinds_the_rules_name(gw):
-    from factory import workflow
+    from factory import engine
     made = gw.db.execute("SELECT sql FROM sqlite_master WHERE name = 'steps'").fetchone()[0]
     listed = re.search(r"failure\s+TEXT\s+CHECK \(failure IN \(([^)]*)\)\)", made).group(1)
-    assert tuple(name.strip(" '") for name in listed.split(",")) == workflow.FAILURES
+    assert tuple(name.strip(" '") for name in listed.split(",")) == engine.FAILURES

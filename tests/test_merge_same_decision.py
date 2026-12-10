@@ -7,7 +7,7 @@ which only a model makes, against the real light model in the live test at the e
 """
 import pytest
 
-from factory import agent, config, dialogue, driver, records, tables
+from factory import agent, config, dialogue, driver, inputs, records, workflows
 from factory.store import open_store
 
 PROMPT = (config.PROMPTS_DIR / "merge_questions.md").read_text()
@@ -104,7 +104,7 @@ def test_the_prompt_shows_a_list_of_groups_and_judges_the_decision_not_the_optio
 
 @pytest.mark.fr("FR-151")
 def test_the_merge_runs_on_the_middle_grade():
-    assert tables.MERGE.model == "middle"       # the light model kept two of run 99's three askings apart, 1 time in 3
+    assert workflows.MERGE.model == "middle"       # the light model kept two of run 99's three askings apart, 1 time in 3
 
 
 # ---- the judgment, by the real model the merge runs on ----
@@ -113,13 +113,13 @@ def judged(tmp_path, batch):
     """The merge step's own prompt and persona, given these questions, run once on its own grade's model."""
     store, run, questions = asked(tmp_path / "home", batch)
     waiting = dialogue.merge_input(store, run.id)
-    reply = driver.fill(PROMPT, {"to_merge": waiting}) + "\n" + driver.fill(
-        (config.PROMPTS_DIR / "fragments" / "reply.md").read_text(), {"shape": driver.reply_shape(tables.MERGE)})
-    persona = (config.PERSONAS_DIR / f"{tables.MERGE.persona}.md").read_text()
+    reply = inputs.fill(PROMPT, {"to_merge": waiting}) + "\n" + inputs.fill(
+        (config.PROMPTS_DIR / "fragments" / "reply.md").read_text(), {"shape": driver.reply_shape(workflows.MERGE)})
+    persona = (config.PERSONAS_DIR / f"{workflows.MERGE.persona}.md").read_text()
     with open(tmp_path / "stderr.txt", "w") as err:
         result = agent.run_agent(persona=persona, prompt=reply, cwd=tmp_path, capabilities="read", timeout=300,
                                  on_event=lambda *event: None, raw_sink=lambda line: None, stderr_file=err,
-                                 model=tables.MERGE.model)
+                                 model=workflows.MERGE.model)
     assert result.ok, result.error
     into = dialogue.merge(store, run.id, result.envelope, dialogue.to_merge(store, run.id))
     groups = {}

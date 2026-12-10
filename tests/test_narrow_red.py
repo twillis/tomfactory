@@ -9,10 +9,10 @@ import sys
 
 import pytest
 
-from factory import checks, config, driver, operations, tables
+from factory import checks, config, inputs, operations, workflows
 from factory.checks import CheckContext
 from factory.store import Row
-from factory.workflow import Step
+from factory.engine import Step
 from factory.workspace import Workspace
 from tests.conftest import commit_files, git
 
@@ -153,13 +153,13 @@ WRITERS = ("write_tests", "build", "mend_tests", "tidy_tests", "tidy_code")
 
 
 def limits(**settings) -> str:
-    sources = driver.Sources(None, None, None, config.TargetConfig(**settings), config.PROMPTS_DIR)
-    return driver.INPUTS["limits"](sources)
+    sources = inputs.Sources(None, None, None, config.TargetConfig(**settings), config.PROMPTS_DIR)
+    return inputs.INPUTS["limits"](sources)
 
 
 @pytest.mark.fr("FR-153")
 def test_every_writing_step_is_given_the_limits_in_its_prompt():
-    for table in tables.TABLES:
+    for table in workflows.WORKFLOWS:
         for step in (s for s in table if s.name in WRITERS):
             assert "limits" in step.inputs, f"{step.name} is not given the limits"
     for name in WRITERS:
@@ -176,7 +176,7 @@ def test_the_limits_say_the_codebases_numbers_and_that_they_are_measured_after_n
 
 @pytest.mark.fr("FR-153")
 def test_the_limits_stay_smells_measured_after_the_step():
-    for table in tables.TABLES:
+    for table in workflows.WORKFLOWS:
         for step in (s for s in table if s.name in WRITERS):
             assert "lines_within_length" in step.smells and "lines_within_length" not in step.checks
             assert "tests_within_budget" not in step.checks

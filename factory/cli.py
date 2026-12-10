@@ -2,7 +2,7 @@
 
 Each command parses its arguments, calls one operation, and prints what comes back.
 There are no rules here: whether something is allowed, and what happens next, is decided
-in operations.py and workflow.py. This file only turns the rows it is handed into text or JSON.
+in operations.py and engine.py. This file only turns the rows it is handed into text or JSON.
 """
 import argparse
 import dataclasses
@@ -24,7 +24,7 @@ def main(argv) -> int:
     except SystemExit as stop:      # argparse has already printed why
         return 2 if stop.code else 0
     try:
-        return args.run(args) or 0
+        return args.handler(args) or 0
     except operations.Refused as reason:
         print(f"{PROG}: {reason}", file=sys.stderr)
         return 1
@@ -34,9 +34,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=PROG, description="A small near-loop software factory.")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
 
-    def command(name, run, help_text):
+    def command(name, handler, help_text):
         sub = commands.add_parser(name, help=help_text, description=help_text)
-        sub.set_defaults(run=run)
+        sub.set_defaults(handler=handler)
         return sub
 
     def with_run(sub):
@@ -58,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
                           " tidy-tests holds the code still, tidy-code holds the tests still; or a spike,"
                           " a question answered by a throwaway probe")
 
-    with_run(command("plan", plan, "Show the current plan.")).add_argument("--json", action="store_true")
+    with_run(command("plan", print_plan, "Show the current plan.")).add_argument("--json", action="store_true")
     with_run(command("approve", approve, "Approve the waiting plan; the rest runs unattended."))
     with_run(command("abandon", abandon, "Give up on a request whose plan is waiting."))
     with_run(command("resume", resume, "Carry on a run that stopped as needs-me, from the step it stopped at; an"
@@ -76,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
                                                     " - for standard input")
     sub.add_argument("--by", default="operator", help="who answered: operator (the default) or orchestrator;"
                                                       " in a batch, answer (orchestrator): marks one answer")
-    with_run(command("questions", questions, "The questions a dialogue is waiting on, each with a place for its"
+    with_run(command("questions", print_questions, "The questions a dialogue is waiting on, each with a place for its"
                                              " answer.")).add_argument("--json", action="store_true")
     with_run(command("agree", agree, "Agree to the plan a dialogue proposed. Agreement is not approval."))
     sub = command("note", note, "Add a ruling or a fact to a run while its dialogue plans; every agent reads it"
@@ -86,12 +86,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     read_only = {"action": "store_true", "help": "read the home as it is and change nothing: no run is reconciled"
                                                   " and the database is not brought up to date (FR-146)"}
-    sub = command("status", status, "What each recent run is doing, one line per run.")
+    sub = command("status", print_status, "What each recent run is doing, one line per run.")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--brief", action="store_true", help="JSON, each run with only what a board needs (FR-147)")
     sub.add_argument("--limit", type=int, default=10, help="how many of the most recent runs (default 10)")
     sub.add_argument("--read-only", **read_only)
-    sub = with_run(command("show", show, "A whole run: every step, what it was asked and what it produced."))
+    sub = with_run(command("show", print_run, "A whole run: every step, what it was asked and what it produced."))
     sub.add_argument("--step", type=int, metavar="id", help="show one step record in full")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--read-only", **read_only)
@@ -100,7 +100,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="the run's number; default: the run that holds the line, else the most recent")
     command("ideals", ideals, "Show the ideals every run is held to.").add_argument("--edit", action="store_true")
     command("doctor", doctor, "Check that everything the factory needs is installed and working.")
-    sub = command("table", table, "The steps a run would go through, with this codebase's overrides.")
+    sub = command("workflow", print_workflow, "The steps a run would go through, with this codebase's overrides.")
     sub.add_argument("--target", required=True, help="the codebase")
     sub.add_argument("--kind", choices=operations.run_kinds(), default="change")
 
@@ -113,14 +113,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = commands.add_parser("_drive")     # what the detached driver process runs; not for people
     sub.add_argument("run_id", type=int)
-    sub.set_defaults(run=lambda args: operations.drive(args.run_id))
+    sub.set_defaults(handler=lambda args: operations.drive(args.run_id))
     return parser
 
 
 # ---- one function per command: call the operation, print the result ----
 
-def table(args):
-    for step in operations.table(args.target, args.kind):
+def print_workflow(args):
+    for step in operations.workflow(args.target, args.kind):
         model = f"model {step.model}" if step.kind == "agent" else "code"
         effort = f"effort {step.effort}" if step.effort else ""
         extras = [effort, f"timeout {step.timeout}s" if step.timeout else "",
@@ -151,7 +151,7 @@ def request(args):
     print(f"  then read it with:  {PROG} plan")
 
 
-def plan(args):
+def print_plan(args):
     current = operations.plan(args.run_id)
     if args.json:
         return print_json(current)
@@ -167,7 +167,7 @@ def plan(args):
         print(f"\nNext:  {PROG} approve   |   {PROG} revise \"<comment>\"   |   {PROG} abandon")
 
 
-def questions(args):
+def print_questions(args):
     batch = operations.questions(args.run_id)
     if args.json:
         return print_json([dict(q) for q in batch.questions])
@@ -240,7 +240,7 @@ def stop(args):
     run = operations.stop(args.run_id)
     print(ended(run))
 
-def status(args):
+def print_status(args):
     if args.brief:
         return print_json(operations.brief(args.limit, args.read_only))
     views = operations.status(args.limit, args.read_only)
@@ -263,12 +263,12 @@ def status(args):
         print(f"{run.id:>4}  {doing:34}  {words(run.request, 9)}")
 
 
-def show(args):
+def print_run(args):
     view = operations.show(args.run_id, step=args.step, read_only=args.read_only)
     if args.json:
         return print_json(view)
     if args.step is not None:
-        return show_step(view)
+        return print_step(view)
     run = view.run
     print(f"Run {run.id}: {run.outcome or run.state.replace('_', ' ')}" + (f" — {run.reason}" if run.reason else ""))
     print(f"  request: {run.request}")
@@ -296,7 +296,7 @@ def show(args):
     print(f"\nOne step in full:  {PROG} show --step <id>")
 
 
-def show_step(view):
+def print_step(view):
     step = view.steps[0]
     print(f"Run {view.run.id}, step {step.id}: {step.name}, attempt {step.attempt}, "
           f"by {step.persona or 'code'}, took {duration(step)}")

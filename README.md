@@ -327,7 +327,7 @@ No step's prompt or what it produced is in it, so it does not grow with them; `f
 `factory status --limit 30` gives the 30 most recent runs, in either form (10 by default).
 
 `factory show --json`, and each run in `factory status --json`, carries `stages`: the run's progress, for a reader
-such as the viewer to draw without a copy of the tables (FR-145). It is the main path of the run's own table, left to
+such as the viewer to draw without a copy of the workflows (FR-145). It is the main path of the run's own workflow, left to
 right: from its first step, each step's next on passing, and past a wait to where approval leads. Your waits are
 stages too, after the step that waits: `answers`, `agreement` and `approval` in a planning dialogue, `approval`
 elsewhere; a spike has none. A step off the main path that the run took (`mend_tests`, `recheck_plan`) is shown
@@ -338,7 +338,7 @@ before the step it leads to. Each stage is:
 ```
 
 - `by`: the step's persona, `code` for a code step, `operator` for one of your waits.
-- `group`: `planning`, `waiting`, `building` or `reviewing` (`tables.STAGE_GROUPS`; the waits are `waiting`).
+- `group`: `planning`, `waiting`, `building` or `reviewing` (`workflows.STAGE_GROUPS`; the waits are `waiting`).
 - `state`: `done`; `current`, the step it is on or the wait it waits at (a step whose question waits for your
   answer is current); `to-come`; `failed`, where an ended run stopped short (rejected, abandoned, stopped, boxed), or
   an advisory step whose latest attempt failed and which the run carried on past; `skipped`, what an ended run never
@@ -347,7 +347,7 @@ before the step it leads to. Each stage is:
 
 A dialogue goes round: in its second round its speakers before the current one are done and the rest, your answers
 among them, are to come again. A run whose codebase can no longer be read at its starting commit, or that took a step
-its table no longer has (it ran before the table changed), has `"stages": []`.
+its workflow no longer has (it ran before the workflow changed), has `"stages": []`.
 
 ### When it has finished
 
@@ -456,7 +456,7 @@ artifacts settle by reading them.
 during a dialogue would be invisible in it. So before each speaker's turn the factory copies the codebase's
 standing documents (`requirements/`, its constitution and `IDEALS.md`) as they are on its head now into
 `.factory-main/` in the checkout, read-only and ignored by git (the folder's own `.gitignore` is `*`), and names the
-commit and the files in the prompt (`standing`). What decides how the run is judged (`.factory.toml`, the table,
+commit and the files in the prompt (`standing`). What decides how the run is judged (`.factory.toml`, the workflow,
 the checks) is still read from the starting commit.
 
 **Rulings are applied, not asked** (FR-154 to FR-157). A point the operator's rulings in the standing documents
@@ -665,7 +665,7 @@ climb: a stronger model would not have helped. A step never climbs to the strong
 each attempt ran on, so a cheaper grade can be judged by its first-attempt passes and its cost.
 
 Which model each grade is, is written in one place, `MODELS` in `agent.py`. To give a step
-another grade, set `model=` in its entry in `tables.py`.
+another grade, set `model=` in its entry in `workflows.py`.
 
 ### Tests that cannot be read are not failing tests
 
@@ -787,7 +787,7 @@ write or where it leads. A setting that is not allowed is refused, naming it, wh
 request is made, before anything is paid for.
 
 ```bash
-factory table --target <codebase>      # the steps a run would go through, with its overrides
+factory workflow --target <codebase>      # the steps a run would go through, with its overrides
 ```
 
 ### Coverage: measured before and after, a smell when it falls
@@ -953,7 +953,7 @@ what failed. Only the known-good copy may run it, and only on a clean checkout w
 
 ## Adding a step
 
-A step is one entry in a table in `factory/tables.py`.
+A step is one entry in a workflow in `factory/workflows.py`.
 
 **A code step** is a check. Say you want to refuse any change that adds a file over 500
 lines. Write the check in `factory/checks.py`:
@@ -966,7 +966,7 @@ def no_huge_files(ctx) -> CheckResult:
     return CheckResult(not huge, f"over 500 lines: {', '.join(huge)}")      # the registry adds the name
 ```
 
-Then add its entry to `STEPS` in `factory/tables.py`, after `test`, and point `test` at it:
+Then add its entry to `STEPS` in `factory/workflows.py`, after `test`, and point `test` at it:
 
 ```python
 Step("test", "code", on_pass="no_huge_files", checks=("tests_pass",), on_fail=Rework("build"),
@@ -996,7 +996,7 @@ ideals), spec kit's instructions (for a step that follows a spec kit command), h
 question, and the exact shape of the reply, written from the entry's `envelope`. These shared
 parts are in `prompts/fragments/`.
 
-Before a run uses a table, the factory checks it: every step it leads to exists, every check
+Before a run uses a workflow, the factory checks it: every step it leads to exists, every check
 is registered, every input is defined, every persona and prompt file exists, and every prompt
 uses only its entry's inputs and explains each key of its reply. A mistake is found then, not
 after paid steps have run.
@@ -1056,8 +1056,8 @@ test writer's attention to edge cases, for example, is in `personas/test_writer.
 
 ## Where the rules live
 
-In two files. `factory/tables.py` holds the tables: which steps each kind of run goes
-through, in what order. `factory/workflow.py` holds the rules: the vocabularies (outcomes,
+In two files. `factory/workflows.py` holds the workflows: which steps each kind of run goes
+through, and where each step leads on pass, on fail and on each verdict. `factory/engine.py` holds the rules: the vocabularies (outcomes,
 the ways a step can fail, verdicts), what a step entry may say, and the small functions that
 read entries: `next_step` and `after_wait`, and the rules for which checks a step gets, what
 counts as a question, and how the agent program's reply went. Neither does any input or
@@ -1070,9 +1070,10 @@ The rest of the code carries those decisions out and decides nothing:
 |------|-------|----------------|
 | `cli.py` | presentation | Parses commands and prints results. No rules. |
 | `operations.py` | control | What you can do to a run, and when it is refused |
-| `workflow.py` | control | **The rules** |
-| `tables.py` | control | **The tables**: the steps of each kind of run |
+| `engine.py` | control | **The rules** |
+| `workflows.py` | control | **The workflows**: the steps of each kind of run, and where each leads |
 | `driver.py` | control | Carries one run forward, a step at a time |
+| `inputs.py` | control | Everything a step's prompt may ask for, by name, and how a prompt is filled in |
 | `checks.py` | control | The checks applied to each step's result |
 | `records.py` | control | The rules about what a run's record must say |
 | `run_record.py` | control | A run's record as a document in the codebase: `docs/runs/`, from approval to its end |
@@ -1089,7 +1090,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `store.py` | data | Everything the factory keeps, behind one gateway: insert, get, query, update, delete on any table |
 | `config.py` | data | Where things are; the target's settings; your ideals |
 
-Read them in this order: `tables.py`, `workflow.py`, `driver.py`, `checks.py`, `operations.py`, then the
+Read them in this order: `workflows.py`, `engine.py`, `driver.py`, `checks.py`, `operations.py`, then the
 rest as you need them.
 
 ## What this proof of concept does not protect you from

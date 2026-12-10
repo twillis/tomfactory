@@ -2,7 +2,7 @@
 codebase's own command and reported to the architect, never a gate. The factory knows no shapes."""
 import pytest
 
-from factory import checks, config, tables
+from factory import checks, config, workflows
 from tests.conftest import BUILD, git, names, record, script
 
 # A stand-in for a codebase's checker, committed in the target: a function whose name starts `odd` fits no shape.
@@ -57,7 +57,7 @@ def test_what_the_shape_smell_says_otherwise(cycle, files, words):
 
 
 @pytest.mark.fr("FR-174")
-@pytest.mark.parametrize("step", [s for table in tables.TABLES for s in table if s.may_change == "not_tests"],
+@pytest.mark.parametrize("step", [s for table in workflows.WORKFLOWS for s in table if s.may_change == "not_tests"],
                          ids=lambda s: s.name)
 def test_every_step_that_writes_code_checks_shapes(step):
     assert "shapes" in step.smells

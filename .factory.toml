@@ -16,8 +16,8 @@ hand_built = [
     "factory/sandbox.py",          # containment
     "factory/own_files.py",        # the factory's protection of its own files
     "factory/checks.py",           # what a step may change, and every check
-    "factory/workflow.py",         # the rules and step tables
-    "factory/tables.py",
+    "factory/engine.py",           # the rules: what a step is, and what happens after one
+    "factory/workflows.py",        # the workflows: each kind of run's steps
     "factory/known_good.py",       # the known-good copy, the canary and the rollback (FR-168, FR-169)
     ".factory.toml",
 ]

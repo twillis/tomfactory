@@ -10,7 +10,7 @@ import stat
 
 import pytest
 
-from factory import cli, config, dialogue, driver, operations, records, run_record, tables, workflow
+from factory import cli, config, dialogue, driver, operations, records, run_record, workflows, engine
 from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import (BUILD, CODE, DOCUMENT, REVIEW, TEST, WRITE_TESTS, aligned_round, commit_files,
@@ -35,7 +35,7 @@ def ids_in(prompt) -> list[str]:
 @pytest.mark.fr("FR-130")
 def test_the_architect_and_the_plan_check_reply_with_blocking_points_and_notes_apart():
     for name in ("dialogue_architect", "dialogue_check"):
-        step = workflow.get(name, tables.SPRINT_STEPS)
+        step = engine.get(name, workflows.SPRINT_STEPS)
         assert {"blocking", "notes"} <= set(step.envelope) and "points" not in step.envelope, name
 
 

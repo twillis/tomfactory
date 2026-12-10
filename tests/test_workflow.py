@@ -1,15 +1,15 @@
-"""The rules, as pure functions: the tables' properties, next_step and after_wait.
+"""The rules, as pure functions: the workflows' properties, next_step and after_wait.
 
-Nothing here runs an agent, a process or a database. The tables are not copied here: the
-tests state what must be true of them, so a change to a table is made in one place.
+Nothing here runs an agent, a process or a database. The workflows are not copied here: the
+tests state what must be true of them, so a change to a workflow is made in one place.
 """
 import ast
 import pathlib
 
 import pytest
 
-from factory import driver, tables, workflow
-from factory.workflow import (END_ACCEPTED, WAIT, CheckResult, End, Replan, Rework, Run, Step, StepResult, Wait,
+from factory import driver, workflows, engine
+from factory.engine import (END_ACCEPTED, WAIT, CheckResult, End, Replan, Rework, Run, Step, StepResult, Wait,
                               after_wait, next_step)
 
 LIMIT = 3
@@ -20,8 +20,8 @@ def failed(check="a_check", note="it failed", verdict=None):
     return StepResult(False, "check", CheckResult(False, note, name=check), verdict=verdict)
 
 
-def step(name, table=tables.STEPS):
-    return workflow.get(name, table)
+def step(name, table=workflows.STEPS):
+    return engine.get(name, table)
 
 
 def path_through(table):
@@ -32,14 +32,14 @@ def path_through(table):
         following = at.on_approve if at.on_pass == WAIT else at.on_pass
         if following == END_ACCEPTED:
             return names
-        at = workflow.get(following, table)
+        at = engine.get(following, table)
 
 
 # ---- what must be true of every table ----
 
 @pytest.mark.fr("FR-006")
 @pytest.mark.fr("FR-037")
-@pytest.mark.parametrize("table", tables.TABLES, ids=["change", "spec-kit", "sprint", "tidy-tests", "tidy-code",
+@pytest.mark.parametrize("table", workflows.WORKFLOWS, ids=["change", "spec-kit", "sprint", "tidy-tests", "tidy-code",
                                                   "spike", "sprint-tidy-tests", "sprint-tidy-code"])
 def test_every_table_names_only_steps_checks_inputs_personas_and_prompts_that_exist(table):
     driver.validate(table)
@@ -48,10 +48,10 @@ def test_every_table_names_only_steps_checks_inputs_personas_and_prompts_that_ex
 @pytest.mark.fr("FR-002")
 @pytest.mark.fr("FR-015")
 @pytest.mark.parametrize("table, path", [
-    (tables.STEPS, ["plan", "baseline", "write_tests", "red", "build", "test", "architecture_review",
+    (workflows.STEPS, ["plan", "baseline", "write_tests", "red", "build", "test", "architecture_review",
                       "document", "review", "finish"]),
-    (tables.TIDY_TESTS, ["plan", "baseline", "tidy_tests", "test", "review", "finish"]),
-    (tables.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "review", "finish"]),
+    (workflows.TIDY_TESTS, ["plan", "baseline", "tidy_tests", "test", "review", "finish"]),
+    (workflows.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "review", "finish"]),
 ])
 def test_a_run_that_passes_every_step_goes_this_way(table, path):
     assert path_through(table) == path
@@ -62,29 +62,29 @@ def test_a_run_that_passes_every_step_goes_this_way(table, path):
 @pytest.mark.fr("FR-050")
 @pytest.mark.fr("FR-051")
 def test_the_roles_are_kept_apart():
-    by_persona = {s.name: s.persona for s in tables.STEPS}
+    by_persona = {s.name: s.persona for s in workflows.STEPS}
     assert len({by_persona["write_tests"], by_persona["build"], by_persona["review"]}) == 3
-    for table in tables.TABLES:
+    for table in workflows.WORKFLOWS:
         for judge in (s for s in table if s.routes and s.name != "build"):
             assert (judge.capabilities, judge.may_change) == ("read", "nothing")     # a judge changes nothing
         for build in (s for s in table if s.name == "build"):       # the one step with a verdict that judges nothing:
             assert set(build.routes) == {"test_defect"} and build.routes["test_defect"].step == "mend_tests"  # FR-097
             assert step("mend_tests", table).may_change == "tests" and step("mend_tests", table).on_pass == "test"
-    assert [s.name for s in tables.STEPS if s.advisory] == ["architecture_review"]
-    assert not any(s.speckit for s in tables.STEPS)          # the plain cycle names no spec kit command
-    assert all(s.inputs == () and s.envelope == {} for t in tables.TABLES for s in t if s.kind == "code")
+    assert [s.name for s in workflows.STEPS if s.advisory] == ["architecture_review"]
+    assert not any(s.speckit for s in workflows.STEPS)          # the plain cycle names no spec kit command
+    assert all(s.inputs == () and s.envelope == {} for t in workflows.WORKFLOWS for s in t if s.kind == "code")
 
 
 @pytest.mark.fr("FR-066")
-@pytest.mark.parametrize("table, tidy, scope", [(tables.TIDY_TESTS, "tidy_tests", "tests"),
-                                                (tables.TIDY_CODE, "tidy_code", "not_tests")])
+@pytest.mark.parametrize("table, tidy, scope", [(workflows.TIDY_TESTS, "tidy_tests", "tests"),
+                                                (workflows.TIDY_CODE, "tidy_code", "not_tests")])
 def test_a_tidy_needs_no_failing_test_and_holds_one_side_still(table, tidy, scope):
     assert step(tidy, table).may_change == scope
     assert step("test", table).on_fail == Rework(tidy)                       # the tests must pass after
     assert step("review", table).routes == {"reject": Rework(tidy)}          # a rejection guides another try
-    assert tables.table_for(True, "tidy-tests") is tables.TIDY_TESTS     # the same on a spec kit codebase
+    assert workflows.workflow_for(True, "tidy-tests") is workflows.TIDY_TESTS     # the same on a spec kit codebase
     with pytest.raises(ValueError, match="tidy-tests"):
-        tables.table_for(False, "rewrite-everything")
+        workflows.workflow_for(False, "rewrite-everything")
 
 
 @pytest.mark.fr("FR-037")
@@ -183,15 +183,15 @@ def test_what_follows_a_step(name, result, attempts, expected):
     ("rework", {"build": 2}, Run("retro")),                   # unbuilt work goes back once, then is a deviation
 ])
 def test_a_judging_steps_verdict_chooses_its_route(verdict, attempts, expected):
-    got = next_step(step("converge", tables.SPEC_KIT_STEPS), failed("verdict", "why", verdict), attempts, LIMIT)
+    got = next_step(step("converge", workflows.SPEC_KIT_STEPS), failed("verdict", "why", verdict), attempts, LIMIT)
     assert follows(got, expected), got
 
 
 @pytest.mark.fr("FR-055")
 def test_a_codebase_that_uses_spec_kit_gets_a_stage_for_each_spec_kit_command():
-    assert tables.table_for(False, "change") is tables.STEPS
-    assert tables.table_for(True, "change") is tables.SPEC_KIT_STEPS
-    assert [s.name for s in tables.SPEC_KIT_STEPS][:5] == ["specify", "clarify", "plan", "tasks", "analyze"]
+    assert workflows.workflow_for(False, "change") is workflows.STEPS
+    assert workflows.workflow_for(True, "change") is workflows.SPEC_KIT_STEPS
+    assert [s.name for s in workflows.SPEC_KIT_STEPS][:5] == ["specify", "clarify", "plan", "tasks", "analyze"]
 
 
 @pytest.mark.fr("FR-003")
@@ -206,12 +206,12 @@ def test_the_operators_three_decisions():
 
 @pytest.mark.fr("FR-038")
 def test_the_rules_live_in_one_place_and_do_no_input_or_output():
-    package = pathlib.Path(workflow.__file__).parent
+    package = pathlib.Path(engine.__file__).parent
     for file in package.glob("*.py"):
         defined = {node.name for node in ast.walk(ast.parse(file.read_text())) if isinstance(node, ast.FunctionDef)}
-        if file.name != "workflow.py":
+        if file.name != "engine.py":
             assert not defined & {"next_step", "after_wait"}, f"{file.name} defines a rule function"
-    for file, allowed in (("workflow.py", {"dataclasses", "pathlib"}), ("tables.py", {"dataclasses", "factory.workflow"})):
+    for file, allowed in (("engine.py", {"dataclasses", "pathlib"}), ("workflows.py", {"dataclasses", "factory.engine"})):
         tree = ast.parse((package / file).read_text())
         imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         imported |= {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)}
@@ -231,7 +231,7 @@ def test_the_rules_live_in_one_place_and_do_no_input_or_output():
 def test_how_the_agent_programs_reply_went(reply, failure, said):
     from types import SimpleNamespace
     reply = SimpleNamespace(**{"timed_out": False, "ok": True, "error": None, "denials": [], **reply})
-    result = workflow.reply_failure(reply, "/work/run", 900)
+    result = engine.reply_failure(reply, "/work/run", 900)
     assert result.failure == failure and said in result.message
 
 
@@ -242,7 +242,7 @@ def test_how_the_agent_programs_reply_went(reply, failure, said):
 def test_the_planner_and_reviewer_are_told_what_kind_of_run_it_is(run_kind, told):
     from factory import config
     assert told in (config.PROMPTS_DIR / "run_kinds" / f"{run_kind}.md").read_text()
-    for table in tables.RUN_KINDS[run_kind]:
+    for table in workflows.RUN_KINDS[run_kind]:
         for step in (s for s in table if s.name in ("plan", "review")):
             assert "run_kind" in step.inputs, f"{run_kind}: {step.name} is not told"
 
@@ -251,12 +251,12 @@ def test_the_planner_and_reviewer_are_told_what_kind_of_run_it_is(run_kind, told
 @pytest.mark.fr("FR-050")
 @pytest.mark.parametrize("result, expected", [
     (StepResult(False, "question", failed_check=CheckResult(False, "run the checker", name="measure")),
-     workflow.Ask("run the checker", measure=True)),
+     engine.Ask("run the checker", measure=True)),
     (StepResult(False, "question", failed_check=CheckResult(False, "which layer?", name="question")),
-     workflow.Ask("which layer?")),
+     engine.Ask("which layer?")),
     (StepResult(False, "malformed", failed_check=CheckResult(False, "no envelope", name="envelope_valid")),
      Run("document")),
 ], ids=["a measurement is asked", "a question is asked", "any other failure goes on"])
 def test_an_advisory_step_that_asks_is_asked_like_any_step(result, expected):
     """Run 184's architect asked for a measurement and was passed over: the run went on without its work."""
-    assert workflow.next_step(step("architecture_review"), result, {}, 3) == expected
+    assert engine.next_step(step("architecture_review"), result, {}, 3) == expected

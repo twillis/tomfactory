@@ -5,8 +5,8 @@ report, shows a second, different defect mended and the test writer told what th
 """
 import pytest
 
-from factory import tables, workflow
-from factory.workflow import CheckResult, Rework, Run, StepResult, next_step
+from factory import workflows, engine
+from factory.engine import CheckResult, Rework, Run, StepResult, next_step
 from tests.conftest import BUILD, CODE, TEST, WRITE_TESTS, names, record, script
 from tests.test_who_answered import REPORTED
 
@@ -23,11 +23,11 @@ def defect(*named):
 
 @pytest.mark.fr("FR-150")
 def test_the_builds_route_mends_once_per_test_and_at_most_twice():
-    for table in tables.TABLES:
+    for table in workflows.WORKFLOWS:
         for build in (s for s in table if s.name == "build"):
             assert build.routes == {"test_defect": Rework("mend_tests", at_most=2, then="test", once_per_test=True)}
-            assert build.envelope[workflow.DEFECTIVE_TESTS] == "list"
-            mend = workflow.get("mend_tests", table)
+            assert build.envelope[engine.DEFECTIVE_TESTS] == "list"
+            mend = engine.get("mend_tests", table)
             assert {"failure", "defective_tests", "failing_tests"} <= set(mend.inputs)
 
 
@@ -44,7 +44,7 @@ def test_the_builds_route_mends_once_per_test_and_at_most_twice():
     ((), [(GREETS,)], {"mend_tests": 1}, Run("test")),
 ])
 def test_a_report_naming_a_test_not_reported_before_gets_a_mend(named, reports, mends, expected):
-    assert next_step(workflow.get("build", tables.STEPS), defect(*named), {"build": 1, **mends}, LIMIT,
+    assert next_step(engine.get("build", workflows.STEPS), defect(*named), {"build": 1, **mends}, LIMIT,
                      reports=reports) == expected
 
 
@@ -57,7 +57,7 @@ def test_a_report_naming_a_test_not_reported_before_gets_a_mend(named, reports, 
     ("tests/test_x.py::test_z", "tests/test_y.py::test_z", False),
 ])
 def test_two_names_for_the_same_test_are_read_as_one(one, other, same):
-    assert (workflow.comparable_name(one) == workflow.comparable_name(other)) is same
+    assert (engine.comparable_name(one) == engine.comparable_name(other)) is same
 
 
 # ---- a whole run: two different defects, each mended ----
