@@ -4,7 +4,7 @@ always on the record.
 
 The graph's state is one value, `at`: the node to run next. There is a node for each step of the workflow, one for
 the lead, who answers a step's question if it can, and one for every wait, which does nothing but wait. LangGraph's
-checkpoint is a cache: where it is missing, or disagrees with the records, it is rebuilt from them (FR-177).
+checkpoint is a cache: where it is missing, or disagrees with the records, it is rebuilt from them (FR-178).
 """
 import functools
 import os

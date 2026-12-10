@@ -17,9 +17,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   branch back on its old tip. Pin with a test: resume a needs-me run that built nothing after the head moves; assert
   the checkout's HEAD contains the new head, and that `base_commit` and the checkout agree after the re-plan. The run
   was abandoned and requested again (the operator's "a"); fix between runs, never mid-run.
-- **Warning** — `tests/test_questions.py::test_measurements_the_operator_answers_do_not_use_up_a_steps_attempts` failed
-  once in the whole suite (2026-12-04, 953 passed) and passes alone and with its file, with and without that day's
-  `checks.py` change: a flaky test, likely timing under load. Find what it waits on.
 
 ## From run 20261203-021306-generate-command-2 (FR-171, a codebase's generate command)
 
@@ -114,7 +111,7 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Warning** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": the four reading rules are written twice and nothing checks they match; when converge routes a weak Then step to mend_tests (the orchestrator's follow-up), move them into one fragment, `prompts/scenarios.md`, attached by `driver.prompt` to both final reviews, leaving each prompt only its outcome. (S9: one home.)
 - **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Acceptance scenarios": pass the hand-built list as an input filled from `TargetConfig.hand_built` instead of telling the reviewer to read the `hand_built` key of `.factory.toml`, so the setting's name and file live only in `factory/config.py` and drop "If there is no `.factory.toml`", a case `read_target_config` already refuses. (Coupling; the operator chose reading the file, Q492 "a", so for the operator to take or leave.)
 
-## From run 20261210-171618-langgraph-carrier (FR-177, LangGraph carries a run)
+## From run 20261210-171618-langgraph-carrier (FR-178, LangGraph carries a run)
 
 ### factory/carrier.py
 
@@ -126,6 +123,13 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ### factory/cli.py
 
 - **Suggestion** — `factory/cli.py:256-257`: tell a measurement from a question by the open question's recorded `measure` flag, not by re-reading the last step's checks, now that the carrier records the flag. (S9: one home; left by the plan.)
+
+## From the operator, 2026-12-10
+
+- **Idea** (the operator, 2026-12-10: "Since there's new dependencies the docs for those should be made available";
+  "would be a nice fix long term") — a codebase names reference docs for its dependencies in `.factory.toml`, and
+  every step is given them. Agents cannot reach the web, and a dependency a run adds is not installed in its checkout
+  until setup runs again, so run 217 had a hand-made `docs/reference/langgraph.md`, which its plan never named.
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 

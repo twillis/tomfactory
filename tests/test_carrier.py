@@ -1,4 +1,4 @@
-"""LangGraph carries a run; the factory keeps its rules and its records (FR-177).
+"""LangGraph carries a run; the factory keeps its rules and its records (FR-178).
 
 Outcomes are read from the records (the steps rows, the run's state and outcome) and the fake agent's calls, never
 from LangGraph's own state: the checkpoint is a cache, and the records are the one source of truth.
@@ -30,7 +30,7 @@ def recorded(store, state, step, question):
     return store.get("runs", run.id)
 
 
-@pytest.mark.fr("FR-177")
+@pytest.mark.fr("FR-178")
 @pytest.mark.parametrize("state, step, question, enters", [
     ("ended", "build", None, None),
     ("planning", "dialogue_analyst", None, "dialogue_analyst"),
@@ -61,7 +61,7 @@ def test_a_driver_enters_where_the_records_alone_say(home, state, step, question
 
 # ---- a wait, and a checkpoint kept or lost ----
 
-@pytest.mark.fr("FR-177")
+@pytest.mark.fr("FR-178")
 @pytest.mark.parametrize("checkpoint", ["kept", "deleted"])
 def test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost(home, target, fake_notify, checkpoint):
     fake = drive_with(FakeAgent(script()))
@@ -119,7 +119,7 @@ ASKS = [{"envelope": PLAN}, QUESTION, LEAD_KNOWS, *script()[1:]]
 MEASURES = [{"envelope": PLAN}, MEASURE, *script()[1:]]
 
 
-@pytest.mark.fr("FR-177")
+@pytest.mark.fr("FR-178")
 @pytest.mark.parametrize("patched, dies, entries, first, step, rows", [
     ("move", dies_moving_to_build, script(), "build", "red", 1),
     ("pending_question", dies_entering_the_lead, ASKS, "answer_question", "write_tests", 2),
@@ -150,7 +150,7 @@ def test_the_records_win_over_a_checkpoint_that_lags_them(home, target, fake_not
 
 # ---- a long run, and a factory error inside a node ----
 
-@pytest.mark.fr("FR-177")
+@pytest.mark.fr("FR-178")
 def test_a_run_longer_than_langgraphs_default_limit_of_25_nodes_is_carried_to_its_end(cycle):
     wrong = dict(BUILD, files={"hello.py": WRONG})
     run, _, store, _ = cycle(script(build=[wrong] * 12 + [BUILD]), attempts=20)    # 34 nodes after the approval
@@ -158,7 +158,7 @@ def test_a_run_longer_than_langgraphs_default_limit_of_25_nodes_is_carried_to_it
     assert names(store, run).count("build") == 13
 
 
-@pytest.mark.fr("FR-177")
+@pytest.mark.fr("FR-178")
 def test_a_factory_error_inside_a_node_ends_the_run_needing_the_operator_and_is_raised_again(
         home, target, fake_notify, monkeypatch):
     problem = ValueError("no edge leads from here")

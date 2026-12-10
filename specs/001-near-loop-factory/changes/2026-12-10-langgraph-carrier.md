@@ -1,6 +1,6 @@
 # Change record: LangGraph carries a run; the factory keeps its rules and its records (proposed 2026-12-10)
 
-Proposed by the orchestrator, from the portfolio read and the spike that followed it. **Built as FR-177, in run
+Proposed by the orchestrator, from the portfolio read and the spike that followed it. **Built as FR-178, in run
 217 (2026-12-10).** What was built differs from the proposal in items 1 and 3; each says how, and why.
 
 **The problem, in his words (2026-12-10):** "A lot of stuff I've seen so far is stuff similar to bookkeeping that

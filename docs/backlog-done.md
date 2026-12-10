@@ -103,3 +103,10 @@ are larger than the code, they restate the step table several times, and they as
 rules at two or three levels. None of this is urgent, and none of it needs a redesign. The
 order I would take it in: the single judging mechanism and failure-kind vocabulary first
 (they unblock the rest), then `run_step`, then the generated prompt footer, then the tests.
+
+## Closed 2026-12-10
+
+- **Warning** — `tests/test_questions.py::test_measurements_the_operator_answers_do_not_use_up_a_steps_attempts` failed
+  once in the whole suite (2026-12-04, 953 passed) and passes alone and with its file, with and without that day's
+  `checks.py` change: a flaky test, likely timing under load. Find what it waits on.
+  **Closed** by 914e26a (merged 7e2d8cd): an answered question was matched to its step by "no later than the step's end", milliseconds too early on a busy machine; now by the next step's start. Reproduced with a 10 ms delay; the test runs on an idle and a busy machine.

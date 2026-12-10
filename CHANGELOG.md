@@ -19,7 +19,7 @@
 
 ### Changed
 
-- **LangGraph carries a run (FR-177).** The loop that moved a run from step to step is now a graph, compiled from the
+- **LangGraph carries a run (FR-178).** The loop that moved a run from step to step is now a graph, compiled from the
   run's workflow in the new `factory/carrier.py` and carried by LangGraph. Each step, the lead and each wait is a node.
   The workflows and `engine.py` choose every edge, as before.
   - The records stay the one source of truth. Every node writes its move, any question and the run's state before it
@@ -37,7 +37,7 @@
     restart code in `operations.py` and `records.py` stay as they were: `launch` writes a run's state, step and driver
     together, and only `operations` knows whether the codebase has moved.
   - Where it lives: `factory/carrier.py` (new), `factory/driver.py`, `factory/operations.py`, `Files.checkpoints` in
-    `factory/store.py`, FR-177 in `specs/001-near-loop-factory/spec.md`, and `tests/test_carrier.py` (new).
+    `factory/store.py`, FR-178 in `specs/001-near-loop-factory/spec.md`, and `tests/test_carrier.py` (new).
   - To see it: `pytest tests/test_carrier.py`.
 
 - **What agents are told (FR-172).** Ten frictions from the change record of 2026-12-02 are answered in the prompts and
@@ -138,11 +138,11 @@
 - This run adds 10 lines of tests, within the codebase's budget of 300.
 - Smell the factory recorded for FR-175, not fixed in this change: `specs/001-near-loop-factory/spec.md:397`, the FR-175
   line, is 1023 characters, over the 120-character limit.
-- For FR-177, the factory's record of the tests after the build: `911 passed, 63 skipped, 5 deselected, 1 warning in
+- For FR-178, the factory's record of the tests after the build: `911 passed, 63 skipped, 5 deselected, 1 warning in
   682.20s (0:11:22)`. Coverage is not measured on this codebase.
 - This run adds 183 lines of tests and removes or rewrites 3, within the codebase's budget of 300 for lines added.
-- Smells the factory recorded for FR-177, not fixed in this change:
-  - Lines longer than 120 characters: `README.md:1075` (141), the new `carrier.py` row, and `specs/001-near-loop-factory/spec.md:399` (762), the FR-177 line.
+- Smells the factory recorded for FR-178, not fixed in this change:
+  - Lines longer than 120 characters: `README.md:1075` (141), the new `carrier.py` row, and `specs/001-near-loop-factory/spec.md:399` (762), the FR-178 line.
 - Left for you at merge: run `uv sync` in the main checkout and in the known-good copy before the canary. The run's own
   environment gets the dependencies from `.factory.toml`'s `setup_command`.
 - Left in `docs/layering-proposal.md`: it still calls `driver.py` "the loop". It is a dated proposal, so it is not changed.

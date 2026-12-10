@@ -134,7 +134,7 @@ def fake_notify(monkeypatch):
 
 
 def in_process(fake):
-    """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-177)."""
+    """A launcher that carries the run forward here and now, with a fake agent, through the carrier (FR-178)."""
     from factory import carrier
 
     def launcher(store, run, state, step):

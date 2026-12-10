@@ -440,7 +440,7 @@ class Files:
         return open(self._run_dir(run_id) / "driver.log", "a")
 
     def checkpoints(self) -> sqlite3.Connection:
-        """LangGraph's checkpoints (FR-177): a cache rebuilt from the records, in a file of its own so factory.db's
+        """LangGraph's checkpoints (FR-178): a cache rebuilt from the records, in a file of its own so factory.db's
         schema never sees its tables. Dropped by deleting checkpoints.db, -wal and -shm while no driver runs."""
         return sqlite3.connect(self.home / "checkpoints.db", timeout=10, check_same_thread=False)
 
