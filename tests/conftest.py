@@ -33,8 +33,11 @@ def _no_plugins_in_the_fake_codebases_pytest(monkeypatch):
     """A fake codebase's test command is pytest, on the factory's own Python, and every test that drives a run starts
     it, contained, several times. Pytest loads every plugin installed beside it, and LangGraph's dependencies install
     two (langsmith's, anyio's): 0.62 s to start an empty pytest, against 0.13 s without them, which doubled the suite
-    (2026-12-10). The fake codebases use no plugin, so their pytest loads none. The sandbox clears the environment,
-    so the setting is added to what it passes in; a real codebase's runs are untouched."""
+    (2026-12-10). The fake codebases use no plugin, so their pytest loads none. Contained already (the suite run by a
+    factory run), the command is not wrapped again and inherits this environment, so the setting is put there; not
+    contained, the sandbox clears the environment, so it is added to what the sandbox passes in. A real codebase's
+    runs are untouched."""
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
     wrap = sandbox._wrap
 
     def without_plugins(*args, **kwargs):
