@@ -1,8 +1,8 @@
-"""Control: execution. Carries one run forward, a step at a time, until it must wait or has ended.
+"""Control: execution. One execution of one step, and the run's state outside any one step.
 
 The driver is general. It names no step and no persona, and decides nothing: it runs
-whatever step the run is on, in the way that step's entry says, and asks engine.py what
-each result means and what happens next.
+whatever step it is handed, in the way that step's entry says. carrier.py carries a run
+from step to step, and engine.py says what each result means and what happens next.
 
 One execution of a step has four stages:
 
@@ -15,23 +15,16 @@ One execution of a step has four stages:
 and then the step is committed if its entry says so, and its record completed.
 """
 import json
-import os
 import pathlib
-import signal
-import time
 from dataclasses import asdict, dataclass, replace
 
-from factory import (agent, checks, config, dialogue, engine, inputs, notify, own_files, proc, records, run_record,
+from factory import (checks, config, dialogue, engine, inputs, notify, own_files, proc, records, run_record,
                      sandbox, speckit, workflows, workspace)
-from factory.engine import Ask, CheckResult, End, Replan, StepResult, Wait
+from factory.engine import CheckResult, StepResult
 from factory.workspace import Workspace
 
 # What a dialogue's speakers read from the codebase's main line as it is now, not as at the run's start (FR-134).
 STANDING = ("requirements", config.IDEALS_FILE, speckit.CONSTITUTION_FILE)
-
-
-class Stopped(BaseException):
-    """Raised inside the driver when it is told to stop."""
 
 
 def workflow_of(run) -> list:
@@ -40,75 +33,6 @@ def workflow_of(run) -> list:
     settings = config.read_target_config(run.target, run.base_commit)
     workflow = workflows.workflow_for(speckit.available_at(run.target, run.base_commit), run.run_kind, settings.cycle)
     return workflows.overridden(workflow, settings.steps)         # the project's [steps.<name>] (FR-112)
-
-
-def advance(store, run_id, adapter=None, personas_dir=None, prompts_dir=None) -> None:
-    """Carry a run forward from its current step until it waits or ends."""
-    adapter = adapter or agent.get_adapter()
-    personas_dir = pathlib.Path(personas_dir or config.PERSONAS_DIR)
-    prompts_dir = pathlib.Path(prompts_dir or config.PROMPTS_DIR)
-    run = store.get("runs", run_id)
-    checkout = Workspace.of(run)
-    settings = config.read_target_config(run.target, run.base_commit)
-    try:
-        steps = workflow_of(run)
-        validate(steps, personas_dir, prompts_dir)      # a wrong name is found now, before any paid step
-        while True:
-            run = store.get("runs", run_id)
-            if run.state == "ended":        # ended from outside while we were working
-                return
-            step = engine.get(run.current_step, steps)
-            spent, done = records.so_far(store, run_id)
-            boxed = engine.over_budget(steps, step, spent, settings.spike_budget_dollars, done)
-            if boxed:                           # a spike at its budget (FR-117)
-                end_run(store, run_id, boxed.outcome, boxed.reason)
-                return
-            result, envelope = run_step(store, run, step, checkout, settings, adapter, personas_dir, prompts_dir)
-            asked = None
-            if result.failure == "question":    # on record the moment it is asked, whatever happens next
-                asked = records.ask(store, run_id, step.name, step.persona, result.failed_check.note)
-            attempts = {entry.name: records.attempts_counted(store, run_id, entry.name) for entry in steps}
-            earlier = records.defect_reports(store, run_id)[:-1]     # the last is this reply's own, if it is one
-            then = engine.next_step(step, result, attempts, run.attempt_limit, records.found(store, run_id), earlier)
-            if isinstance(then, End):
-                end_run(store, run_id, then.outcome, then.reason)
-                return
-            if isinstance(then, Wait) and step.dialogue:      # a round has ended (FR-120)
-                then = dialogue.close_round(store, run, steps, settings)
-                if isinstance(then, Wait):
-                    merge_questions(store, run, checkout, settings, adapter, personas_dir, prompts_dir)
-                    records.await_operator(store, run_id)
-                    now = dialogue.waiting(store, store.get("runs", run_id))
-                    tell(store, run_id, f"Run {run_id}: {now['says']}", " ".join(run.request.split()[:12]))
-                    return
-            if isinstance(then, Wait):
-                wait_for_operator(store, run, step, envelope or {})
-                return
-            if isinstance(then, Replan):        # the requirement changed: back to planning, build set aside
-                set_aside(store, run, checkout)
-                records.set_plan_aside(store, run_id, result.failed_check.note if result.failed_check else "")
-                records.set_state(store, run_id, "planning", current_step=then.step)
-                continue
-            if isinstance(then, Ask) and then.measure:      # the lead reads documents; it cannot measure (FR-100)
-                records.await_operator(store, run_id)
-                tell(store, run_id, f"Run {run_id}: a measurement is asked for", then.question)
-                return
-            if isinstance(then, Ask):           # the lead answers if it can; otherwise the operator is asked
-                answered, said = run_step(store, run, workflows.LEAD, checkout, settings, adapter,
-                                          personas_dir, prompts_dir)
-                if engine.lead_answered(answered, said):
-                    records.answer(store, asked.id, said["answer"], "lead")
-                    continue                    # the step that asked runs again, with the answer
-                records.await_operator(store, run_id)
-                tell(store, run_id, f"Run {run_id}: a question for you", then.question)
-                return
-            records.move(store, run_id, current_step=then.step)
-    except Stopped:
-        end_run(store, run_id, "needs-me", "stopped by operator")
-    except Exception as problem:            # a bug in the factory itself: record it, then let it show
-        records.event(store, run_id, "error", f"{type(problem).__name__}: {problem}")
-        end_run(store, run_id, "needs-me", f"the factory itself failed: {type(problem).__name__}: {problem}")
-        raise
 
 
 # ---- one execution of one step ----
@@ -497,19 +421,3 @@ def end_run(store, run_id, outcome, reason):
 def tell(store, run_id, title, body) -> None:
     sent = notify.send(title, body)
     records.event(store, run_id, "notify", title, {"sent": sent, "body": body})
-
-
-def drive(store, run_id) -> None:
-    """What the detached driver process runs: take over the run, and carry it forward."""
-    deadline = time.monotonic() + 10
-    while store.get("runs", run_id).driver_pid != os.getpid():     # wait to be handed the run
-        if time.monotonic() > deadline:
-            raise RuntimeError(f"run {run_id} was never handed to this driver")
-        time.sleep(0.02)
-
-    def stop(signum, frame):
-        raise Stopped()
-
-    signal.signal(signal.SIGTERM, stop)
-    signal.signal(signal.SIGINT, stop)
-    advance(store, run_id)

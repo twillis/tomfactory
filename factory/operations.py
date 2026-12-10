@@ -14,8 +14,8 @@ import sys
 from collections import Counter
 from dataclasses import dataclass, field, replace
 
-from factory import (agent, config, dialogue, driver, known_good, own_files, proc, records, run_record, sandbox,
-                     speckit, workflows, engine, workspace)
+from factory import (agent, carrier, config, dialogue, driver, known_good, own_files, proc, records, run_record,
+                     sandbox, speckit, workflows, engine, workspace)
 from factory.store import open_store
 from factory.workspace import Workspace
 
@@ -812,7 +812,7 @@ def doctor() -> list[Health]:
 def drive(run_id) -> None:
     """What a detached driver process runs. Not something the operator calls."""
     store = open_store(config.home())
-    driver.drive(store, run_id)
+    carrier.drive(store, run_id)
     start_next(store)       # the next queued request, if this run's end lets it start (FR-161)
 
 
