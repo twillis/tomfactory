@@ -53,6 +53,14 @@ conversation was carried over.
   tests or records. He settled it (chat, 2026-12-10): "if I clone the factory and run the factory the orchestration is included
   not that I have to run the factory from Claude". A problem statement, not yet a design.
 
+- The bookkeeping clouds the interesting bits. His words, 2026-12-10: "a lot of stuff I've seen so far is stuff
+  similar to bookkeeping that looks an awful lot like sidekiq and having that inlined is noise for someone figuring
+  out how it all works". LangGraph (run 217) takes the loop, but the bookkeeping inside a step stays inline: the
+  step and event records, notifications, attempt counts, and the run record written at the end. His next thought,
+  the same day: "maybe decorators. Or something else bc it really clouds up the interesting bits but we can
+  review later". To review with him: where the bookkeeping sits in driver.py and carrier.py once run 217 lands,
+  and whether a decorator or context manager around a step (or a LangGraph node) could hold it.
+
 ## Refactor list
 
 Items carry his words where they came from him.
