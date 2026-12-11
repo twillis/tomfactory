@@ -4,10 +4,10 @@ The driver is general. It names no step and no persona, and decides nothing: it 
 whatever step it is handed, in the way that step's entry says. carrier.py carries a run
 from step to step, and engine.py says what each result means and what happens next.
 
-One execution of a step has four stages, after, for a run's first dialogue step only, its codebase's setup:
+One execution of a step has the stages below. The first, set up, runs only for a run's first dialogue step:
 
   set up    its codebase's setup command, run once before planning, so planners read what is installed (FR-179)
-  prompt   for an agent step: the persona, the prompt with its inputs filled in, and how to ask
+  prompt    for an agent step: the persona, the prompt with its inputs filled in, and how to ask
   execute   the agent program runs it, if it is an agent step
   generate  for an agent step that changed one of the codebase's generate inputs, its generator runs (FR-171)
   verify    the always-applied checks, undoing a change the step was not allowed to make;

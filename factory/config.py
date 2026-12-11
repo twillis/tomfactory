@@ -126,23 +126,38 @@ def read_target_config(target, commit) -> TargetConfig:
                  "readable_docs", "reference_docs", "probe_cannot_run_exit_codes"):
         if name in known:
             known[name] = tuple(known[name])
-    if known.get("generate_command"):       # a generator with nothing to call for it, or nowhere to write (FR-171)
-        for name in ("generate_inputs", "generate_outputs"):
-            if not known.get(name):
-                raise ConfigError(f"{target}/.factory.toml: generate_command needs {name}: the generator runs only"
-                                  " when one of its inputs changed, and may change only its outputs")
-    if known.get("climbs_to", "standard") not in ("light", "middle", "standard", "strongest"):
-        raise ConfigError(f"{target}/.factory.toml: climbs_to must be light, middle, standard or strongest")
-    if known.get("effort_climbs_to", "high") not in ("low", "medium", "high", "xhigh", "max"):
-        raise ConfigError(f"{target}/.factory.toml: effort_climbs_to must be low, medium, high, xhigh or max")
-    for entry in known.get("readable_docs", ()):
-        if ":" not in entry:
-            raise ConfigError(f"{target}/.factory.toml: readable_docs takes \"<codebase path>:<file or folder>\";"
-                              f" got {entry!r}")
+    _check_generate(target, known)
+    _check_climbs(target, known)
+    _check_readable_docs(target, known)
     _check_reference_paths(target, commit, known)
     if known.get("red_command"):
         _check_red_command(target, known["red_command"], known.get("test_report"))
     return TargetConfig(**known)
+
+
+def _check_generate(target, settings) -> None:
+    """A generator needs something to call for it and somewhere to write (FR-171)."""
+    if settings.get("generate_command"):
+        for name in ("generate_inputs", "generate_outputs"):
+            if not settings.get(name):
+                raise ConfigError(f"{target}/.factory.toml: generate_command needs {name}: the generator runs only"
+                                  " when one of its inputs changed, and may change only its outputs")
+
+
+def _check_climbs(target, settings) -> None:
+    """The highest grade (climbs_to) and effort (effort_climbs_to) a retried step may climb to (FR-109, FR-158)."""
+    if settings.get("climbs_to", "standard") not in ("light", "middle", "standard", "strongest"):
+        raise ConfigError(f"{target}/.factory.toml: climbs_to must be light, middle, standard or strongest")
+    if settings.get("effort_climbs_to", "high") not in ("low", "medium", "high", "xhigh", "max"):
+        raise ConfigError(f"{target}/.factory.toml: effort_climbs_to must be low, medium, high, xhigh or max")
+
+
+def _check_readable_docs(target, settings) -> None:
+    """Each readable_docs entry is "<codebase path>:<file or folder>"."""
+    for entry in settings.get("readable_docs", ()):
+        if ":" not in entry:
+            raise ConfigError(f"{target}/.factory.toml: readable_docs takes \"<codebase path>:<file or folder>\";"
+                              f" got {entry!r}")
 
 
 def _check_reference_paths(target, commit, settings) -> None:
