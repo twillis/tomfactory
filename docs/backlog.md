@@ -120,20 +120,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 - **Suggestion** — `factory/cli.py:256-257`: tell a measurement from a question by the open question's recorded `measure` flag, not by re-reading the last step's checks, now that the carrier records the flag. (S9: one home; left by the plan.)
 
-## From run 20261211-012620-dependency-docs (FR-179, reference docs for a codebase's dependencies)
-
-### factory/inputs.py and factory/workflows.py (workflows.py hand-built: the operator's edit)
-
-- **Suggestion** — `factory/workflows.py` and `factory/inputs.py`: rename the `built_on` input (e.g. `what_it_uses`) and register `_built_on` + `_dependencies` as a named function, not a lambda; the input now carries the codebase's own dependency docs too, so its name misleads every prompt that cites it. (Plan's entry; S9: a reader can tell where a thing lives.)
-
-### factory/checks.py (hand-built: the operator's edit)
-
-- **Suggestion** — `factory/checks.py` `_set_up_then`: raise `SetupFailed` when `set_up`'s note is not empty instead of re-testing `done.timed_out or done.exit_code != 0`; "setup passed" is now decided in `set_up`, here, and by the driver reading `note == ""`. (S9: one home per rule.)
-
-### tests
-
-- **Suggestion** — `tests/test_dependency_docs.py`: move the `framework` fixture from `tests/test_built_on.py` into `tests/conftest.py` instead of importing it from a test module with `# noqa`; the same pattern was closed once for `test_cycle.py`. (Layers with explicit interfaces, applied to tests.)
-
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
 - **Idea** — project-defined gates: a codebase names its own checks and what a failure does, beyond the factory's (his words: "a way for a project to define it's gates beyond what the factory does. Bc gherkin might not be a thing on every project"). FR-175 put a Gherkin duty in the factory's own prompts; a project gate would hold it instead.

@@ -323,8 +323,8 @@ def _set_up_then(ctx, argv) -> tuple[int | None, str, dict]:
     settings, how = ctx.target_config, {"network": ctx.target_config.test_network}
     if settings.setup_command:
         how["setup"] = {"network": True}
-        done, output, _ = set_up(ctx.checkout, settings, ctx.timeout, ctx.on_child, ctx.stderr_file)
-        if done.timed_out or done.exit_code != 0:
+        done, output, failed = set_up(ctx.checkout, settings, ctx.timeout, ctx.on_child, ctx.stderr_file)
+        if failed:
             raise SetupFailed(output, done.timed_out, how)
     done, output = _contained(ctx, argv, settings.test_network)
     return (None if done.timed_out else done.exit_code), output, how
