@@ -4,23 +4,6 @@ Maintenance notes from the architect. Each entry can be handed to the factory as
 (`--tidy code` or `--tidy tests` for most). A **Warning** will cause trouble if left; a **Suggestion** would make
 the code better. Closed entries are in `docs/backlog-done.md`.
 
-## From run 212 (target_c E8), found by the orchestrator, 2026-12-04
-
-### factory/operations.py, factory/workspace.py
-
-- **Warning** — a restart from main's head is recorded but the checkout does not move. Run 212 ended needs-me at
-  `baseline`; the target's head had moved (25eeccf to ae99625); `factory resume` logged `restarted_from` 25eeccf →
-  ae99625 and set `runs.base_commit` to ae99625, yet the run's branch afterwards (b121f2a, 476dad5, 4d110fa) has
-  25eeccf as its parent and lacks ae99625. `recheck_plan` then found the plan stale and the dialogue wrote plan 2
-  against ae99625 (copied into `.factory-main/`), but `baseline` ran on 25eeccf's code and failed the same way. Likely
-  place: `Workspace.move_to` resets the checkout, and a later step (the re-plan's record commit, or `undo`) puts the
-  branch back on its old tip. Pin with a test: resume a needs-me run that built nothing after the head moves; assert
-  the checkout's HEAD contains the new head, and that `base_commit` and the checkout agree after the re-plan. The run
-  was abandoned and requested again (the operator's "a"); fix between runs, never mid-run.
-  *Seen 2026-12-11:* run 220 resumed after main moved, and its baseline ran on the new head (it passed, where the
-  old head failed), so `move_to` holds when the plan is still current. The path in this warning, a stale plan that
-  is re-planned, was not exercised; the warning stands until a test pins it.
-
 ## From run 20261203-021306-generate-command-2 (FR-171, a codebase's generate command)
 
 ### factory/driver.py
@@ -82,12 +65,10 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ### factory/operations.py
 
-- **Warning** — `factory/operations.py` `_moved_since_approval`: take the step a moved run carries on at from `engine.after_wait("approve", dialogue_step, moved=True).step`, not `dialogue_step.on_moved` by hand; today approval routes through `engine` and resume restates the rule, so a change to it there leaves resume behind. (Layers: the route's one home is the engine.)
 - **Suggestion** — `factory/operations.py`: name "the state a step implies" once (`_state_at(step, steps)`), used by `_launch_at` and `resume`; `resume` re-reads the table after a restart only to compute the state `_launch_at` then computes again. (S9.)
 
 ### factory/inputs.py
 
-- **Warning** — `factory/inputs.py` `_codebase_moved`: span from the first `restarted_from` event's `from` to the last one's `to`; now that resume can restart a run approval already restarted, `recheck_plan` is told only of the second move. (The plan check's note, not taken; FR-125.)
 - **Suggestion** — `factory/inputs.py` `fill`: let a step's entry name inputs that are not Markdown (raw check output such as `{{failure}}`) so `outline.nested` leaves them as they are; today every unfenced input is rewritten and nothing can opt out. (S7: name where a derived behaviour is overridden.)
 
 ### factory/run_record.py
@@ -117,6 +98,21 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ### factory/cli.py
 
 - **Suggestion** — `factory/cli.py:256-257`: tell a measurement from a question by the open question's recorded `measure` flag, not by re-reading the last step's checks, now that the carrier records the flag. (S9: one home; left by the plan.)
+
+## From run 20261211-132723-restart-builds-on-head (FR-125, FR-173, a restarted run is built on main's head)
+
+### factory/operations.py
+
+- **Warning** — `factory/operations.py` `approve` (line 357): build `needed` as `{step.name, engine.after_wait("approve", step, moved=True).step}` instead of naming `step.on_moved` by hand, so the engine is the only place that knows the moved route; `_moved_since_approval` now asks the engine and approve still does not. (Layers: the route's one home; the architect's note on the plan, not taken.)
+
+### factory/driver.py
+
+- **Suggestion** — `factory/driver.py` `set_aside`: take `back_to` from the latest `approved` or `restarted_from` event (its `commit` or `to`), one rule in place of a two-query conditional and a comment about a case that cannot happen; today it silently depends on `approve` writing `approved` after `_restart_if_moved`. (Ideal: readable top to bottom; S9.)
+- **Warning** — `factory/driver.py` `set_aside`: on the resume path it moves only the run's own record commit onto an `-aside-N` branch, leaving a side branch with nothing built on it; skip the side branch when nothing but the record was committed since `back_to`. (Tidy left by the plan.)
+
+### tests
+
+- **Suggestion** — `tests/conftest.py`: add one `section(text, heading)` helper (up to the next `## `) and use it in `tests/test_dialogue.py` `told_at_the_last_recheck` and `tests/test_cycle.py:436`; the new helper names the heading that follows in `prompts/recheck_plan.md`, so reordering the prompt changes what the test reads. (S9: one home.)
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 

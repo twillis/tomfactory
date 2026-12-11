@@ -136,3 +136,20 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   **Closed** 2026-12-11, found already done when the orchestrator checked the backlog against the code: no copy of `files_changed_since_base() | dirty()` is left; `checks.py` uses `touched_since_base()` (lines 214, 588).
 - **Suggestion** — `factory/checks.py` `lines_within_length` docstring (about line 230): "Documentation is not measured" is untrue for `specs/`; say the lines under `docs_paths` are not measured, as `_limits` now does.
   **Closed** 2026-12-11, found already done when the orchestrator checked the backlog against the code: the docstring now says what is under `docs_paths` is not measured, a specification included.
+- **Warning** — a restart from main's head is recorded but the checkout does not move. Run 212 ended needs-me at
+  `baseline`; the target's head had moved (25eeccf to ae99625); `factory resume` logged `restarted_from` 25eeccf →
+  ae99625 and set `runs.base_commit` to ae99625, yet the run's branch afterwards (b121f2a, 476dad5, 4d110fa) has
+  25eeccf as its parent and lacks ae99625. `recheck_plan` then found the plan stale and the dialogue wrote plan 2
+  against ae99625 (copied into `.factory-main/`), but `baseline` ran on 25eeccf's code and failed the same way. Likely
+  place: `Workspace.move_to` resets the checkout, and a later step (the re-plan's record commit, or `undo`) puts the
+  branch back on its old tip. Pin with a test: resume a needs-me run that built nothing after the head moves; assert
+  the checkout's HEAD contains the new head, and that `base_commit` and the checkout agree after the re-plan. The run
+  was abandoned and requested again (the operator's "a"); fix between runs, never mid-run.
+  *Seen 2026-12-11:* run 220 resumed after main moved, and its baseline ran on the new head (it passed, where the
+  old head failed), so `move_to` holds when the plan is still current. The path in this warning, a stale plan that
+  is re-planned, was not exercised; the warning stands until a test pins it.
+  **Closed** by run `20261211-132723-restart-builds-on-head`: the cause was `driver.set_aside`, which put a re-planned checkout back to the last approval's commit, on the old head; it now goes back to the later of the last approval and the last restart. `move_to` was right.
+- **Warning** — `factory/inputs.py` `_codebase_moved`: span from the first `restarted_from` event's `from` to the last one's `to`; now that resume can restart a run approval already restarted, `recheck_plan` is told only of the second move. (The plan check's note, not taken; FR-125.)
+  **Closed** by run `20261211-132723-restart-builds-on-head`, with one difference: the span runs over the restarts since the last `agreed` event (`records.events_since`), not since the first restart, so a re-planned run is not told again of a move its new plan already read.
+- **Warning** — `factory/operations.py` `_moved_since_approval`: take the step a moved run carries on at from `engine.after_wait("approve", dialogue_step, moved=True).step`, not `dialogue_step.on_moved` by hand; today approval routes through `engine` and resume restates the rule, so a change to it there leaves resume behind. (Layers: the route's one home is the engine.)
+  **Closed** by run `20261211-132723-restart-builds-on-head`: done as written. `approve`'s `needed` set still names `step.on_moved`; that is a new entry in `docs/backlog.md`.

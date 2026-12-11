@@ -193,9 +193,10 @@ def _planning_answers(src):
 
 
 def _codebase_moved(src):
-    """What the codebase gained since the dialogue read it, for the re-check of a plan approved after (FR-125)."""
-    moved = src.store.query("events", {"run_id": src.run.id, "kind": "restarted_from"})
-    return src.checkout.moved(moved[-1].payload["from"], moved[-1].payload["to"]) if moved else ""
+    """What the codebase gained since the dialogue read it: every restart since the plan was agreed, for the
+    re-check of a plan approved or resumed after (FR-125, FR-173)."""
+    moved = records.events_since(src.store, src.run.id, "restarted_from", "agreed")
+    return src.checkout.moved(moved[0].payload["from"], moved[-1].payload["to"]) if moved else ""
 
 
 def _standing(src):

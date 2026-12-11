@@ -4,6 +4,7 @@ On a sprint codebase an ask starts a dialogue: each round the analyst, the plann
 all speak, each with its own batch for the asker; the run waits for the asker's answers, given as one batch; the
 planner proposes "aligned" with the plan and an estimate; the asker agrees; approval is a separate decision.
 """
+import pathlib
 import stat
 
 import pytest
@@ -12,7 +13,7 @@ from factory import cli, config, dialogue, driver, operations, records, run_reco
 from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import (ARCHITECT, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
-                            commit_files, drive_with, git, merges, planner_says, speaks, sprint_settings,
+                            commit_files, drive_with, git, in_process, merges, planner_says, speaks, sprint_settings,
                             to_the_end)
 from tests.fake_agent import FakeAgent
 
@@ -633,6 +634,90 @@ def test_resume_is_refused_where_the_moved_heads_settings_give_the_run_another_w
     with pytest.raises(Refused, match="another workflow"):
         operations.resume(run.id)
     assert open_store(home).get("runs", run.id).outcome == "needs-me"
+
+
+# ---- FR-125, FR-173: a run restarted from main's head is built on it, and its plan check hears of every move ----
+
+STILL = {"envelope": {"verdict": "accept", "findings": []}}
+STALE = {"envelope": {"verdict": "stale", "findings": ["NOTES.md is new"]}}
+PLAN_2 = "Plan 2, on the new head."
+
+
+def main_gains(target, name):
+    """Main gains one file, as if work were merged meanwhile. Returns the new head."""
+    return git(commit_files(target, {name: "merged meanwhile\n"}), "rev-parse", "HEAD")
+
+
+@pytest.mark.fr("FR-173")
+def test_a_run_resumed_after_main_moved_whose_plan_is_then_found_stale_is_built_on_the_moved_head(
+        home, sprint, fake_notify, monkeypatch):
+    run = stopped(home, sprint, monkeypatch)        # approved on the old head, then stopped at baseline
+    moved = main_gains(sprint, "NOTES.md")
+    seen = {}
+
+    def write_tests(call):
+        seen["has NOTES.md"] = (pathlib.Path(call["cwd"]) / "NOTES.md").exists()
+        return WRITE_TESTS
+
+    fake = FakeAgent([STALE, *aligned_round(PLAN_2), write_tests, *BUILD_TO_THE_END[1:]])
+    monkeypatch.setattr(operations, "launch", in_process(fake))
+    operations.resume(run.id)
+    operations.agree(run.id)
+    done = operations.approve(run.id)
+    assert done.outcome == "accepted", done.reason
+    assert seen == {"has NOTES.md": True}                   # the tests are written on the moved head
+    assert done.base_commit == moved
+    assert moved in git(sprint, "log", "--format=%H", done.branch).split()     # and the branch is built on it
+
+
+def restarted_twice(home, sprint, monkeypatch):
+    """Agreed; approved after main gained NOTES.md (restart 1); stopped before the re-check; resumed after main gained
+    OTHER.md (restart 2), the plan still current."""
+    run, _ = start(sprint, aligned_round())
+    operations.agree(run.id)
+    main_gains(sprint, "NOTES.md")
+    monkeypatch.setattr(operations, "launch", not_driven)
+    operations.approve(run.id)
+    driver.end_run(open_store(home), run.id, "needs-me", "stopped by operator")
+    main_gains(sprint, "OTHER.md")
+    fake = FakeAgent([STILL, *BUILD_TO_THE_END])
+    monkeypatch.setattr(operations, "launch", in_process(fake))
+    return operations.resume(run.id), fake
+
+
+def replanned_then_moved(home, sprint, monkeypatch):
+    """Agreed; main gained NOTES.md; approval found the plan stale and plan 2 was agreed; main gained OTHER.md; plan 2
+    is approved and re-checked, still current."""
+    run, fake = start(sprint, [*aligned_round(), STALE, *aligned_round(PLAN_2), STILL, *BUILD_TO_THE_END])
+    operations.agree(run.id)
+    main_gains(sprint, "NOTES.md")
+    operations.approve(run.id)
+    operations.agree(run.id)
+    main_gains(sprint, "OTHER.md")
+    return operations.approve(run.id), fake
+
+
+def told_at_the_last_recheck(fake):
+    """What the last re-check of the plan was told the codebase gained, found by its step's prompt."""
+    rechecks = [c["prompt"] for c in fake.calls if "re-check an agreed plan" in c["prompt"]]
+    section = rechecks[-1].split("## What the codebase gained since the dialogue read it", 1)[1]
+    return section.split("## What to look for", 1)[0]
+
+
+@pytest.mark.fr("FR-125")
+@pytest.mark.parametrize("setup, told, not_told, from_the_first_base", [
+    (restarted_twice, ["NOTES.md", "OTHER.md"], [], True),          # both restarts since the one agreement
+    (replanned_then_moved, ["OTHER.md"], ["NOTES.md"], False),      # plan 2's dialogue already read NOTES.md
+], ids=["two-restarts", "after-a-re-plan"])
+def test_the_plan_check_is_told_of_every_move_since_the_plan_was_agreed_and_of_none_before_it(
+        home, sprint, fake_notify, monkeypatch, setup, told, not_told, from_the_first_base):
+    first_base = git(sprint, "rev-parse", "HEAD")
+    run, fake = setup(home, sprint, monkeypatch)
+    assert run.outcome == "accepted", run.reason
+    moved = told_at_the_last_recheck(fake)
+    assert [name for name in told if name not in moved] == []
+    assert [name for name in not_told if name in moved] == []
+    assert (f"From {first_base[:10]} " in moved) == from_the_first_base
 
 
 # ---- FR-126: the agents say how much dialogue a change needs; a tidy may align at once ----

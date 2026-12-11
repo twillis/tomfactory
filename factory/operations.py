@@ -398,8 +398,9 @@ def _moved_since_approval(store, run, steps) -> str | None:
     current = records.current_plan(store, run.id)
     if not current or current.decision != "approved" or _built(run):
         return None
-    restarted = _restart_if_moved(store, run, {run.current_step, dialogue_step.on_moved})
-    return dialogue_step.on_moved if restarted else None
+    then = engine.after_wait("approve", dialogue_step, moved=True).step
+    restarted = _restart_if_moved(store, run, {run.current_step, then})
+    return then if restarted else None
 
 
 def agree(run_id=None) -> dict:
