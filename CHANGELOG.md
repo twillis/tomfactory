@@ -121,6 +121,25 @@
     `specs/001-near-loop-factory/spec.md`, and the playbook's "Acceptance scenarios (Gherkin)" section.
   - To see it: `pytest tests/test_cycle.py -k glue`.
 
+- **A codebase's generator fails cleanly, on its own time, and is judged in one place (FR-171).** The generator's
+  fixes from the backlog, and the split of `verify` they needed.
+  - A generator that fails or hits its time limit has what it wrote put back. The step's own edits stay as the agent
+    left them. A file the generator left on an earlier attempt in a row counts as the step's own change only if the
+    step edits it; a hand edit still counts (the operator's ruling "a", 2026-12-02).
+  - The generator has its own time limit, 300 seconds, fixed in the factory and not set per codebase. A run it stops
+    says the generator was stopped, at that limit.
+  - A failed generator sends the step back by its entry's `on_fail`, whatever the verdict. It no longer follows a
+    `test_defect` route to `mend_tests`.
+  - A check, or the generator, that cannot be contained fails the step as `uncontained`, a new failure kind, and the
+    run says it could not be contained. Before, it failed as `error` with the agent program's wording.
+  - `verify` is one function per stage: guards, question, generator, own checks, smells. Its behaviour is unchanged.
+  - Where it lives: `verify`, `generate` and `counted_from` in `factory/driver.py`; `run_generator` and
+    `generated_outside` in `factory/checks.py`; `next_step` in `factory/engine.py`; `_v9_uncontained_is_a_failure` in
+    `factory/store.py`; `contents` and `put_back` in `factory/workspace.py`; `NOT_THE_WORK` in `factory/records.py`.
+    The engine, checks and store edits, and the minimal change to `generate`, were made by hand on main before
+    approval.
+  - To see it: `pytest tests/test_generate.py tests/test_workflow.py tests/test_sandbox.py`.
+
 ### Notes for the operator
 
 - The factory's record of the tests after the build: `820 passed, 63 skipped, 5 deselected, 1 warning in 228.19s`.
@@ -184,3 +203,23 @@
 - Smells the factory recorded for FR-125 and FR-173: none.
 - Left for you, in `docs/backlog.md`: `approve`'s `needed` set in `factory/operations.py` still names `step.on_moved` by
   hand, and `set_aside`'s `-aside-N` branch on the resume path has nothing built on it.
+- For FR-171 (the generator fails cleanly), the factory's record of the tests after the build, attempt 1, passed:
+  `938 passed, 63 skipped, 5 deselected, 1 warning in 301.78s (0:05:01)`. Coverage is not measured on this codebase.
+- This run adds 68 lines of tests and removes or rewrites 4; no test file is deleted. That is within the codebase's
+  budget of 300 for lines added.
+- Two existing tests now expect the new behaviour, as the operator ruled (Q580): `tests/test_sandbox.py` line 229
+  expects `uncontained`, and the uncontained test in `tests/test_generate.py` expects it and the words "could not be
+  contained". No requirement is weakened.
+- Smells the factory recorded, not fixed in this change:
+  - `specs/001-near-loop-factory/spec.md:352`, the FR-171 line, is 1794 characters.
+  - `specs/001-near-loop-factory/contracts/workflow.md` lines 157 (171), 159 (256), 161 (126), 261 (196) and 313 (134),
+    and `specs/001-near-loop-factory/data-model.md:88` (155), are over the 120-character limit.
+  - A line of the plan's code, `if not under(name, settings.generate_outputs) or under(name, ...`, is 121 characters.
+- Left for you:
+  - `factory/engine.py`'s comment on `StepResult.message` still says it is the agent program's message, for `error`.
+    The plan's note asked for it to be reworded; the builder may not touch `engine.py`.
+  - The advisory branch in `next_step` still comes before the `uncontained` branch, so an advisory step whose check
+    could not be contained goes on with nothing said. It is in `docs/backlog.md`.
+- Known gaps from the last run's notes are closed: a generator that cannot be contained no longer ends with the
+  agent-failure wording, a failed generator no longer leaves its half-written files, and a generator has its own
+  time limit.
