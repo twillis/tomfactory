@@ -14,7 +14,7 @@ import sys
 from collections import Counter
 from dataclasses import dataclass, field, replace
 
-from factory import (agent, carrier, config, dialogue, driver, known_good, own_files, proc, records, run_record,
+from factory import (agent, config, dialogue, driver, known_good, own_files, proc, records, run_record,
                      sandbox, speckit, workflows, engine, workspace)
 from factory.store import open_store
 from factory.workspace import Workspace
@@ -810,7 +810,9 @@ def doctor() -> list[Health]:
 
 
 def drive(run_id) -> None:
-    """What a detached driver process runs. Not something the operator calls."""
+    """What a detached driver process runs. Not something the operator calls. The carrier, and LangGraph with it,
+    is imported here, so the operator's commands do not pay for loading it (about half a second)."""
+    from factory import carrier
     store = open_store(config.home())
     carrier.drive(store, run_id)
     start_next(store)       # the next queued request, if this run's end lets it start (FR-161)
