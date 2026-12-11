@@ -154,11 +154,12 @@ Rules, in the order they are applied:
 |---|-----------|--------|
 | 1 | `factory_untouched` or `changes_allowed` failed | the driver undoes the change; `End("needs-me")`, naming the files |
 | 2 | The step is advisory and failed in any other way | carry on to its `on_pass`; the failure stays on its step record |
-| 3 | The step timed out | `End("needs-me")`, naming the step and the time limit |
-| 4 | The agent program failed (an error, or a usage limit), or refused to let the agent edit a file inside its own checkout | `End("needs-me")`, carrying the program's message or the refused paths. Trying again cannot help, so no attempt is spent on it. |
-| 5 | `envelope_valid` failed | `Rework(this step)` |
-| 6 | A step-specific check failed | the entry's `on_fail` |
-| 7 | Everything passed | the entry's `on_pass` |
+| 3 | The step, or the codebase's generator after it, timed out | `End("needs-me")`, naming the step and the time limit: the step's, or the generator's own (300 seconds) |
+| 4 | A check or the generator could not be contained | `End("needs-me")`, saying so |
+| 5 | The agent program failed (an error, or a usage limit), or refused to let the agent edit a file inside its own checkout | `End("needs-me")`, carrying the program's message or the refused paths. Trying again cannot help, so no attempt is spent on it. |
+| 6 | `envelope_valid` failed | `Rework(this step)` |
+| 7 | A step-specific check failed | the entry's `on_fail`; a failed generator → the entry's `on_fail`, whatever its verdict |
+| 8 | Everything passed | the entry's `on_pass` |
 
 And one rule about rework:
 
@@ -257,7 +258,7 @@ Each agent step must end its reply with one JSON object. Required keys and types
 | `document` | `summary` | text |
 | | `files_changed` | list |
 
-A missing key or a wrong type is a malformed envelope (rule 4). An `edge_cases` list that is present but empty is a failed `edge_cases_stated` check (rule 5). Both lead to `Rework("write_tests")`.
+A missing key or a wrong type is a malformed envelope (rule 6). An `edge_cases` list that is present but empty is a failed `edge_cases_stated` check (rule 7). Both lead to `Rework("write_tests")`.
 
 File lists in envelopes are the agent's own account and are recorded as given. The factory decides what changed from git alone.
 
@@ -309,7 +310,7 @@ CheckResult     name           the check's name
                                fails as "timeout", not "check"
 
 StepResult      passed         bool
-                failure        None, or one of workflow.FAILURES: timeout | error | guard | malformed | check | question
+                failure        None, or one of workflow.FAILURES: timeout | error | guard | malformed | check | question | uncontained
                 failed_check   the CheckResult that failed, or None
                 message        the agent program's message, for "error"
 

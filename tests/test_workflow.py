@@ -131,6 +131,8 @@ def follows(got, expected):
     return isinstance(got, End) and got.outcome == outcome and bool(got.reason) and all(w in got.reason for w in words)
 
 
+GEN_STOPPED = "the codebase's generator, `sh gen.sh`, was stopped at its time limit of 300 seconds"
+
 NEXT = [
     # (step, how it went, attempts so far, what follows)                                 requirement
     ("plan", PASSED, {}, Wait()),                                                         # FR-002
@@ -155,6 +157,12 @@ NEXT = [
     ("architecture_review", failed(), {}, Run("document")),                                             # FR-050
     ("architecture_review", StepResult(False, "guard", CheckResult(False, "it changed: viewer.py")), {},
      ended("needs-me", "viewer.py")),
+    ("build", failed("generate", "gen exited 1", verdict="test_defect"), {}, Run("build")),          # FR-171
+    ("build", failed("tests_pass", "test_x failed", verdict="test_defect"), {}, Run("mend_tests")),  # FR-097
+    ("build", StepResult(False, "uncontained", message="the tests_pass check could not be contained, so it was not"
+                         " run: no sandbox"), {}, ended("needs-me", "build", "could not be judged")),  # FR-171
+    ("build", StepResult(False, "timeout", CheckResult(False, GEN_STOPPED, timed_out=True, name="generate"),
+                         message=GEN_STOPPED), {}, ended("needs-me", "after the build step", GEN_STOPPED)),  # FR-171
 ]
 
 
@@ -170,6 +178,7 @@ NEXT = [
 @pytest.mark.fr("FR-045")
 @pytest.mark.fr("FR-049")
 @pytest.mark.fr("FR-050")
+@pytest.mark.fr("FR-171")
 @pytest.mark.parametrize("name, result, attempts, expected", NEXT)
 def test_what_follows_a_step(name, result, attempts, expected):
     got = next_step(step(name), result, attempts, LIMIT)

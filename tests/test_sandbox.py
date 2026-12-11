@@ -220,13 +220,15 @@ def no_containment(tmp_path, monkeypatch):
 
 
 @pytest.mark.fr("FR-074")
+@pytest.mark.fr("FR-171")
 def test_without_containment_the_tests_are_not_run_and_the_run_says_why(cycle, no_containment):
     marker = "tests/ran-uncontained"
     canary = f"import pathlib\n\ndef test_canary():\n    pathlib.Path('{marker}').write_text('x')\n"
     run, _, store, _ = cycle(script()[:1], files={"tests/test_canary.py": canary})
     assert run.outcome == "needs-me" and run.current_step == "baseline"
     assert "cannot contain" in run.reason and "Permission denied" in run.reason
-    assert record(store, run, "baseline").failure == "error"
+    assert "could not be contained" in run.reason
+    assert record(store, run, "baseline").failure == "uncontained"
     assert not (pathlib.Path(run.workspace) / marker).exists()
 
 

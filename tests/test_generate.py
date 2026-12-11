@@ -19,6 +19,20 @@ GEN = ("import pathlib, sys\n"
        "pathlib.Path('out').mkdir(exist_ok=True)\n"
        "pathlib.Path('out/spec.sql').write_text(f'-- {spec}\\n')\n")
 STRAY = GEN + "pathlib.Path('stray.txt').write_text('stray\\n')\n"     # also writes outside its outputs
+HALF = ("import pathlib, sys\n"                                         # on a bad spec, half-writes, then fails
+        "spec = pathlib.Path('spec.txt').read_text().strip()\n"
+        "pathlib.Path('out').mkdir(exist_ok=True)\n"
+        "if spec == 'bad':\n"
+        "    pathlib.Path('out/partial.sql').write_text('-- half\\n')\n"
+        "    pathlib.Path('out/hand.sql').write_text('-- generated\\n')\n"
+        "    print('bad spec')\n"
+        "    sys.exit(1)\n"
+        "pathlib.Path('out/spec.sql').write_text(f'-- {spec}\\n')\n")
+SLOW = ("import pathlib, time\n"                                        # writes, then runs past any short limit
+        "pathlib.Path('out').mkdir(exist_ok=True)\n"
+        "pathlib.Path('out/partial.sql').write_text('-- half\\n')\n"
+        "time.sleep(30)\n")
+INTO_TESTS = GEN.replace("'out", "'tests/generated").replace("exist_ok", "parents=True, exist_ok")
 
 # The default settings, with every generate_ line left out, so a test's own are the only ones.
 PLAIN = "".join(line + "\n" for line in config.DEFAULT_FACTORY_TOML.splitlines() if not line.startswith("generate_"))
@@ -96,13 +110,52 @@ def test_the_generator_runs_after_a_step_that_changed_an_input_and_only_then(cyc
 
 # ---- refusals ----
 
+@pytest.mark.fr("FR-170")
 @pytest.mark.fr("FR-171")
 def test_a_generator_that_writes_outside_its_outputs_has_the_step_undone(cycle):
     run, _, store, _ = cycle(script(build=build({"spec.txt": "second\n"})), files=codebase(STRAY))
     assert run.outcome == "needs-me" and record(store, run, "build").failure == "guard"
     assert "stray.txt" in run.reason and "may change its generate_outputs only" in run.reason
-    assert "stray.txt" in events(store, run, "guard")[0].payload["files"]
+    assert [e.payload["files"] for e in events(store, run, "guard")] == [["stray.txt"]]  # not the allowed spec.sql
     assert git(run.workspace, "status", "--porcelain") == ""             # back at its last commit
+
+
+@pytest.mark.fr("FR-171")
+def test_a_failed_generators_files_are_put_back_and_the_steps_hand_edits_kept(cycle):
+    attempts = [build({"spec.txt": "bad\n", "out/hand.sql": "-- by hand\n"}), build({"spec.txt": "good\n"})]
+    run, _, store, target = cycle(script(build=attempts), files=codebase(HALF))
+    assert run.outcome == "accepted", run.reason
+    assert "out/partial.sql" not in on_branch(target, run)               # what it half-wrote is gone
+    assert git(target, "show", f"{run.branch}:out/hand.sql") == "-- by hand"     # as the agent left it
+    assert events(store, run, "generated")[0].payload.get("left") == {}  # nothing it left counts on the next try
+
+
+@pytest.mark.fr("FR-170")
+@pytest.mark.fr("FR-171")
+@pytest.mark.parametrize("edits, outcome", [
+    ({}, "accepted"),                                                   # its files as the generator left them
+    ({"tests/generated/spec.sql": "-- by hand\n"}, "needs-me"),         # a hand edit is the step's: ruling "a"
+], ids=["untouched", "edited_by_hand"])
+def test_a_next_attempt_does_not_count_the_earlier_generators_files_as_its_own(cycle, edits, outcome):
+    settings = NAMED.replace('"out/"', '"tests/generated/"')            # the builder may not change tests/ by hand
+    malformed = dict(build({"spec.txt": "second\n"}), envelope={"summary": "x"})     # generated, then sent back
+    run, _, store, _ = cycle(script(build=[malformed, build(edits)]), files=codebase(INTO_TESTS, settings))
+    assert record(store, run, "build", 0).failure == "malformed"
+    assert run.outcome == outcome, run.reason
+    if outcome == "accepted":
+        assert events(store, run, "guard") == []
+        return
+    assert record(store, run, "build").failure == "guard" and "tests/generated/spec.sql" in run.reason
+
+
+@pytest.mark.fr("FR-171")
+def test_the_generator_is_stopped_at_its_own_time_limit_and_what_it_wrote_put_back(cycle, monkeypatch):
+    real = checks.run_generator
+    monkeypatch.setattr(checks, "run_generator", lambda ctx: real(ctx, limit=2))     # the step's limit stays large
+    run, _, store, _ = cycle(script(build=build({"spec.txt": "second\n"})), files=codebase(SLOW))
+    assert run.outcome == "needs-me" and record(store, run, "build").failure == "timeout"
+    assert "was stopped at its time limit of 2 seconds" in run.reason
+    assert git(run.workspace, "ls-files", "--others", "--", "out") == ""       # out/partial.sql was put back
 
 
 @pytest.mark.fr("FR-171")
@@ -124,8 +177,8 @@ def test_a_generator_that_cannot_be_contained_is_not_run_and_the_step_fails(cycl
     monkeypatch.setattr(checks, "run_generator", uncontained)
     run, _, store, target = cycle(script(build=build({"spec.txt": "second\n"})), files=codebase())
     built = record(store, run, "build")
-    assert run.outcome == "needs-me" and built.failure == "error"
-    assert "contained" in run.reason                                   # the driver's words, not the exception's
+    assert run.outcome == "needs-me" and built.failure == "uncontained"
+    assert "could not be contained" in run.reason and "agent program failed" not in run.reason
     assert "changes_allowed" in [c["name"] for c in built.checks]       # the step's own change was still judged
     assert not any(name.startswith("out/") for name in on_branch(target, run))
     assert git(run.workspace, "ls-files", "--others", "--", "out") == ""       # nothing generated, even uncommitted

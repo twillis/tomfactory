@@ -9,8 +9,8 @@ One execution of a step has the stages below. The first, set up, runs only for a
   set up    its codebase's setup command, run once before planning, so planners read what is installed (FR-179)
   prompt    for an agent step: the persona, the prompt with its inputs filled in, and how to ask
   execute   the agent program runs it, if it is an agent step
-  generate  for an agent step that changed one of the codebase's generate inputs, its generator runs (FR-171)
-  verify    the always-applied checks, undoing a change the step was not allowed to make;
+  verify    first, for an agent step that changed one of the codebase's generate inputs, its generator (FR-171);
+            then the always-applied checks, undoing a change the step was not allowed to make;
             then whether it asked a question; then the generator's outcome; then the step's own checks
 
 and then the step is committed if its entry says so, and its record completed.
@@ -81,8 +81,8 @@ def run_step(store, run, step, checkout, settings, adapter, personas_dir, prompt
         reply = execute(doing, asked, adapter, personas_dir) if step.kind == "agent" else None
         refused = delete_asked(doing, reply, paths)
         context = context_for(doing, reply, before, dirty_before, paths, refused)
-        ran = generate(doing, reply, context)
-        result, done, changed = verify(doing, reply, context, ran)
+        went = engine.reply_failure(reply, doing.checkout.path, doing.timeout) if reply else StepResult(True)
+        result, done, changed = verify(doing, context, went)
         keep_or_discard(doing, reply, result, changed)
         doing.went(reply, done, result)          # what `recorded` writes when the block ends
 
@@ -97,7 +97,7 @@ def recorded(doing, asked, head, dirty_before):
     store, run, step = doing.store, doing.run, doing.step
     doing.record = records.start_step(store, run.id, step.name, step.kind, step.persona, asked)
     doing.emit("step_start", step.name, {"attempt": doing.record.attempt, "persona": step.persona,
-                                         "head": head, "dirty_before": dirty_before, "model": doing.grade,
+                                         "head": head, STARTED_FROM: dirty_before, "model": doing.grade,
                                          "effort": doing.effort})
     with store.files.stderr_file(run.id, doing.record.id) as errors:
         doing.errors = errors
@@ -171,30 +171,38 @@ def delete_asked(doing, reply, paths) -> list[str]:
     return refused
 
 
-def generate(doing, reply, context) -> CheckResult | None:
-    """Run the codebase's generator after an agent step whose own change touched one of its generate inputs, unless
-    the step failed or asked a question (FR-171). What it changes goes in `context.generated`, for FR-170's guard to
-    judge. Returns its outcome, for verify to judge; None if it was not called for."""
-    settings, step = doing.settings, doing.step
-    if step.kind != "agent" or not settings.generate_command:
+def generate(doing, went, context) -> CheckResult | None:
+    """Called by verify, first, so that the guards judge what it wrote: run the codebase's generator after an agent
+    step whose own change touched one of its generate inputs, unless the step failed or asked a question (FR-171).
+    What it changes goes in `context.generated`, for FR-170's guard to judge. If it fails, what it wrote is put back,
+    the step's own edits as the agent left them. Returns its outcome, for verify to judge; None if it was not called
+    for. Raises sandbox.Unavailable, running nothing, if it cannot be contained."""
+    if not _generator_called_for(doing, went, context):
         return None
-    if not engine.reply_failure(reply, doing.checkout.path, doing.timeout).passed:
-        return None
-    if engine.question_in(step, reply.envelope) is not None:
-        return None
-    if not any(config.under(name, settings.generate_inputs) for name in context.changed):
-        return None
-    after_agent = doing.checkout.dirty()
-    try:
-        ran = checks.run_generator(context)
-    except sandbox.Unavailable as refused:          # not run at all, rather than run uncontained
-        return CheckResult(False, f"the codebase's generator was not run: it could not be contained: {refused}",
-                           name="generate")
-    context.generated = workspace.changed(after_agent, doing.checkout.dirty())
+    checkout = doing.checkout
+    after_agent = checkout.dirty()
+    kept = checkout.contents(after_agent)       # every file the agent left, so it can be put back as it left it
+    ran = checks.run_generator(context)
+    after_generator = checkout.dirty()
+    context.generated = workspace.changed(after_agent, after_generator)
+    left = {name: after_generator.get(name) for name in context.generated}
+    if not ran.passed:
+        checkout.put_back(context.generated, kept)
+        left = {}
     files = sorted(context.generated)
-    doing.emit("generated", f"{ran.note}; it wrote: {', '.join(files) or 'nothing'}",
-               {"exit_code": ran.exit_code, "files": files})
+    doing.emit(GENERATED, f"{ran.note}; it wrote: {', '.join(files) or 'nothing'}",
+               {"exit_code": ran.exit_code, "files": files, GENERATOR_LEFT: left})
     return ran
+
+
+def _generator_called_for(doing, went, context) -> bool:
+    """An agent step that went well, did not ask a question, and changed one of the generator's inputs."""
+    settings, step = doing.settings, doing.step
+    if step.kind != "agent" or not settings.generate_command or not went.passed:
+        return False
+    if engine.question_in(step, context.envelope) is not None:
+        return False
+    return any(config.under(name, settings.generate_inputs) for name in context.changed)
 
 
 def merge_questions(store, run, checkout, settings, adapter, personas_dir, prompts_dir) -> None:
@@ -207,22 +215,36 @@ def merge_questions(store, run, checkout, settings, adapter, personas_dir, promp
         dialogue.merge(store, run.id, said if result.passed else None, waiting)
 
 
+STARTED_FROM = "dirty_before"   # step_start's key: the files as they stood when the step's row began (FR-108)
+GENERATED = "generated"         # the event the codebase's generator's run is recorded as (FR-171)
+GENERATOR_LEFT = "left"         # GENERATED's key: each file as the generator left it, None where clean (FR-171)
+
+
 def counted_from(store, run, step, checkout):
     """The checkout's head, and its files as they stood when the run came to this step (FR-108).
 
     A step's change is everything it changed over all its attempts in a row: work an attempt left before it asked
     a question, or before a check sent it back, is still the step's own when the next attempt keeps it as it is.
-    Read afresh when the run comes to the step from another one, or when the head has moved since (a resume, or
-    the operator's commit). The lead answering between two attempts does not break the row.
+    A file the codebase's generator left on the earlier attempt is the step's only where it differs from how the
+    generator left it (FR-171). Read afresh when the run comes to the step from another one, or when the head has
+    moved since (a resume, or the operator's commit). The lead answering between two attempts does not break the row.
     """
     head = checkout.head()
     earlier = [s for s in store.query("steps", {"run_id": run.id}) if s.name != workflows.LEAD.name]
     if earlier and earlier[-1].name == step.name and not earlier[-1].passed:
         started = store.query("events", {"run_id": run.id, "step_id": earlier[-1].id, "kind": "step_start"})
         payload = started[0].payload if started else {}
-        if payload.get("head") == head and "dirty_before" in payload:
-            return head, payload["dirty_before"]
+        if payload.get("head") == head and STARTED_FROM in payload:
+            return head, {**payload[STARTED_FROM], **_generator_left(store, run, earlier[-1])}
     return head, checkout.dirty()
+
+
+def _generator_left(store, run, attempt) -> dict:
+    """Each file as the codebase's generator left it on this attempt; {} if it did not run, or failed."""
+    generated = store.query("events", {"run_id": run.id, "step_id": attempt.id, "kind": GENERATED})
+    if not generated:
+        return {}
+    return generated[0].payload.get(GENERATOR_LEFT) or {}
 
 
 def prompt(doing, prompts_dir) -> str:
@@ -250,14 +272,14 @@ def prompt(doing, prompts_dir) -> str:
         answers = "\n\n".join(f"You asked: {q.question}\nThe {q.answered_by} answered: {q.answer}"
                               for q in earlier if q.answer is not None)
         parts.append(inputs.fill(_fragment(prompts_dir, "asking"), {"answers": answers}))
-    if step.capabilities == "read+edit":     # it cannot delete a file; the factory does, when asked (FR-135)
-        parts.append(_fragment(prompts_dir, "deleting"))
-    settings = doing.settings
-    if step.capabilities == "read+edit" and settings.generate_command:     # what the factory generates (FR-171)
-        parts.append(inputs.fill(_fragment(prompts_dir, "generating"), {
-            "generate_command": settings.generate_command,
-            "generate_inputs": ", ".join(settings.generate_inputs),
-            "generate_outputs": ", ".join(settings.generate_outputs)}))
+    if step.capabilities == "read+edit":
+        parts.append(_fragment(prompts_dir, "deleting"))    # it cannot delete a file; the factory does (FR-135)
+        settings = doing.settings
+        if settings.generate_command:                       # what the factory generates (FR-171)
+            parts.append(inputs.fill(_fragment(prompts_dir, "generating"), {
+                "generate_command": settings.generate_command,
+                "generate_inputs": ", ".join(settings.generate_inputs),
+                "generate_outputs": ", ".join(settings.generate_outputs)}))
     parts.append(inputs.fill(_fragment(prompts_dir, "reply"), {"shape": reply_shape(step)}))
     return "\n".join(part.rstrip() + "\n" for part in parts)
 
@@ -300,58 +322,101 @@ def context_for(doing, reply, before, dirty_before, paths, refused) -> checks.Ch
         store=doing.store, refused=list(refused))
 
 
-def verify(doing, reply, context, ran=None):
-    """Apply the checks to what `context` holds; `ran` is the generator's outcome, if it ran (FR-171). Returns (how
-    the step went, every check's result, the files it and the generator changed)."""
-    result = engine.reply_failure(reply, doing.checkout.path, doing.timeout) if reply else StepResult(True)
-    envelope = context.envelope
+def verify(doing, context, went):
+    """Apply the checks to what `context` holds, `went` being how the agent program's reply went, one stage after
+    another. Returns (how the step went, every check's result, the files it and the generator changed)."""
     done = []
-
-    def check(name):
-        outcome = checks.get(name)(context)
-        done.append(outcome)
-        doing.emit("check", f"{name}: {'passed' if outcome.passed else 'failed'}", asdict(outcome))
-        return outcome
-
-    for outcome in [check(name) for name in checks.ALWAYS]:
-        if not outcome.passed:
-            UNDO[outcome.name](doing, outcome, context.factory_paths)
-            undone = context.generated if outcome.name == "generated_inside" else context.changed
-            doing.emit("guard", f"undone: {outcome.note}", {"check": outcome.name, "files": sorted(undone)})
-            if result.passed:
-                result = StepResult(False, "guard", outcome)
-    question = engine.question_in(doing.step, envelope)
-    if result.passed and question:      # it asked instead of finishing
-        outcome = CheckResult(False, question, name="measure" if engine.asks_to_measure(envelope) else "question")
-        done.append(outcome)
-        doing.emit("check", f"{outcome.name}: asked", asdict(outcome))
-        result = StepResult(False, "question", outcome)
-    if ran is not None:                 # the codebase's generator ran, or could not be contained (FR-171)
-        done.append(ran)
-        doing.emit("check", f"{ran.name}: {'passed' if ran.passed else 'failed'}", asdict(ran))
-    if result.passed and ran is not None and not ran.passed:
-        if ran.contained is None:       # it never ran: it could not be contained
-            result = StepResult(False, "error", ran, message=ran.note)
-        else:
-            result = engine.failed(ran.name, ran, doing.timeout)
+    ran = _generator(doing, went, context)          # first: the guards judge what it wrote
+    guarded = _guards(doing, context, done)         # always: a change that may not stay is undone
+    agent_failed = None if went.passed else went
+    result = agent_failed or guarded or _question(doing, context, done)
+    generated = _generated(doing, ran, done)        # recorded whenever it ran
+    result = result or generated or _own_checks(doing, context, done) or StepResult(True)
     if result.passed:
-        try:
-            for name in engine.checks_for(doing.step):
-                outcome = check(name)
-                if not outcome.passed:
-                    result = engine.failed(name, outcome, doing.timeout)
-                    break
-        except sandbox.Unavailable as refused:      # not run at all, rather than run uncontained
-            result = StepResult(False, "error", message=str(refused))
-    if result.passed:       # a smell is measured on work that passed, and reported; it never fails the step (FR-107)
-        for name in doing.step.smells:
-            outcome = replace(checks.get(name)(context), smell=True)
-            done.append(outcome)
-            doing.emit("smell", f"{name}: {'none' if outcome.passed else 'found'}", asdict(outcome))
+        _smells(doing, context, done)
+    envelope = context.envelope
     if doing.step.routes and isinstance(envelope, dict):
         result.verdict = envelope.get("verdict")
         result.named = tuple(map(str, envelope.get(engine.DEFECTIVE_TESTS) or ()))
     return result, done, context.changed | context.generated
+
+
+def _check(doing, context, done, name) -> CheckResult:
+    """Run one check, and record its outcome."""
+    outcome = checks.get(name)(context)
+    done.append(outcome)
+    doing.emit("check", f"{name}: {'passed' if outcome.passed else 'failed'}", asdict(outcome))
+    return outcome
+
+
+def _uncontained(what, refused) -> StepResult:
+    """A check or the generator that was not run at all, rather than run uncontained."""
+    return StepResult(False, "uncontained", message=f"{what} could not be contained, so it was not run: {refused}")
+
+
+def _generator(doing, went, context) -> CheckResult | StepResult | None:
+    """The codebase's generator's outcome (FR-171); None if it was not called for."""
+    try:
+        return generate(doing, went, context)
+    except sandbox.Unavailable as refused:
+        return _uncontained("the codebase's generator", refused)
+
+
+def _guards(doing, context, done) -> StepResult | None:
+    """The always-applied checks, each failure's change undone; the first failure, if any."""
+    first = None
+    for outcome in [_check(doing, context, done, name) for name in checks.ALWAYS]:
+        if outcome.passed:
+            continue
+        UNDO[outcome.name](doing, outcome, context.factory_paths)
+        undone = checks.generated_outside(context) if outcome.name == "generated_inside" else sorted(context.changed)
+        doing.emit("guard", f"undone: {outcome.note}", {"check": outcome.name, "files": undone})
+        first = first or StepResult(False, "guard", outcome)
+    return first
+
+
+def _question(doing, context, done) -> StepResult | None:
+    """The question the step asked instead of finishing, if it did."""
+    envelope = context.envelope
+    question = engine.question_in(doing.step, envelope)
+    if not question:
+        return None
+    outcome = CheckResult(False, question, name="measure" if engine.asks_to_measure(envelope) else "question")
+    done.append(outcome)
+    doing.emit("check", f"{outcome.name}: asked", asdict(outcome))
+    return StepResult(False, "question", outcome)
+
+
+def _generated(doing, ran, done) -> StepResult | None:
+    """The generator's outcome recorded, if it ran, and the step's failure if it failed or could not be contained."""
+    if not isinstance(ran, CheckResult):
+        return ran
+    done.append(ran)
+    doing.emit("check", f"{ran.name}: {'passed' if ran.passed else 'failed'}", asdict(ran))
+    if ran.passed:
+        return None
+    failure = "timeout" if ran.timed_out else "check"     # never malformed: the generator is not the reply's shape
+    return StepResult(False, failure, ran, message=ran.note)  # the note names the limit it was given (FR-171)
+
+
+def _own_checks(doing, context, done) -> StepResult | None:
+    """The step's own checks, in order, up to the first that fails."""
+    for name in engine.checks_for(doing.step):
+        try:
+            outcome = _check(doing, context, done, name)
+        except sandbox.Unavailable as refused:
+            return _uncontained(f"the {name} check", refused)
+        if not outcome.passed:
+            return engine.failed(name, outcome, doing.timeout)
+    return None
+
+
+def _smells(doing, context, done) -> None:
+    """A smell is measured on work that passed, and reported; it never fails the step (FR-107)."""
+    for name in doing.step.smells:
+        outcome = replace(checks.get(name)(context), smell=True)
+        done.append(outcome)
+        doing.emit("smell", f"{name}: {'none' if outcome.passed else 'found'}", asdict(outcome))
 
 
 # How a guard's failure is put right: the step's change undone, or the factory's files put back.

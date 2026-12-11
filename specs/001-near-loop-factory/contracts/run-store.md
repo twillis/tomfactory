@@ -72,7 +72,7 @@ CREATE TABLE steps (
     produced       JSON TEXT,
     checks         JSON TEXT,
     passed         BOOLEAN,
-    failure        TEXT    CHECK (failure IN ('timeout','error','guard','malformed','check','question')),
+    failure        TEXT    CHECK (failure IN ('timeout','error','guard','malformed','check','question','uncontained')),
     started_at     TEXT    NOT NULL,
     ended_at       TEXT,
     tokens         JSON TEXT,

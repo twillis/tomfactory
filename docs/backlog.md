@@ -6,26 +6,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## From run 20261203-021306-generate-command-2 (FR-171, a codebase's generate command)
 
-### factory/driver.py
-
-- **Warning** — `factory/driver.py` `verify` (complexity 41): split it into one function per stage (guards, question, generator, own checks, smells), each returning a `StepResult` or None; `result` is reassigned in six places, and which failure wins depends on the order of the `if result.passed` blocks. (Ideal: readable top to bottom.)
-- **Warning** — `factory/driver.py` `generate`: when a step may change a generate input but not `generate_outputs`, its next attempt in a row counts the earlier generated files as its own change and fails as a guard; take the generated files out of the step's own change. (Tidy left by the plan.)
-- **Warning** — `factory/driver.py` `generate`: a failed generator leaves what it half-wrote for the next attempt, which runs over it; undo the generator's own files when it fails. (Tidy left by the plan.)
-- **Warning** — `factory/driver.py` `generate`: give the generator a time limit of its own instead of the step's whole `doing.timeout`, and have its timeout say "the generator" rather than `next_step`'s "the build step was stopped at its time limit". (Tidy left by the plan.)
-- **Suggestion** — `factory/driver.py`: compute `engine.reply_failure` once in `run_step` and pass it to `generate` and `verify`; today both call it, and `generate` re-derives "the step failed or asked" that `verify` also decides. (S9.)
-- **Suggestion** — `factory/driver.py` `generate`/`verify`: say "could not be contained" one way; the generator returns a `CheckResult` with `contained=None` that `verify` reads as a sentinel, while every other check raises `sandbox.Unavailable` caught in `verify`; let the generator's `Unavailable` reach the same `except`. (Explicit interfaces.)
-- **Suggestion** — `factory/driver.py` `verify`: when `generated_inside` fails, put only the files outside `generate_outputs` in the `guard` event's `files`, as the check's note does; today it also lists files the generator was allowed to write. (Explicit interfaces.)
-- **Suggestion** — `factory/driver.py` `prompt`: put the `deleting` and `generating` fragments under one `if step.capabilities == "read+edit"`; the test is written twice, and a third writer-only fragment would add a third copy. (S9.)
-
-### factory/checks.py (hand-built: the operator's edit)
-
-- **Suggestion** — `factory/checks.py` `run_generator`: return the finished `CheckResult` named `generate` (pass on exit 0, time-limit note, `_said` on failure), so turning a command into an outcome has its one home in checks.py and `driver.generate` keeps only when it runs and `context.generated`. (S9; layers.)
-
-### factory/engine.py (hand-built: the operator's edit)
-
-- **Warning** — `factory/engine.py` `next_step`: a `generate` failure on a build whose verdict is `test_defect` follows `build`'s route to `mend_tests`, handing the test writer a generator failure it cannot fix; do not apply the verdict route when the failed check is `generate`. (Layers.)
-- **Suggestion** — `factory/engine.py` `next_step`: give a check that could not be contained its own reason instead of "the agent program failed during the X step", which both the generator and verify's existing check-unavailable path get. (Explicit interfaces.)
-
 ### factory/config.py
 
 - **Suggestion** — `factory/config.py` `read_target_config`: derive the tuple-conversion list from the `TargetConfig` fields typed `tuple` instead of a hand-kept list of names; each new list setting must be added in two places, and a missing one is silently left a list. (S9.)
@@ -112,6 +92,18 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ### tests
 
 - **Suggestion** — `tests/conftest.py`: add one `section(text, heading)` helper (up to the next `## `) and use it in `tests/test_dialogue.py` `told_at_the_last_recheck` and `tests/test_cycle.py:436`; the new helper names the heading that follows in `prompts/recheck_plan.md`, so reordering the prompt changes what the test reads. (S9: one home.)
+
+## From run 20261211-143033-generator-fails-cleanly (FR-171, the generator fails cleanly, on its own time)
+
+### factory/store.py (hand-built: the operator's edit)
+
+- **Suggestion** — `factory/store.py`: the `steps.failure` CHECK spells out `engine.FAILURES` a second time, and each new failure kind needs a migration; derive it, or say why not. (S9: one home; the plan's entry.)
+- **Warning** — `factory/store.py` `_v4`–`_v9`: give "remake a table to widen a CHECK" one helper, `_widen(db, table, old, new, indexes)`, that raises when `old` is not in the table's SQL; the recipe is copied six times, the copies already disagree on the quoted name (`_v4`–`_v7` vs `_v8`–`_v9`), and a `replace` that matches nothing leaves the CHECK unwidened silently, to fail mid-run at the first record of the new value. (S9; ideal: loud over silent.)
+
+### factory/engine.py (hand-built: the operator's edit)
+
+- **Warning** — `factory/engine.py` `next_step`: test `uncontained` before the advisory branch (line 280), so an advisory step whose check could not be contained ends needs-me instead of going on with nothing said. (The architect's note on the plan; ideal: loud over silent.)
+- **Suggestion** — `factory/engine.py` `failed`/`next_step`: let a timed-out check's note name its own limit and have `next_step` read the note for every check timeout, so `driver._generated` can call `engine.failed` instead of restating its timeout-or-check rule, and `next_step` loses its `_failed_on(result, GENERATOR)` special case. (S9: one home per rule.)
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 

@@ -130,19 +130,21 @@ from git, never from what the agent says it did.
 
 ### What happens after each step
 
-Eight rules, applied in this order:
+Nine rules, applied in this order:
 
 1. The step changed something it may not → the change is undone, the run ends, **needs-me**.
 2. The step is advisory and failed in any other way → the failure is recorded and the run carries on.
 3. The agent asked a question instead of finishing → the lead answers if it can, otherwise you are asked.
-4. The step ran past its time limit → **needs-me**.
-5. The agent program failed, or refused to let the agent work in its own checkout → **needs-me**.
-6. An agent's reply did not end with the JSON it was asked for → that step runs again.
-7. One of the step's own checks failed → what the step's entry says. Failing tests send the
+4. The step, or the codebase's generator after it, ran past its time limit → **needs-me**.
+5. A check, or the generator, could not be contained, so it was not run → **needs-me**.
+6. The agent program failed, or refused to let the agent work in its own checkout → **needs-me**.
+7. An agent's reply did not end with the JSON it was asked for → that step runs again.
+8. One of the step's own checks failed → what the step's entry says. Failing tests send the
    work back to `build`. Tests that do not fail first send it back to `write_tests`. A
    judging step's verdict chooses its route: the review's reject ends the run **rejected**
    (in a tidy, it sends the work back); a judge that contradicts itself is asked again.
-8. Everything passed → the next step.
+   A failed generator sends the step back by its entry's `on_fail`, whatever its verdict.
+9. Everything passed → the next step.
 
 One more route, off the usual path. The builder may not change a test, so a test that can
 never pass (a wrong expected value, a setup that leaves something out) used to cost it every
@@ -1132,7 +1134,7 @@ Be clear-eyed about these before pointing it at anything you care about.
   nothing it starts outlives the step. A codebase's setup command is contained the same way
   but always has the network, so what it downloads and runs while installing can reach the
   internet and your local network; it still cannot see your home. It shares your kernel, has no system-call filter, and
-  has no limit on CPU or memory beyond the step's time limit. If bubblewrap does not work,
+  has no limit on CPU or memory beyond the time limit of what it runs. If bubblewrap does not work,
   the factory refuses to run the tests at all. (Feature 002.)
 - **The agent program itself is not contained by the factory.** It is confined by its own
   permission system: no shell, and reads and edits outside the checkout refused. Containing
