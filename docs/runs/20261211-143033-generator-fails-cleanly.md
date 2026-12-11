@@ -1,6 +1,6 @@
-# Run 222
+# Run 222: accepted
 
-*A change run, started 2026-12-11 14:30 UTC.*
+*A change run, started 2026-12-11 14:30 UTC, took 78m 04s, an estimated $16.04 of agent time.*
 
 ## The request
 
@@ -148,6 +148,8 @@ The plan check:
 - A note for the planner: Test 3's monkeypatch must capture the real `checks.run_generator` before replacing it (e.g. `real = checks.run_generator; monkeypatch.setattr(checks, 'run_generator', lambda ctx: real(ctx, limit=2))`), or the wrapper calls itself; worth one clause in the test's setup.
 
 The planner proposed plan version 1; it was agreed, and approved.
+
+Re-checked against the codebase at 8ff182d889, which had moved: accept; found: nothing.
 
 ## The approved plan (version 1)
 
@@ -625,3 +627,289 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Constitution S7: the generator's limit can be overridden by a caller through run_generator's limit keyword, though not per codebase, by the operator's choice (Q577).
 - Constitution S8: every new behaviour has a test that fails before the build, and those that hold before it, because of the hand-built edits, are named in already_true.
 - Constitution S9: the guard's finding has one home (generated_outside), 'could not be contained' has one home (_uncontained), and reply_failure is computed once.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| dialogue_analyst | 4 | passed |
+| dialogue_planner | 4 | passed |
+| dialogue_architect | 4 | passed |
+| dialogue_check | 4 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- Everything the plan asked for is built: verify is split into one function per stage, with the generator first; reply_failure is computed once; a failed or timed-out generator's files are put back, the agent's own edits kept; a next attempt does not count the earlier generator's untouched files as its own; the generator has a fixed limit of 300 seconds; 'could not be contained' is one failure kind, uncontained, for checks and the generator alike; the guard event lists only the generator's files that broke the rule; prompt checks read+edit once.
+- The hand-built engine.py, checks.py and store.py edits are on main as the plan wrote them, and the build does not change them.
+- The operator's rulings are applied whole: Q577 (a fixed 300 seconds, which only a caller can override), Q580 (the baseline's uncontained case, and test 5 keeps only the generator case), and ruling 'a' (a hand edit to a generated file is still judged, as test 2b shows, and put_back restores the agent's bytes).
+- CHANGELOG.md's 'Left for you' wrongly says engine.py's comment on StepResult.message still calls it only the agent program's message; it was already reworded in the hand-built edit. Remove that bullet at merge.
+- specs/001-near-loop-factory/contracts/workflow.md still describes StepResult.message as 'the agent program's message, for "error"'; the plan did not ask for it to change, but it is now out of date, as message also carries the timeout's and the uncontained failure's words.
+- The architect added three backlog entries the plan did not name; they are only records, so keep or drop them as you choose.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- The note 'not taken into it' from the plan check on test 3's monkeypatch was applied anyway: test 3 saves the real checks.run_generator before replacing it.
+- The architect's note 'not taken into it' on the advisory branch coming before uncontained was applied: it is now an open entry in docs/backlog.md, as the note said it would be after the build.
+- The plan check's note asking to reword StepResult.message's comment had already been applied in the hand-built engine.py on main (lines 69-70), not by the build.
+- docs/backlog.md gets three open entries beyond the one the plan named: a _widen helper for store migrations, uncontained before the advisory branch, and letting a timed-out check's note name its own limit.
+- In the test_workflow NEXT rows, the plan's first row is written with the existing failed("generate", ..., verdict="test_defect") helper, which builds the same StepResult.
+- _own_checks catches sandbox.Unavailable around each check, not around the whole loop; the outcome is the same.
+- generate's 'when it runs' test is moved into a helper, _generator_called_for.
+
+### Architect's warnings
+
+- factory/store.py _v4–_v9: give 'remake a table to widen a CHECK' one helper, _widen(db, table, old, new, indexes), that raises when old is not in the table's SQL; six copies already disagree on the quoted name, and a replace that matches nothing leaves the CHECK unwidened until a run fails mid-step.
+- factory/engine.py next_step: test 'uncontained' before the advisory branch, so an advisory step whose check could not be contained ends needs-me instead of carrying on with nothing said.
+
+### Architect's suggestions
+
+- factory/engine.py failed/next_step: let a timed-out check's note name its own limit and have next_step read the note for every check timeout, so driver._generated can call engine.failed instead of restating its timeout-or-check rule and next_step loses its _failed_on(result, GENERATOR) special case.
+- factory/store.py: the steps.failure CHECK spells out engine.FAILURES a second time and each new failure kind needs a migration; derive it, or say why not.
+
+## What changed
+
+The codebase's generator (FR-171) now fails cleanly, on its own time, and is judged in one place. A generator that fails or hits its time limit has what it wrote put back, and the step's own edits stay as the agent left them. Its time limit is 300 seconds, fixed in the factory, and a run it stops says so. A failed generator sends the step back by its on_fail whatever the verdict, and no longer follows a test_defect route to mend_tests. A check or generator that cannot be contained fails the step as the new failure kind `uncontained`, with the run saying it could not be contained. `verify` is split into one function per stage with no change in behaviour. The factory's record of the tests after the build, attempt 1, passed: 938 passed, 63 skipped, 5 deselected, 1 warning. The run adds 68 lines of tests and removes or rewrites 4, within the budget of 300. Two existing tests now expect the new behaviour, as the operator ruled (Q580). The smells the factory recorded are listed in the changelog, not fixed. Left for the operator: the StepResult.message comment in engine.py, and the advisory-branch ordering, which is in the backlog.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- dialogue_planner (attempt 1), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,
+- dialogue_planner (attempt 2), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,
+- dialogue_planner (attempt 3), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,
+- dialogue_planner (attempt 4), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/workflow.md:157 (171), specs/001-near-loop-factory/contracts/workflow.md:159 (256), specs/001-near-loop-factory/contracts/workflow.md:161 (126), specs/001-near-loop-factory/contracts/workflow.md:261 (196), specs/001-near-loop-factory/contracts/workflow.md:313 (134), specs/001-near-loop-factory/data-model.md:88 (155), specs/001-near-loop-factory/spec.md:352 (1794)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `938 passed, 63 skipped, 5 deselected, 1 warning in 301.78s (0:05:01)`
+- Lines of tests this run added: 68; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 4; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: dialogue_planner (attempt 1), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,; dialogue_planner (attempt 2), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,; dialogue_planner (attempt 3), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,; dialogue_planner (attempt 4), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: if not under(name, settings.generate_outputs) or under(name,; build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/workflow.md:157 (171), specs/001-near-loop-factory/contracts/workflow.md:159 (256), specs/001-near-loop-factory/contracts/workflow.md:161 (126), specs/001-near-loop-factory/contracts/workflow.md:261 (196), specs/001-near-loop-factory/contracts/workflow.md:313 (134), specs/001-near-loop-factory/data-model.md:88 (155), specs/001-near-loop-factory/spec.md:352 (1794)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+......FFF.F.F..sssssssssssssssssssssssssssssssssss...................... [ 66%]
+.....................................                                    [100%]
+=================================== FAILURES ===================================
+_____ test_a_generator_that_writes_outside_its_outputs_has_the_step_undone _____
+
+cycle = <function cycle.<locals>.go at 0x7762925e1a60>
+
+    @pytest.mark.fr("FR-170")
+    @pytest.mark.fr("FR-171")
+    def test_a_generator_that_writes_outside_its_outputs_has_the_step_undone(cycle):
+        run, _, store, _ = cycle(script(build=build({"spec.txt": "second\n"})), files=codebase(STRAY))
+        assert run.outcome == "needs-me" and record(store, run, "build").failure == "guard"
+        assert "stray.txt" in run.reason and "may change its generate_outputs only" in run.reason
+>       assert [e.payload["files"] for e in events(store, run, "guard")] == [["stray.txt"]]  # not the allowed spec.sql
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert [['out/spec.s... 'stray.txt']] == [['stray.txt']]
+E         
+E         At index 0 diff: ['out/spec.sql', 'stray.txt'] != ['stray.txt']
+E         Use -v to get more diff
+
+tests/test_generate.py:119: AssertionError
+__ test_a_failed_generators_files_are_put_back_and_the_steps_hand_edits_kept ___
+
+cycle = <function cycle.<locals>.go at 0x7762904f7690>
+
+    @pytest.mark.fr("FR-171")
+    def test_a_failed_generators_files_are_put_back_and_the_steps_hand_edits_kept(cycle):
+        attempts = [build({"spec.txt": "bad\n", "out/hand.sql": "-- by hand\n"}), build({"spec.txt": "good\n"})]
+        run, _, store, target = cycle(script(build=attempts), files=codebase(HALF))
+        assert run.outcome == "accepted", run.reason
+>       assert "out/partial.sql" not in on_branch(target, run)               # what it half-wrote is gone
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'out/partial.sql' not in ['.factory.toml', '.gitignore', 'CHANGELOG.md', 'README.md', 'docs/backlog.md', 'docs/runs/20261211-153548-add-a-greeting.md', ...]
+E        +  where ['.factory.toml', '.gitignore', 'CHANGELOG.md', 'README.md', 'docs/backlog.md', 'docs/runs/20261211-153548-add-a-greeting.md', ...] = on_branch(PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_failed_generators_files0/target'), {'id': 1, 'request': 'Add a greeting', 'target': '/tmp/pytest-of-twillis/pytest-0/test_a_failed_generators_files0/targ...ld_pgid': None, 'created_at': '2026-12-11T15:35:48.213Z', 'ended_at': '2026-12-11T15:35:49.464Z', 'run_kind': 'change'})
+
+tests/test_generate.py:128: AssertionError
+_ test_a_next_attempt_does_not_count_the_earlier_generators_files_as_its_own[untouched] _
+
+cycle = <function cycle.<locals>.go at 0x776290543110>, edits = {}
+outcome = 'accepted'
+
+    @pytest.mark.fr("FR-170")
+    @pytest.mark.fr("FR-171")
+    @pytest.mark.parametrize("edits, outcome", [
+        ({}, "accepted"),                                                   # its files as the generator left them
+        ({"tests/generated/spec.sql": "-- by hand\n"}, "needs-me"),         # a hand edit is the step's: ruling "a"
+    ], ids=["untouched", "edited_by_hand"])
+    def test_a_next_attempt_does_not_count_the_earlier_generators_files_as_its_own(cycle, edits, outcome):
+        settings = NAMED.replace('"out/"', '"tests/generated/"')            # the builder may not change tests/ by hand
+        malformed = dict(build({"spec.txt": "second\n"}), envelope={"summary": "x"})     # generated, then sent back
+        run, _, store, _ = cycle(script(build=[malformed, build(edits)]), files=codebase(INTO_TESTS, settings))
+        assert record(store, run, "build", 0).failure == "malformed"
+>       assert run.outcome == outcome, run.reason
+E       AssertionError: the build step changed what it may not, and the change was undone: this step may change not tests only; it changed: tests/generated/spec.sql
+E       assert 'needs-me' == 'accepted'
+E         
+E         - accepted
+E         + needs-me
+
+tests/test_generate.py:144: AssertionError
+_ test_the_generator_is_stopped_at_its_own_time_limit_and_what_it_wrote_put_back _
+
+cycle = <function cycle.<locals>.go at 0x776290543ed0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x776292415a90>
+
+    @pytest.mark.fr("FR-171")
+    def test_the_generator_is_stopped_at_its_own_time_limit_and_what_it_wrote_put_back(cycle, monkeypatch):
+        real = checks.run_generator
+        monkeypatch.setattr(checks, "run_generator", lambda ctx: real(ctx, limit=2))     # the step's limit stays large
+        run, _, store, _ = cycle(script(build=build({"spec.txt": "second\n"})), files=codebase(SLOW))
+        assert run.outcome == "needs-me" and record(store, run, "build").failure == "timeout"
+        assert "was stopped at its time limit of 2 seconds" in run.reason
+>       assert git(run.workspace, "ls-files", "--others", "--", "out") == ""       # out/partial.sql was put back
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 'out/partial.sql' == ''
+E         
+E         + out/partial.sql
+
+tests/test_generate.py:158: AssertionError
+___ test_a_generator_that_cannot_be_contained_is_not_run_and_the_step_fails ____
+
+cycle = <function cycle.<locals>.go at 0x7762904f6f00>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x77629252f890>
+
+    @pytest.mark.fr("FR-171")
+    def test_a_generator_that_cannot_be_contained_is_not_run_and_the_step_fails(cycle, monkeypatch):
+        def uncontained(ctx):
+            raise sandbox.Unavailable("no sandbox on this machine")
+        monkeypatch.setattr(checks, "run_generator", uncontained)
+        run, _, store, target = cycle(script(build=build({"spec.txt": "second\n"})), files=codebase())
+        built = record(store, run, "build")
+>       assert run.outcome == "needs-me" and built.failure == "uncontained"
+E       AssertionError: assert ('needs-me' == 'needs-me'
+E         
+E           needs-me and 'error' == 'uncontained'
+E         
+E         - uncontained
+E         + error)
+
+tests/test_generate.py:180: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_generate.py::test_a_generator_that_writes_outside_its_outputs_has_the_step_undone
+FAILED tests/test_generate.py::test_a_failed_generators_files_are_put_back_and_the_steps_hand_edits_kept
+FAILED tests/test_generate.py::test_a_next_attempt_does_not_count_the_earlier_generators_files_as_its_own[untouched]
+FAILED tests/test_generate.py::test_the_generator_is_stopped_at_its_own_time_limit_and_what_it_wrote_put_back
+FAILED tests/test_generate.py::test_a_generator_that_cannot_be_contained_is_not_run_and_the_step_fails
+5 failed, 69 passed, 35 skipped in 14.93s
+```
+
+### After the build
+
+```text
+........................................................................ [  7%]
+........................................................................ [ 14%]
+........................................................................ [ 21%]
+........................................................................ [ 28%]
+........................................................................ [ 35%]
+........................................................................ [ 43%]
+........................................................................ [ 50%]
+......................ssss....................................ssssssssss [ 57%]
+sssssssssssssssssssssssss..........ssssssssssssssssssssssss............. [ 64%]
+........................................................................ [ 71%]
+........................................................................ [ 79%]
+........................................................................ [ 86%]
+........................................................................ [ 93%]
+.................................................................        [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/222/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 5902 non-blank lines; 12 of its 517 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (36), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/dialogue.py:close_round (20), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+938 passed, 63 skipped, 5 deselected, 1 warning in 301.78s (0:05:01)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.4 | $0.25 |
+| dialogue_planner | 1 | standard | passed | 5.1 | $1.51 |
+| dialogue_architect | 1 | standard | passed | 1.5 | $0.61 |
+| dialogue_check | 1 | standard | passed | 3.1 | $1.30 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.14 |
+| dialogue_planner | 2 | standard | passed | 3.5 | $1.14 |
+| dialogue_architect | 2 | standard | passed | 1.1 | $0.50 |
+| dialogue_check | 2 | standard | passed | 2.5 | $1.07 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.14 |
+| dialogue_planner | 3 | standard | passed | 2.4 | $0.74 |
+| dialogue_architect | 3 | standard | passed | 1.2 | $0.66 |
+| dialogue_check | 3 | standard | passed | 4.4 | $1.76 |
+| dialogue_analyst | 4 | standard | passed | 0.1 | $0.16 |
+| dialogue_planner | 4 | standard | passed | 1.5 | $0.53 |
+| dialogue_architect | 4 | standard | passed | 0.4 | $0.32 |
+| dialogue_check | 4 | standard | passed | 1.3 | $0.67 |
+| recheck_plan | 1 | standard | passed | 0.5 | $0.40 |
+| baseline | 1 | - | passed | 4.9 | $0.00 |
+| write_tests | 1 | standard | passed | 2.5 | $1.00 |
+| red | 1 | - | passed | 0.3 | $0.00 |
+| build | 1 | standard | passed | 2.7 | $1.44 |
+| test | 1 | - | passed | 5.1 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.8 | $1.09 |
+| document | 1 | light | passed | 0.5 | $0.01 |
+| converge | 1 | standard | passed | 0.8 | $0.57 |
+| retro | 1 | light | passed | 1.7 | $0.03 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 49.6 minutes of steps, $16.04.
+Waiting for the operator, and between steps: 28.5 minutes.
+The dialogue's speakers: $11.50 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `eaf07a2 Plan: The codebase's generator fails cleanly, on its own time, and is…`
+- `584de75 Tests: The tests check that a failed or timed-out generator has what…`
+- `0dabbce Build: Built the rest of FR-171's fixes in driver.py: verify split…`
+- `86f43d9 Backlog: Well shaped: verify now reads as one stage after another, the…`
+- `25451ae Docs: The codebase's generator (FR-171) now fails cleanly, on its own…`
+- `9ef892a Retro: The generator-fails-cleanly sprint (FR-171) converged with…`
