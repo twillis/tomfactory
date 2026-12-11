@@ -44,10 +44,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 - **Suggestion** — `factory/config.py` `read_target_config`: derive the tuple-conversion list from the `TargetConfig` fields typed `tuple` instead of a hand-kept list of names; each new list setting must be added in two places, and a missing one is silently left a list. (S9.)
 
-### README.md
-
-- **Warning** — `README.md` "A codebase that needs things installed" (about line 601): add `generate_command`, `generate_inputs` and `generate_outputs` beside `setup_command`; the plan check's note to give it to the builder was not taken, and the documenter cannot reach README.md. (S9: a reader can tell where a thing lives.)
-
 ## From run 20261203-103250-frictions-prompts (FR-172, what agents are told)
 
 ### prompts and personas
@@ -124,12 +120,27 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 - **Suggestion** — `factory/cli.py:256-257`: tell a measurement from a question by the open question's recorded `measure` flag, not by re-reading the last step's checks, now that the carrier records the flag. (S9: one home; left by the plan.)
 
-## From the operator, 2026-12-10
+## From run 20261211-012620-dependency-docs (FR-179, reference docs for a codebase's dependencies)
 
-- **Idea** (the operator, 2026-12-10: "Since there's new dependencies the docs for those should be made available";
-  "would be a nice fix long term") — a codebase names reference docs for its dependencies in `.factory.toml`, and
-  every step is given them. Agents cannot reach the web, and a dependency a run adds is not installed in its checkout
-  until setup runs again, so run 217 had a hand-made `docs/reference/langgraph.md`, which its plan never named.
+### factory/driver.py
+
+- **Warning** — `factory/driver.py` `set_up_before_planning`: a lock file setup rewrites before planning stays uncommitted and lands in the next committing step's commit (write_tests'), contradicting README's "committed with the step that ran it"; commit it on its own after the `set_up` event, or say so in README. (Explicit interfaces: a commit says whose work it is.)
+
+### factory/inputs.py and factory/workflows.py (workflows.py hand-built: the operator's edit)
+
+- **Suggestion** — `factory/workflows.py` and `factory/inputs.py`: rename the `built_on` input (e.g. `what_it_uses`) and register `_built_on` + `_dependencies` as a named function, not a lambda; the input now carries the codebase's own dependency docs too, so its name misleads every prompt that cites it. (Plan's entry; S9: a reader can tell where a thing lives.)
+
+### factory/config.py
+
+- **Suggestion** — `factory/config.py` `read_target_config` (complexity 17): move the generate, `climbs_to`/`effort_climbs_to` and `readable_docs` checks into `_check_*` functions beside `_check_reference_paths` and `_check_red_command`, so it reads as read, convert, check; today half its checks are inline and half named. (Ideal: readable top to bottom.)
+
+### factory/checks.py (hand-built: the operator's edit)
+
+- **Suggestion** — `factory/checks.py` `_set_up_then`: raise `SetupFailed` when `set_up`'s note is not empty instead of re-testing `done.timed_out or done.exit_code != 0`; "setup passed" is now decided in `set_up`, here, and by the driver reading `note == ""`. (S9: one home per rule.)
+
+### tests
+
+- **Suggestion** — `tests/test_dependency_docs.py`: move the `framework` fixture from `tests/test_built_on.py` into `tests/conftest.py` instead of importing it from a test module with `# noqa`; the same pattern was closed once for `test_cycle.py`. (Layers with explicit interfaces, applied to tests.)
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
