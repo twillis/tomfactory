@@ -181,8 +181,21 @@ def _v8_a_request_may_wait_its_turn(db) -> None:
                " WHERE state NOT IN ('ended','queued')")
 
 
+def _v9_uncontained_is_a_failure(db) -> None:
+    """A check or a generator that could not be contained fails its step as such (FR-171)."""
+    made = db.execute("SELECT sql FROM sqlite_master WHERE name = 'steps'").fetchone()["sql"]
+    widened = made.replace("'malformed','check','question')", "'malformed','check','question','uncontained')")
+    widened = re.sub(r'^CREATE TABLE "?steps"?', "CREATE TABLE steps_widened", widened)     # quoted once renamed
+    db.execute(widened)
+    db.execute("INSERT INTO steps_widened SELECT * FROM steps")
+    db.execute("DROP TABLE steps")
+    db.execute("ALTER TABLE steps_widened RENAME TO steps")
+    db.execute("CREATE INDEX IF NOT EXISTS steps_by_run ON steps (run_id, id)")
+
+
 MIGRATIONS = [_v3_kind_of_run, _v4_question_is_a_failure, _v5_a_spike_ends_answered_or_inconclusive,
-              _v6_planning_is_a_dialogue, _v7_who_answered, _v8_a_request_may_wait_its_turn]   # each one up
+              _v6_planning_is_a_dialogue, _v7_who_answered, _v8_a_request_may_wait_its_turn,
+              _v9_uncontained_is_a_failure]   # each one up
 VERSION = OLDEST + len(MIGRATIONS)
 
 

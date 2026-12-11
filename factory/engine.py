@@ -21,7 +21,9 @@ EFFORT = "medium"           # the effort an agent step starts at unless its code
 EFFORT_CLIMBS_TO = "high"   # a retry climbs an effort at a time, never past this one unless the step starts above it
 FOUND = ("answered", "inconclusive")       # how a spike ends, and only a spike (FR-116)
 OUTCOMES = ("accepted", "rejected", "needs-me", *FOUND)
-FAILURES = ("timeout", "error", "guard", "malformed", "check", "question")     # how a step can fail
+FAILURES = ("timeout", "error", "guard", "malformed", "check", "question", "uncontained")     # how a step can fail
+GENERATOR = "generate"              # the check a codebase's generator's outcome is recorded as (FR-171)
+GENERATE_TIMEOUT_SECONDS = 300      # the generator's own time limit, apart from the step's (FR-171; the operator, Q577)
 ANSWERERS = ("operator", "orchestrator")   # who may answer through `factory answer`; the lead answers inside (FR-139)
 ACCEPT = "accept"               # the verdict that passes a judging step; every other verdict is a route
 DEFECTIVE_TESTS = "defective_tests"     # where a builder's reply names the tests no build can pass (FR-150)
@@ -55,6 +57,7 @@ class CheckResult:
                                     # [{"test": id, "message": text}, ...]}, the first checks.FAILING_KEPT of them
     known: list | None = None       # the baseline only: a short hash of each test its report names, so red can
                                     # tell the run's new tests from the ones there before (FR-176)
+    exit_code: int | None = None    # a check that runs a command: how it exited; None if it hit its time limit
 
 
 @dataclass
@@ -63,7 +66,8 @@ class StepResult:
     passed: bool
     failure: str | None = None              # one of FAILURES
     failed_check: CheckResult | None = None
-    message: str = ""                       # the agent program's message, for "error"
+    message: str = ""                       # what a person reads: the agent program's message for "error", the
+                                            # limit for "timeout", what could not be contained for "uncontained"
     verdict: str | None = None              # what a judging step decided
     named: tuple = ()                       # the tests its verdict names, the builder's `defective_tests` (FR-150)
 
@@ -276,13 +280,19 @@ def next_step(step, result, attempts, limit, found=None, reports=()) -> Run | Wa
     if step.advisory and result.failure:    # an advisory step's failure is on the record; the run goes on
         return Run(step.on_pass)
     if result.failure == "timeout":
+        if _failed_on(result, GENERATOR):       # its note names the command and the limit it was given
+            return End("needs-me", f"after the {step.name} step, {note}")
         return End("needs-me", f"the {step.name} step was stopped at its time limit of {result.message}")
+    if result.failure == "uncontained":
+        return End("needs-me", f"the {step.name} step's work could not be judged: {result.message}")
     if result.failure == "error":
         return End("needs-me", f"the agent program failed during the {step.name} step: {result.message}")
     if result.failure == "malformed":
         return _rework(step.name, step, note, attempts, limit)
     if result.failure == "check":
-        route = step.routes.get(result.verdict) or step.on_fail     # a judging step's verdict says where
+        # a judging step's verdict says where; it never judged the codebase's generator, whose failure is the step's own
+        verdict = None if _failed_on(result, GENERATOR) else result.verdict
+        route = step.routes.get(verdict) or step.on_fail
         if isinstance(route, Rework):
             if not _taken(route, result.named, attempts, reports):
                 if isinstance(route.then, End):         # boxed: had its tries, the run ends saying why
@@ -318,6 +328,11 @@ def _taken(route, named, attempts, reports) -> bool:
         return not reports
     reported = {comparable_name(test) for report in reports for test in report}
     return any(comparable_name(test) not in reported for test in named)
+
+
+def _failed_on(result, check) -> bool:
+    """Was it this check whose failure ended the step?"""
+    return result.failed_check is not None and result.failed_check.name == check
 
 
 def comparable_name(name) -> tuple:

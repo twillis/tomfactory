@@ -16,7 +16,8 @@ from dataclasses import dataclass, field, replace
 
 from factory import config, own_files, proc, run_record, sandbox, speckit, workspace
 from factory.config import under
-from factory.engine import ACCEPT, ALREADY_TRUE_FROM, KNOWN_TESTS_FROM, CheckResult, verdicts
+from factory.engine import (ACCEPT, ALREADY_TRUE_FROM, GENERATE_TIMEOUT_SECONDS, GENERATOR, KNOWN_TESTS_FROM,
+                            CheckResult, verdicts)
 
 REGISTRY: dict = {}
 
@@ -76,13 +77,20 @@ def deletions_inside(ctx) -> CheckResult:
     return CheckResult(not ctx.refused, note)
 
 
+def generated_outside(ctx) -> list[str]:
+    """The files the codebase's generator changed that it may not: outside its generate_outputs, or ones no step may
+    change (FR-170)."""
+    settings = ctx.target_config
+    return sorted(name for name in ctx.generated
+                  if not under(name, settings.generate_outputs)
+                  or under(name, settings.hand_built) or name in PROTECTED)
+
+
 @register("generated_inside")
 def generated_inside(ctx) -> CheckResult:
     """Every file the codebase's generator changed is under its `generate_outputs`, and none is one no step may
     change (FR-170). The step's own edits, inside the outputs or not, are judged by changes_allowed as ever."""
-    outside = sorted(name for name in ctx.generated
-                     if not under(name, ctx.target_config.generate_outputs)
-                     or under(name, ctx.target_config.hand_built) or name in PROTECTED)
+    outside = generated_outside(ctx)
     note = ("the codebase's generator may change its generate_outputs only; it changed: " + ", ".join(outside)
             if outside else "")
     return CheckResult(not outside, note)
@@ -297,13 +305,23 @@ def run_tests(ctx) -> tuple[int | None, str, dict]:
 
 
 
-def run_generator(ctx) -> tuple[int | None, str, dict]:
+def run_generator(ctx, limit=GENERATE_TIMEOUT_SECONDS) -> CheckResult:
     """Run the codebase's generator in the checkout (FR-171), contained as its tests are: its tools, never the network,
-    its home read-only. The environment the run's baseline set up is already in the checkout. Returns (exit code,
-    output, containment); the exit code is None at the time limit. Raises sandbox.Unavailable, running nothing, if it
-    cannot be contained."""
-    done, output = _contained(ctx, config.generate_argv(ctx.target_config), False)
-    return (None if done.timed_out else done.exit_code), output, {"network": False}
+    its home read-only, within its own time limit, not the step's. The environment the run's baseline set up is
+    already in the checkout. Returns its outcome, the check named GENERATOR; its note is the one sentence a person
+    reads about how it went. Raises sandbox.Unavailable, running nothing, if it cannot be contained."""
+    settings = ctx.target_config
+    done, output = _contained(replace(ctx, timeout=limit), config.generate_argv(settings), False)
+    command = f"the codebase's generator, `{settings.generate_command}`,"
+    exit_code = None if done.timed_out else done.exit_code
+    if done.timed_out:
+        note = f"{command} was stopped at its time limit of {limit:g} seconds"
+    elif exit_code != 0:
+        note = _said(f"{command} exited {exit_code}", output)
+    else:
+        note = f"{command} exited 0"
+    return CheckResult(exit_code == 0, note, output=output, timed_out=done.timed_out, contained={"network": False},
+                       exit_code=exit_code, name=GENERATOR)
 
 def set_up(checkout, settings, timeout=None, on_child=None, stderr_file=None):
     """The codebase's setup command alone, contained as before its tests: with the network, its home writable.

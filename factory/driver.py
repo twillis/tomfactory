@@ -186,19 +186,15 @@ def generate(doing, reply, context) -> CheckResult | None:
         return None
     after_agent = doing.checkout.dirty()
     try:
-        exit_code, output, contained = checks.run_generator(context)
+        ran = checks.run_generator(context)
     except sandbox.Unavailable as refused:          # not run at all, rather than run uncontained
         return CheckResult(False, f"the codebase's generator was not run: it could not be contained: {refused}",
                            name="generate")
     context.generated = workspace.changed(after_agent, doing.checkout.dirty())
     files = sorted(context.generated)
-    ended = "hit the time limit" if exit_code is None else f"exited {exit_code}"
-    said = f"`{settings.generate_command}` {ended}; it wrote: {', '.join(files) or 'nothing'}"
-    doing.emit("generated", said, {"exit_code": exit_code, "files": files})
-    passed = exit_code == 0
-    note = said if passed else f"the codebase's generator failed: {said}"
-    return CheckResult(passed, note, output=output, timed_out=exit_code is None, contained=contained,
-                       name="generate")
+    doing.emit("generated", f"{ran.note}; it wrote: {', '.join(files) or 'nothing'}",
+               {"exit_code": ran.exit_code, "files": files})
+    return ran
 
 
 def merge_questions(store, run, checkout, settings, adapter, personas_dir, prompts_dir) -> None:
