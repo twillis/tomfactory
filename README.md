@@ -49,7 +49,7 @@ became a change to the factory, made test first. The record of each is in
 `specs/001-near-loop-factory/changes/`.
 
 Then it was used on something bigger: **thirteen runs (18 to 30)** built the first layers of
-target_a, a schema-driven, multi-tenant system like an app, in Python, from a specification the
+target_a, a schema-driven, multi-tenant business system, in Python, from a specification the
 operator wrote first. Its first package needed SQLAlchemy, Pyramid and a PostgreSQL driver, and
 containment let in none of them, so a codebase can now name its tools and a setup command. The
 runs on Opus and Fable showed planning took two-thirds of the time, so a run now waits once, at

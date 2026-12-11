@@ -8,7 +8,7 @@ from: the target_a build, factory runs 18 to 30
 # Orchestrating the factory
 
 How Claude Code drives tomfactory on a target codebase, on the operator's behalf. It is what
-`/factory` loads. Learned building target_a, a schema-driven app-like system, over factory runs
+`/factory` loads. Learned building target_a, a schema-driven business system, over factory runs
 18 to 30: thirteen runs, with the factory changed between them from what each run's retro found.
 The operator: "you've done well as the orchestrator and I would like to have this available."
 
