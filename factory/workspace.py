@@ -191,6 +191,23 @@ class Workspace:
             if _git(self.path, "checkout", "-q", "HEAD", "--", name, ok=(0, 1))[0] != 0:
                 (self.path / name).unlink(missing_ok=True)      # git did not know it: it was new
 
+    def contents(self, names) -> dict[str, bytes | None]:
+        """Each of these files' bytes, or None where the file does not exist."""
+        files = {name: self.path / name for name in names}
+        return {name: file.read_bytes() if file.is_file() else None for name, file in files.items()}
+
+    def put_back(self, names, kept) -> None:
+        """Put back just these files: one in `kept` as it holds there (None: not there), any other as `discard`."""
+        for name in names:
+            file = self.path / name
+            if name not in kept:
+                self.discard([name])
+            elif kept[name] is None:
+                file.unlink(missing_ok=True)
+            else:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(kept[name])
+
     def commit(self, message) -> str | None:
         """Commit everything not ignored. Returns the commit id, or None if nothing changed."""
         _git(self.path, "add", "-A")
