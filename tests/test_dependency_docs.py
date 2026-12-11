@@ -9,7 +9,6 @@ from factory import config, operations
 from factory.store import open_store
 from tests.conftest import commit_files, drive_with, git, planner_says, speaks, sprint_settings
 from tests.fake_agent import FakeAgent
-from tests.test_built_on import framework  # noqa: F401  (the codebase the target is built on, as FR-164 sets it up)
 
 ADDED_LIBRARY = ("first test run", "measurement")      # the paragraph on a library the run adds, in every prompt
 LIB = {"docs/reference/lib.md": "# lib\n\nCall lib.go().\n"}
@@ -49,7 +48,7 @@ def one_round(target, values, files=None):
     ({"installed_path": "site"}, {}, True, ["`site/`", "except `framework`"], []),
 ], ids=["neither", "reference docs", "installed", "nothing installed yet", "built on another"])
 def test_the_agents_are_told_where_their_dependencies_docs_and_installed_source_are(
-        home, target, framework, fake_notify, values, files, built_on, present, absent):  # noqa: F811
+        home, target, framework, fake_notify, values, files, built_on, present, absent):
     if built_on:
         values = {**values, "readable_docs": [f"{framework}:docs"]}
     prompt = one_round(target, values, files)[0]["prompt"]

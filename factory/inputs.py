@@ -268,6 +268,12 @@ def _installed(src):
     return said
 
 
+def _what_it_uses(src):
+    """What the codebase uses and where an agent learns it: the codebases it is built on (FR-164), then its own
+    dependencies (FR-179)."""
+    return _built_on(src) + "\n\n" + _dependencies(src)
+
+
 def _probe_output(src):
     """How each run of a spike's probe went, as the factory ran it, the latest last: how it exited, and what it
     printed (FR-114)."""
@@ -319,7 +325,7 @@ INPUTS = {
                                 or "No run of this kind on this codebase has been accepted yet.",
     "codebase_moved": _codebase_moved,
     "standing": _standing,
-    "built_on": lambda src: _built_on(src) + "\n\n" + _dependencies(src),
+    "what_it_uses": _what_it_uses,
     "to_merge": lambda src: dialogue.merge_input(src.store, src.run.id),
     "measured": lambda src: "\n".join(run_record.measured(src.store, src.run, src.checkout, src.settings)),
     "run_name": lambda src: run_record.stem(src.run),

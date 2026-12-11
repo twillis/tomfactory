@@ -140,6 +140,18 @@ def target(tmp_path):
     return make_target(tmp_path / "target")
 
 
+GUIDE = "# Building an app\n\nCall make_app(settings).\n"    # the framework's guide
+
+
+@pytest.fixture
+def framework(tmp_path):
+    """The codebase the target is built on, beside it: docs, a README and source."""
+    other = tmp_path / "framework"
+    other.mkdir()
+    git(other, "init", "-q", "-b", "main")
+    return commit_files(other, {"docs/guide.md": GUIDE, "README.md": "# framework\n", "framework/core.py": "x = 1\n"})
+
+
 @pytest.fixture
 def fake_notify(monkeypatch):
     """Replace the desktop notification with a recorder; returns the list of (title, body)."""

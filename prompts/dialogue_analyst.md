@@ -21,7 +21,7 @@ codebase in the current directory as you need to. Change no file.
 
 ## What this codebase is built on
 
-{{built_on}}
+{{what_it_uses}}
 
 ## The dialogue so far
 

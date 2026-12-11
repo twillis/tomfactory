@@ -4,19 +4,8 @@ import pathlib
 import pytest
 
 from factory import config, operations
-from tests.conftest import commit_files, drive_with, git, planner_says, speaks, sprint_settings
+from tests.conftest import GUIDE, commit_files, drive_with, git, planner_says, speaks, sprint_settings
 from tests.fake_agent import FakeAgent
-
-GUIDE = "# Building an app\n\nCall make_app(settings).\n"
-
-
-@pytest.fixture
-def framework(tmp_path):
-    """The codebase the target is built on, beside it: docs, a README and source."""
-    other = tmp_path / "framework"
-    other.mkdir()
-    git(other, "init", "-q", "-b", "main")
-    return commit_files(other, {"docs/guide.md": GUIDE, "README.md": "# framework\n", "framework/core.py": "x = 1\n"})
 
 
 def with_docs(entries):
