@@ -224,14 +224,14 @@ def _waiting_for_answers(carried, run) -> str:
                            carried.personas_dir, carried.prompts_dir)
     waiting = records.await_operator(store, run_id)
     says = dialogue.waiting(store, waiting)["says"]      # what a dialogue waits for is known only once the run waits
-    driver.tell(store, run_id, f"Run {run_id}: {says}", " ".join(run.request.split()[:12]))
+    driver.tell(store, run_id, says, " ".join(run.request.split()[:12]))
     return WAIT
 
 
 def _put_to_operator(store, run_id, about, body) -> str:
     """The run waits for the operator, then the operator is told what it waits for. Returns the wait node."""
     records.await_operator(store, run_id)
-    driver.tell(store, run_id, f"Run {run_id}: {about}", body)
+    driver.tell(store, run_id, about, body)
     return WAIT
 
 
