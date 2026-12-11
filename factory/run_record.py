@@ -7,7 +7,7 @@ rendered from the factory's own records of the run; this module decides nothing.
 import datetime
 import re
 
-from factory import config, dialogue, records, workspace
+from factory import config, dialogue, outline, records, workspace
 from factory.workflows import SPIKE
 
 
@@ -162,7 +162,7 @@ def render(store, run, checkout) -> str:
         lines += ["## The dialogue", "", said, ""]
     if approved:
         plan = approved[-1]
-        lines += [f"## The approved plan (version {plan.version})", "", plan.text.strip(), ""]
+        lines += [f"## The approved plan (version {plan.version})", "", outline.nested(plan.text.strip(), 2), ""]
         lines += _section("How it follows the ideals", plan.ideals_addressed)
         lines += _section("Where it conflicts with them", plan.conflicts)
     if run.run_kind == SPIKE:

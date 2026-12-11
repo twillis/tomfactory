@@ -13,8 +13,8 @@ from factory import cli, config, dialogue, driver, operations, records, run_reco
 from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import (ARCHITECT, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
-                            commit_files, drive_with, git, in_process, merges, planner_says, speaks, sprint_settings,
-                            to_the_end)
+                            commit_files, drive_with, git, in_process, merges, planner_says, section, speaks,
+                            sprint_settings, to_the_end)
 from tests.fake_agent import FakeAgent
 
 SPEAKERS = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialogue_check"]
@@ -430,7 +430,7 @@ def test_a_home_made_before_the_dialogue_keeps_its_plans_and_gains_agreement_and
     db.execute("INSERT INTO runs (request, target, base_commit, state, created_at) VALUES ('r', '/t', 'c', 'planning',"
                " 'now')")
     db.execute("INSERT INTO plans VALUES (1, 1, 'the plan', '[]', '[]', NULL, 'pending', 'now')")
-    db.execute("PRAGMA user_version = 5")
+    db.execute("PRAGMA user_version = 3")       # BASE's steps lack _v4's 'question': let the real _v4 add it
     db.commit()
     db.close()
     gw = open_store(home)
@@ -670,6 +670,17 @@ def test_a_run_resumed_after_main_moved_whose_plan_is_then_found_stale_is_built_
     assert moved in git(sprint, "log", "--format=%H", done.branch).split()     # and the branch is built on it
 
 
+@pytest.mark.fr("FR-173")
+def test_a_resumed_run_found_stale_with_nothing_built_leaves_no_side_branch(home, sprint, fake_notify, monkeypatch):
+    run = stopped(home, sprint, monkeypatch)        # approved, stopped at baseline: nothing built
+    main_gains(sprint, "NOTES.md")
+    monkeypatch.setattr(operations, "launch", in_process(FakeAgent([STALE, *aligned_round(PLAN_2)])))
+    operations.resume(run.id)                       # restarted on the moved head; its record is committed there
+    assert names(home, run) == [*SPEAKERS, "recheck_plan", *SPEAKERS]     # back to the dialogue
+    assert git(sprint, "branch", "--list", f"{run.branch}-aside-*") == ""
+    assert "set_aside" not in [e.kind for e in open_store(home).query("events", {"run_id": run.id})]
+
+
 def restarted_twice(home, sprint, monkeypatch):
     """Agreed; approved after main gained NOTES.md (restart 1); stopped before the re-check; resumed after main gained
     OTHER.md (restart 2), the plan still current."""
@@ -700,8 +711,7 @@ def replanned_then_moved(home, sprint, monkeypatch):
 def told_at_the_last_recheck(fake):
     """What the last re-check of the plan was told the codebase gained, found by its step's prompt."""
     rechecks = [c["prompt"] for c in fake.calls if "re-check an agreed plan" in c["prompt"]]
-    section = rechecks[-1].split("## What the codebase gained since the dialogue read it", 1)[1]
-    return section.split("## What to look for", 1)[0]
+    return section(rechecks[-1], "## What the codebase gained since the dialogue read it")
 
 
 @pytest.mark.fr("FR-125")

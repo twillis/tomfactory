@@ -132,6 +132,7 @@ def follows(got, expected):
 
 
 GEN_STOPPED = "the codebase's generator, `sh gen.sh`, was stopped at its time limit of 300 seconds"
+TESTS_STOPPED = "the test command did not finish within 1800 seconds"
 
 NEXT = [
     # (step, how it went, attempts so far, what follows)                                 requirement
@@ -163,6 +164,10 @@ NEXT = [
                          " run: no sandbox"), {}, ended("needs-me", "build", "could not be judged")),  # FR-171
     ("build", StepResult(False, "timeout", CheckResult(False, GEN_STOPPED, timed_out=True, name="generate"),
                          message=GEN_STOPPED), {}, ended("needs-me", "after the build step", GEN_STOPPED)),  # FR-171
+    ("architecture_review", StepResult(False, "uncontained", message="the readable check could not be contained,"
+                         " so it was not run: no sandbox"), {}, ended("needs-me", "could not be judged")),   # FR-171
+    ("test", StepResult(False, "timeout", CheckResult(False, TESTS_STOPPED, timed_out=True, name="tests_pass")),
+     {}, ended("needs-me", "after the test step", TESTS_STOPPED)),         # FR-171: the check's note names its limit
 ]
 
 

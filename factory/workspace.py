@@ -241,9 +241,13 @@ class Workspace:
         """The names of the files this run has committed changes to."""
         return _git(self.path, "diff", "--name-only", self.base_commit)[1].split()
 
+    def touched_since(self, commit) -> set[str]:
+        """Every file committed, changed or newly added since `commit`, untracked files included."""
+        return set(_git(self.path, "diff", "--name-only", commit)[1].split()) | set(self.dirty())
+
     def touched_since_base(self) -> set[str]:
         """Every file the run has committed, changed or newly added since its base, untracked files included."""
-        return set(self.files_changed_since_base()) | set(self.dirty())
+        return self.touched_since(self.base_commit)
 
     def remove(self) -> None:
         """Delete the checkout. The branch goes too, but only if it holds no work."""

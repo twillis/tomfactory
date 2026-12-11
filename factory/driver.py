@@ -250,8 +250,8 @@ def _generator_left(store, run, attempt) -> dict:
 def prompt(doing, prompts_dir) -> str:
     """An agent step's prompt: its own file, then the shared parts that apply to it.
 
-    The shared parts are the rules in order of precedence (for a step given the constitution
-    and the ideals), spec kit's instructions (for a step that follows a spec kit command, where
+    The shared parts are the operator's acceptance scenarios (for a step given the hand-built list),
+    the rules in order of precedence (for a step given the constitution and the ideals), spec kit's instructions (for a step that follows a spec kit command, where
     the codebase uses spec kit), how to ask a question, and the shape of the reply.
     """
     step, run = doing.step, doing.run
@@ -259,6 +259,8 @@ def prompt(doing, prompts_dir) -> str:
                       doing.built_on)
     given = {name: inputs.INPUTS[name](sources) for name in step.inputs}
     parts = [inputs.fill((prompts_dir / f"{step.name}.md").read_text(), given)]
+    if "hand_built" in step.inputs:     # the final reviews' input: where the operator's scenarios are (FR-175)
+        parts.append(inputs.fill(_fragment(prompts_dir, "scenarios"), given))
     if {"constitution", "ideals"} <= set(step.inputs):
         parts.append(inputs.fill(_fragment(prompts_dir, "rules"), given))
     if step.speckit and speckit.available(doing.checkout.path):    # spec kit's scripts, run for the agent
@@ -393,10 +395,7 @@ def _generated(doing, ran, done) -> StepResult | None:
         return ran
     done.append(ran)
     doing.emit("check", f"{ran.name}: {'passed' if ran.passed else 'failed'}", asdict(ran))
-    if ran.passed:
-        return None
-    failure = "timeout" if ran.timed_out else "check"     # never malformed: the generator is not the reply's shape
-    return StepResult(False, failure, ran, message=ran.note)  # the note names the limit it was given (FR-171)
+    return None if ran.passed else engine.failed(ran.name, ran)
 
 
 def _own_checks(doing, context, done) -> StepResult | None:
@@ -505,15 +504,13 @@ def record_plan(store, run, envelope) -> None:
 
 
 def set_aside(store, run, checkout) -> None:
-    """Keep what this run built on a side branch, and put its checkout back to what was last approved, or to the
-    head it last restarted from, whichever came later (FR-125, FR-173). A plan re-checked and found stale has had
-    nothing built on it, so there is nothing to keep."""
-    approvals = store.query("events", {"run_id": run.id, "kind": "approved"})
-    restarted_since_approval = records.events_since(store, run.id, "restarted_from", "approved")
-    # With no approval, or a restart after it, the run's base is the head it last started from. A restart without an
-    # approval cannot happen today: both restart paths need an agreed plan, so base_commit is right there too.
-    back_to = run.base_commit if not approvals or restarted_since_approval else approvals[-1].payload["commit"]
-    if checkout.head() == back_to and not checkout.dirty():
+    """Keep what this run built since it last started, on a side branch, and put its checkout back there: the
+    commit it was approved at, or the head it was restarted on, whichever came later (FR-125, FR-173). A run that
+    has built nothing since, its own record aside, has nothing to keep."""
+    marks = [e for e in store.query("events", {"run_id": run.id}) if e.kind in ("approved", "restarted_from")]
+    latest = marks[-1]                  # a run sent back to planning has always been approved
+    back_to = latest.payload["commit"] if latest.kind == "approved" else latest.payload["to"]
+    if checkout.touched_since(back_to) <= {run_record.name(run)}:
         return
     aside = checkout.set_aside(back_to)
     records.event(store, run.id, "set_aside", f"the build so far is kept on {aside}",

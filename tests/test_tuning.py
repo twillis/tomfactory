@@ -74,14 +74,6 @@ def test_the_plan_check_is_a_colleague_in_the_dialogue_and_still_the_assayer_in_
         assert "colleague" not in (config.PROMPTS_DIR / f"{final}.md").read_text()
 
 
-@pytest.mark.fr("FR-130")
-def test_points_still_blocking_after_the_attempt_limit_are_put_to_the_asker_as_before(home, sprint, fake_notify):
-    stubborn = [speaks(), planner_says(), speaks(blocking=["the build cannot import hello"]), speaks(blocking=())]
-    run, _ = start(sprint, stubborn * 2, attempts=2)
-    asked = operations.questions(run.id).questions
-    assert len(asked) == 1 and "the build cannot import hello" in asked[0].question
-
-
 # ---- FR-131: the agents read the artifacts before they ask ----
 
 @pytest.mark.fr("FR-131")

@@ -126,10 +126,14 @@ def launch(store, run, state, step) -> None:
                          driver_started=proc.started_at(pid))
 
 
+def _state_at(run, step) -> str:
+    """The state a run is in at `step`: planning up to its workflow's last wait for the operator, then working."""
+    return "planning" if engine.is_planning(step, driver.workflow_of(run)) else "working"
+
+
 def _launch_at(store, run, step) -> dict:
     """Hand the run to a driver at this step, in the state the step implies."""
-    state = "planning" if engine.is_planning(step, driver.workflow_of(run)) else "working"
-    launch(store, run, state, step)
+    launch(store, run, _state_at(run, step), step)
     return store.get("runs", run.id)
 
 
@@ -493,13 +497,10 @@ def resume(run_id=None) -> dict:
     # A code step writes nothing of its own: what is uncommitted when one stops is the work it was
     # checking (the build's, when the tests failed), and the step that carries on checks it again.
     restarted_at = _moved_since_approval(store, run, steps)
-    if restarted_at is not None:
-        run = store.get("runs", run.id)
-        steps = driver.workflow_of(run)        # the workflow of its new base
     at = restarted_at or run.current_step
     own_files.snapshot(config.factory_paths(), store.files.snapshot_dir(run.id))   # the factory as it is now
-    state = "planning" if engine.is_planning(at, steps) else "working"
-    reopened = records.reopen(store, run.id, state, at)
+    run = store.get("runs", run.id)     # a restart moved its base, and so its workflow
+    reopened = records.reopen(store, run.id, _state_at(run, at), at)
     run_record.write(store, reopened, Workspace.of(reopened), run_record.resumed_message(reopened, at))    # FR-094
     return _launch_at(store, reopened, at)
 

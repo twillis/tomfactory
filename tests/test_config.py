@@ -27,6 +27,7 @@ def test_target_settings_are_read_from_the_commit_not_the_disk(target):
     assert settings.no_tests_exit_code == 5
     assert settings.test_paths == ("tests/",)
     assert settings.docs_paths == ("docs/", "CHANGELOG.md")
+    assert {"hand_built", "test_paths", "docs_paths"} <= set(config.TUPLES)     # the list settings, found by type
 
 
 @pytest.mark.fr("FR-014")

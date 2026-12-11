@@ -244,3 +244,14 @@ def test_the_store_accepts_exactly_the_failure_kinds_the_rules_name(gw):
     made = gw.db.execute("SELECT sql FROM sqlite_master WHERE name = 'steps'").fetchone()[0]
     listed = re.search(r"failure\s+TEXT\s+CHECK \(failure IN \(([^)]*)\)\)", made).group(1)
     assert tuple(name.strip(" '") for name in listed.split(",")) == engine.FAILURES
+
+
+@pytest.mark.fr("FR-171")
+def test_widening_a_check_the_table_was_not_made_with_is_refused_and_changes_nothing():
+    db = sqlite3.connect(":memory:")
+    db.row_factory = sqlite3.Row
+    made = "CREATE TABLE greetings (id INTEGER PRIMARY KEY, tone TEXT CHECK (tone IN ('warm','cool')))"
+    db.execute(made)
+    with pytest.raises(RuntimeError, match="greetings"):        # a CHECK is never left narrow in silence
+        store_module._widen(db, "greetings", "'warm','cold')", "'warm','cold','hot')")
+    assert db.execute("SELECT sql FROM sqlite_master WHERE name = 'greetings'").fetchone()["sql"] == made

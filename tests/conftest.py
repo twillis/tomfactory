@@ -128,6 +128,11 @@ def commit_files(target, files):
     return target
 
 
+def section(text, heading):
+    """The text after `heading`, up to the next line that starts with `## `."""
+    return re.split(r"^## ", text.split(heading, 1)[1], maxsplit=1, flags=re.M)[0]
+
+
 def tree(path):
     """Every file under a directory with its bytes, ignoring git's own folder."""
     return {str(f.relative_to(path)): f.read_bytes()

@@ -13,7 +13,6 @@ from factory import records, engine
 
 BUDGET, POINTS = "budget", "points"         # the factory's own questions in a batch (FR-124, FR-120)
 SIMILAR = 5                                 # how many earlier runs the estimate is shown beside (FR-123)
-STUCK_AFTER = 2                             # rounds in a row of blocking points before the asker is shown them (FR-172)
 ROLES = {"reviewer": "the plan check"}      # a speaker is named by its persona, but the reviewer by its part here
 FATES = {"pending": "proposed for agreement", "agreed": "agreed by the asker", "approved": "agreed, and approved",
          "abandoned": "abandoned"}
@@ -49,12 +48,8 @@ def close_round(store, run, steps, settings) -> engine.Run | engine.Wait:
     done = store.query("steps", {"run_id": run.id})
     said = {entry.name: next(s for s in reversed(done) if s.name == entry.name and s.passed) for entry in speakers}
     closed = rounds(store, run.id)
-    number, in_a_row = len(closed) + 1, 0
-    for earlier in reversed(closed):
-        if earlier.payload["outcome"] != "points":
-            break
-        in_a_row += 1
-    outcome = engine.round_outcome([s.produced for s in said.values()], in_a_row, min(run.attempt_limit, STUCK_AFTER))
+    number, in_a_row = len(closed) + 1, _points_in_a_row(closed)
+    outcome = engine.round_outcome([s.produced for s in said.values()], in_a_row, run.attempt_limit)
     spent = allowances(store, run.id, said)[-1]
     over = outcome != "aligned" and engine.dialogue_over_budget(spent, settings.dialogue_budget_dollars)
     with store.transaction():
@@ -82,6 +77,16 @@ def close_round(store, run, steps, settings) -> engine.Run | engine.Wait:
                       {"round": number, "outcome": outcome, "said": {n: r.id for n, r in said.items()},
                        "plan": version})
     return engine.Wait() if over else engine.after_round(outcome, speakers[0].name)
+
+
+def _points_in_a_row(closed) -> int:
+    """How many of the last rounds closed, newest back, ended with blocking points alone."""
+    count = 0
+    for earlier in reversed(closed):
+        if earlier.payload["outcome"] != "points":
+            break
+        count += 1
+    return count
 
 
 def allowances(store, run_id, speakers=()) -> list[float]:

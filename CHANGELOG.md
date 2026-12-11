@@ -52,6 +52,10 @@
   - The checkpoint is `<home>/checkpoints.db`, a file of its own, so `factory.db` never sees LangGraph's tables. To drop
     the cache, delete `checkpoints.db`, `checkpoints.db-wal` and `checkpoints.db-shm` while no driver runs. The records
     are untouched, and the next launch rebuilds the checkpoint from them.
+  - A run's checkpoint thread is deleted when its graph reaches its end, and a thread at a base the run was restarted
+    from is deleted when the run is next carried. A run stopped by the operator, or abandoned at a wait, ends outside
+    its graph, so its thread stays: until the run is next carried, and for an abandoned run, always (FR-178, amended
+    2026-12-11).
   - `advance`, `drive` and `Stopped` moved from `driver.py` to `carrier.py`. `reconcile`, `resume`, `launch` and the
     restart code in `operations.py` and `records.py` stay as they were: `launch` writes a run's state, step and driver
     together, and only `operations` knows whether the codebase has moved.
@@ -64,7 +68,8 @@
   - The planner takes a blocking point that names its fix in the next round, or declines it with a reason the plan
     check can read. Every point and note is taken or declined in one line.
   - A point still blocking after two rounds in a row, or the run's attempt limit if lower, goes to the operator. The
-    count is `dialogue.STUCK_AFTER`; it was the attempt limit.
+    count is `engine.STUCK_AFTER`, and `engine.round_outcome` takes the attempt limit where it is lower. The prompts
+    no longer name the number.
   - Every dialogue speaker is told that approval restarts an unbuilt run from main's head (FR-125), so no plan asks
     for main to be merged into a run's branch.
   - The plan check marks each claim about a library, a tool or the database as verified, saying how, or unverified.
@@ -76,8 +81,8 @@
   - The architect closes an entry by deleting its line from the backlog and appending it to `backlog-done.md`, leaving
     every other line of both files as it is.
   - The retro is told that where the factory's figures and its own reading disagree, the figures stand.
-  - Where it lives: `prompts/`, `personas/planner.md`, `_limits` in `factory/driver.py`, and `STUCK_AFTER` in
-    `factory/dialogue.py`.
+  - Where it lives: `prompts/`, `personas/planner.md`, `_limits` in `factory/driver.py`, and `STUCK_AFTER` and
+    `round_outcome` in `factory/engine.py`.
   - To see it: `pytest tests/test_what_agents_are_told.py tests/test_dialogue.py`.
 
 - **Commands and driver (FR-173).** Five frictions from the change record of 2026-12-02 are built, each test first.
@@ -88,7 +93,9 @@
     one waiting question's answer as plain text, as well as a batch. The README shows both; the code is unchanged.
   - `factory status` shows an ended run's outcome, whatever questions it left unanswered, not "a question for you".
   - A document the factory embeds in a prompt has its headings pushed below the prompt's heading above the placeholder.
-    Lines inside fenced code are not headings, and a placeholder inside fenced code is filled as it is.
+    Lines inside fenced code are not headings, and a placeholder inside fenced code is filled as it is. Raw output
+    (`failure`, `probe_output` and `diff`, the inputs named in `inputs.VERBATIM`) is given exactly as it is, even
+    unfenced; a caller that adds a raw input extends `VERBATIM`.
   - `factory resume` of an approved run that has built nothing starts again from the codebase's head if the head has
     moved, and re-checks its plan first, as approval does (FR-125). It is refused where the head's settings give the
     run another table.
@@ -113,11 +120,15 @@
   a hand-built feature file, the final review reads each Then step's function and checks that it asserts what the
   sentence says. A plain or tidy run rejects a step that asserts less, naming the step. A sprint or spec kit run
   reports it in its reasons, as a finding for the operator at merge.
-  - The review finds the hand-built files in `hand_built` in `.factory.toml` at the checkout's root. A codebase that
-    lists none has nothing judged. The factory parses no Gherkin; Given and When steps are not judged.
+  - The final reviews are given the hand-built list as an input, filled from the codebase's `hand_built` setting, and
+    find the hand-built files in it. The reading rules are in one fragment, `prompts/fragments/scenarios.md`, which
+    `driver.prompt` attaches to each step whose entry lists `hand_built`. A codebase that lists none has nothing
+    judged. The factory parses no Gherkin; Given and When steps are not judged. (The operator's "b", 2026-12-11,
+    reversing "a" to Q492: the review no longer reads `.factory.toml`.)
   - Converge does not yet send a weak Then step to mend_tests. That follows as a hand-built change by the orchestrator,
     after this run.
-  - Where it lives: `prompts/review.md` and `prompts/converge.md` ("Acceptance scenarios"), FR-175 in
+  - Where it lives: `prompts/fragments/scenarios.md`, `_hand_built` in `factory/inputs.py`, the "Acceptance scenarios"
+    sections of `prompts/review.md` and `prompts/converge.md`, FR-175 in
     `specs/001-near-loop-factory/spec.md`, and the playbook's "Acceptance scenarios (Gherkin)" section.
   - To see it: `pytest tests/test_cycle.py -k glue`.
 
@@ -131,7 +142,8 @@
   - A failed generator sends the step back by its entry's `on_fail`, whatever the verdict. It no longer follows a
     `test_defect` route to `mend_tests`.
   - A check, or the generator, that cannot be contained fails the step as `uncontained`, a new failure kind, and the
-    run says it could not be contained. Before, it failed as `error` with the agent program's wording.
+    run says it could not be contained. Before, it failed as `error` with the agent program's wording. An advisory
+    step that fails this way now ends the run too, where it used to go on with nothing said.
   - `verify` is one function per stage: guards, question, generator, own checks, smells. Its behaviour is unchanged.
   - Where it lives: `verify`, `generate` and `counted_from` in `factory/driver.py`; `run_generator` and
     `generated_outside` in `factory/checks.py`; `next_step` in `factory/engine.py`; `_v9_uncontained_is_a_failure` in
@@ -139,6 +151,34 @@
     The engine, checks and store edits, and the minimal change to `generate`, were made by hand on main before
     approval.
   - To see it: `pytest tests/test_generate.py tests/test_workflow.py tests/test_sandbox.py`.
+
+- **The backlog's tidies, in one run (run `20261211-155945-backlog-tidies`).** Twenty-six open entries of
+  `docs/backlog.md` are answered, and the five ideas stay open. Four changes alter behaviour; each has a test that
+  failed first, or, where the edit was made on main before the build, a test that pins it. The rest change no
+  behaviour, and the existing suite is their measure.
+  - A watch that names a queued run says it is queued, its place in line and what holds the line, before it follows
+    the run (FR-173, amended).
+  - The planner's prompt and persona say "the agents keep raising" a blocking point, not "two rounds" (FR-172).
+  - A run restarted on a moved head and found stale with nothing built leaves no `-aside-N` branch: `set_aside` keeps
+    what was built since the later of the last approval and the last restart, and nothing else (FR-173).
+  - A check stopped at its time limit names that limit in its own note, and the run's reason is that note. An
+    advisory step whose check could not be contained ends the run (FR-171).
+  - A run record nests its approved plan under `## The approved plan (version N)`, as prompts nest documents.
+  - `store.py` widens a table's CHECK through one helper, `_widen`, which raises, having changed nothing, where the
+    text to widen is not in the table's SQL. The failure kinds in the `steps` CHECK are written out, not derived, for
+    the reason given above `_v9`.
+  - Smaller: `config.TUPLES` is found by type, so a `tuple[str, ...]` setting is read as a tuple;
+    `TargetConfig.readability_measured` is the one home of "readability is measured"; `engine.failed` is the one rule for a failed
+    check, the generator's included; `Workspace.touched_since` replaces `files_changed_since_base`; `tests/conftest.py`
+    has one `section(text, heading)` helper.
+  - Spec amendments, each dated: FR-101 (lines under the documentation paths, not "documentation", are unmeasured),
+    FR-173, FR-175 and FR-178 (see the Changed entries above). `.factory.toml` does not change: `specs/` stays measured
+    for line length, the operator's "a", 2026-12-11.
+  - Where it lives: `factory/config.py`, `factory/dialogue.py`, `factory/engine.py`, `factory/checks.py`,
+    `factory/carrier.py`, `factory/cli.py`, `factory/driver.py`, `factory/inputs.py`, `factory/operations.py`,
+    `factory/run_record.py`, `factory/store.py`, `factory/workspace.py`, the prompts and personas named above, and the
+    tests they pin.
+  - To see it: `pytest tests/test_carrier.py tests/test_queue.py tests/test_prompt_outline.py tests/test_store.py`.
 
 ### Notes for the operator
 
@@ -223,3 +263,20 @@
 - Known gaps from the last run's notes are closed: a generator that cannot be contained no longer ends with the
   agent-failure wording, a failed generator no longer leaves its half-written files, and a generator has its own
   time limit.
+- For the backlog's tidies (run `20261211-155945-backlog-tidies`), the factory's record of the tests after the build,
+  attempt 2, passed: `951 passed, 63 skipped, 5 deselected, 1 warning in 720.31s (0:12:00)`. Coverage is not measured
+  on this codebase.
+- This run adds 153 lines of tests and removes or rewrites 24; no test file is deleted. That is within the codebase's
+  budget of 300 for lines added. One test is deleted from `tests/test_tuning.py`: its case is a row of
+  `tests/test_dialogue.py`'s parametrised stuck test.
+- Smells the factory recorded, not fixed in this change:
+  - Lines longer than 120 characters: `factory/driver.py:254` (163), the `driver.prompt` docstring, which the backlog
+    holds to rewrap; `specs/001-near-loop-factory/spec.md:282` (697), the FR-101 line;
+    `specs/001-near-loop-factory/spec.md:399` (1287) and `:401` (1336), the FR-178 and FR-179 lines. The plan's own code
+    has one line of 125 characters.
+  - Cognitive complexity over 15: `dialogue.close_round` (17), now a flat sequence with `_points_in_a_row` beside it;
+    and `run_record.render` (21), which the backlog holds for extraction.
+- Left for you, in `docs/backlog.md`: the architect's entries for the five ideas, the prompt docstring, and the
+  generator's timeout wording, which keeps its own sentence (the timeout note's one home is `checks._unfinished`, for
+  the other checks). The hand-built edits in `engine.py`, `checks.py` and `workflows.py` are on this branch already,
+  as the plan put them on main before approval; this run's diff does not carry them.

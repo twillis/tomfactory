@@ -121,37 +121,40 @@ def _v3_kind_of_run(db) -> None:
         db.execute("ALTER TABLE runs ADD COLUMN run_kind TEXT NOT NULL DEFAULT 'change'")
 
 
+STEPS_BY_RUN = "CREATE INDEX IF NOT EXISTS steps_by_run ON steps (run_id, id)"
+
+
+def _widen(db, table, old, new, indexes=()) -> None:
+    """Remake `table` with `old` in the SQL that made it replaced by `new`, keeping every row; SQLite cannot widen
+    a CHECK in place. Each of `indexes` is made again. Raises, having changed nothing, where `old` is not in that
+    SQL: a CHECK is never left narrow in silence."""
+    made = db.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)).fetchone()["sql"]
+    if old not in made:
+        raise RuntimeError(f"the {table} table cannot be widened: {old!r} is not in the SQL that made it")
+    widened = re.sub(rf'^CREATE TABLE "?{table}"?', f"CREATE TABLE {table}_widened", made.replace(old, new))
+    db.execute(widened)                 # the name is quoted once a table has been renamed
+    db.execute(f"INSERT INTO {table}_widened SELECT * FROM {table}")
+    db.execute(f"DROP TABLE {table}")
+    db.execute(f"ALTER TABLE {table}_widened RENAME TO {table}")
+    for index in indexes:
+        db.execute(index)
+
+
 def _v4_question_is_a_failure(db) -> None:
     """A step that asked a question is recorded as such, not as a failed check."""
-    made = db.execute("SELECT sql FROM sqlite_master WHERE name = 'steps'").fetchone()["sql"]
-    widened = made.replace("'malformed','check')", "'malformed','check','question')")
-    db.execute(widened.replace("CREATE TABLE steps", "CREATE TABLE steps_widened", 1))
-    db.execute("INSERT INTO steps_widened SELECT * FROM steps")
-    db.execute("DROP TABLE steps")
-    db.execute("ALTER TABLE steps_widened RENAME TO steps")
-    db.execute("CREATE INDEX IF NOT EXISTS steps_by_run ON steps (run_id, id)")
+    _widen(db, "steps", "'malformed','check')", "'malformed','check','question')", [STEPS_BY_RUN])
 
 
 def _v5_a_spike_ends_answered_or_inconclusive(db) -> None:
     """A spike ends answered or inconclusive (FR-116). SQLite cannot widen a CHECK in place, so runs is remade."""
-    made = db.execute("SELECT sql FROM sqlite_master WHERE name = 'runs'").fetchone()["sql"]
-    widened = made.replace("'rejected','needs-me')", "'rejected','needs-me','answered','inconclusive')")
-    db.execute(widened.replace("CREATE TABLE runs", "CREATE TABLE runs_widened", 1))
-    db.execute("INSERT INTO runs_widened SELECT * FROM runs")
-    db.execute("DROP TABLE runs")
-    db.execute("ALTER TABLE runs_widened RENAME TO runs")
-    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_open_run ON runs ((state != 'ended')) WHERE state != 'ended'")
+    _widen(db, "runs", "'rejected','needs-me')", "'rejected','needs-me','answered','inconclusive')",
+           ["CREATE UNIQUE INDEX IF NOT EXISTS one_open_run ON runs ((state != 'ended')) WHERE state != 'ended'"])
 
 
 def _v6_planning_is_a_dialogue(db) -> None:
     """A plan may be agreed, before it is approved, or found stale after (FR-122, FR-125); a question may belong to a
     round of a dialogue and be a request for a measurement (FR-120). plans is remade to widen its CHECK."""
-    made = db.execute("SELECT sql FROM sqlite_master WHERE name = 'plans'").fetchone()["sql"]
-    widened = made.replace("'pending','approved'", "'pending','agreed','approved','stale'")
-    db.execute(widened.replace("CREATE TABLE plans", "CREATE TABLE plans_widened", 1))
-    db.execute("INSERT INTO plans_widened SELECT * FROM plans")
-    db.execute("DROP TABLE plans")
-    db.execute("ALTER TABLE plans_widened RENAME TO plans")
+    _widen(db, "plans", "'pending','approved'", "'pending','agreed','approved','stale'")
     db.execute("ALTER TABLE questions ADD COLUMN round INTEGER")
     db.execute("ALTER TABLE questions ADD COLUMN measure BOOLEAN NOT NULL DEFAULT 0")
 
@@ -159,38 +162,24 @@ def _v6_planning_is_a_dialogue(db) -> None:
 def _v7_who_answered(db) -> None:
     """An answer may be the orchestrator's, not only the lead's or the operator's (FR-139). questions is remade to
     widen its CHECK; every answer already kept stays as it was recorded."""
-    made = db.execute("SELECT sql FROM sqlite_master WHERE name = 'questions'").fetchone()["sql"]
-    widened = made.replace("IN ('lead','operator')", "IN ('lead','operator','orchestrator')")
-    db.execute(widened.replace("CREATE TABLE questions", "CREATE TABLE questions_widened", 1))
-    db.execute("INSERT INTO questions_widened SELECT * FROM questions")
-    db.execute("DROP TABLE questions")
-    db.execute("ALTER TABLE questions_widened RENAME TO questions")
+    _widen(db, "questions", "IN ('lead','operator')", "IN ('lead','operator','orchestrator')")
 
 
 def _v8_a_request_may_wait_its_turn(db) -> None:
     """A request may wait in the queue as a run that has not started (FR-161): runs is remade to widen its state's
     CHECK, and the one open run is one that is neither ended nor queued."""
-    made = db.execute("SELECT sql FROM sqlite_master WHERE name = 'runs'").fetchone()["sql"]
-    widened = made.replace("'working','ended')", "'working','ended','queued')")
-    widened = re.sub(r'^CREATE TABLE "?runs"?', "CREATE TABLE runs_widened", widened)     # quoted once renamed
-    db.execute(widened)
-    db.execute("INSERT INTO runs_widened SELECT * FROM runs")
-    db.execute("DROP TABLE runs")
-    db.execute("ALTER TABLE runs_widened RENAME TO runs")
-    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_open_run ON runs ((state NOT IN ('ended','queued')))"
-               " WHERE state NOT IN ('ended','queued')")
+    _widen(db, "runs", "'working','ended')", "'working','ended','queued')",
+           ["CREATE UNIQUE INDEX IF NOT EXISTS one_open_run ON runs ((state NOT IN ('ended','queued')))"
+            " WHERE state NOT IN ('ended','queued')"])
 
 
+# The failure kinds are written out here, not derived from engine.FAILURES: a migration is the schema as it was at
+# its version, and must not change when the rules grow; the data layer imports no rule; and tests/test_store.py
+# already checks that the two lists match.
 def _v9_uncontained_is_a_failure(db) -> None:
     """A check or a generator that could not be contained fails its step as such (FR-171)."""
-    made = db.execute("SELECT sql FROM sqlite_master WHERE name = 'steps'").fetchone()["sql"]
-    widened = made.replace("'malformed','check','question')", "'malformed','check','question','uncontained')")
-    widened = re.sub(r'^CREATE TABLE "?steps"?', "CREATE TABLE steps_widened", widened)     # quoted once renamed
-    db.execute(widened)
-    db.execute("INSERT INTO steps_widened SELECT * FROM steps")
-    db.execute("DROP TABLE steps")
-    db.execute("ALTER TABLE steps_widened RENAME TO steps")
-    db.execute("CREATE INDEX IF NOT EXISTS steps_by_run ON steps (run_id, id)")
+    _widen(db, "steps", "'malformed','check','question')", "'malformed','check','question','uncontained')",
+           [STEPS_BY_RUN])
 
 
 MIGRATIONS = [_v3_kind_of_run, _v4_question_is_a_failure, _v5_a_spike_ends_answered_or_inconclusive,

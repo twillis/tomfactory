@@ -4,13 +4,17 @@ Outcomes are read from the records (the steps rows, the run's state and outcome)
 from LangGraph's own state: the checkpoint is a cache, and the records are the one source of truth.
 """
 import sqlite3
+from contextlib import closing
 
 import pytest
+from langgraph.checkpoint.sqlite import SqliteSaver
 
 from factory import driver, engine, operations, records, workflows
 from factory.store import open_store
-from tests.conftest import BUILD, PLAN, WRONG, drive_with, names, script
+from tests.conftest import (BUILD, PLAN, WRONG, aligned_round, commit_files, drive_with, names, script,
+                            sprint_settings, to_the_end)
 from tests.fake_agent import FakeAgent
+from tests.test_dialogue import BUILD_TO_THE_END, STILL
 from tests.test_questions import LEAD_KNOWS, MEASURE, QUESTION
 
 CHECKPOINT_FILES = ("checkpoints.db", "checkpoints.db-wal", "checkpoints.db-shm")
@@ -88,6 +92,42 @@ def test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost(home
     assert "plan" not in after[len(before):]
     assert len(fake.calls) - called == 5, "only the agent steps after the wait are paid for"
     assert run.outcome == "accepted", run.reason
+
+
+def carried_to_its_end(target):
+    run, _ = to_the_end(target, FakeAgent(script()))
+    assert run.outcome == "accepted", run.reason
+    return run, run.base_commit
+
+
+def approved_after_main_moved(target):
+    """A dialogue's plan agreed, then approved after main moved: restarted on the new head, re-checked, built."""
+    commit_files(target, sprint_settings())
+    drive_with(FakeAgent([*aligned_round(), STILL, *BUILD_TO_THE_END]))
+    run = operations.agree(operations.request("Add a greeting", target).id)
+    commit_files(target, {"NOTES.md": "merged meanwhile\n"})
+    assert operations.approve(run.id).base_commit != run.base_commit
+    return run, run.base_commit     # the thread at the base it was restarted from
+
+
+def waiting_for_the_operator(target):
+    drive_with(FakeAgent(script()))
+    run = operations.request("Add a greeting", target)
+    assert run.state == "awaiting_approval"
+    return run, run.base_commit
+
+
+@pytest.mark.fr("FR-178")
+@pytest.mark.parametrize("setup, kept", [
+    (carried_to_its_end, False),            # its graph reached END: the thread is needed no more
+    (approved_after_main_moved, False),     # a base left behind is deleted when the run is next carried
+    (waiting_for_the_operator, True),       # a live run keeps its thread
+], ids=["carried to its end", "approved after main moved", "waiting for the operator"])
+def test_a_checkpoint_thread_is_kept_only_while_its_run_may_go_on_from_it(home, target, fake_notify, setup, kept):
+    run, base = setup(target)
+    with closing(open_store(home).files.checkpoints()) as connection:
+        found = SqliteSaver(connection).get_tuple({"configurable": {"thread_id": f"{run.id}@{base}"}})
+    assert (found is not None) == kept
 
 
 # ---- the records win over a checkpoint that lags them ----
