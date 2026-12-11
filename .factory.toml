@@ -5,6 +5,8 @@ test_report = "test-report.xml"    # the JUnit XML report it writes: which tests
 red_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml {paths}"  # red runs the run's own test files (FR-152)
 setup_command = "uv sync"          # its environment, contained, with the network
 tools = ["uv", "git"]              # programs its commands use: uv for the environment, git for the tests' scratch codebases
+reference_docs = ["docs/reference"]   # its dependencies' reference docs, read first (FR-179)
+installed_path = ".venv/lib"          # where uv sync installs them, read where the docs stop (FR-179)
 cycle = "sprint"                   # one plan, one approval, then to the end
 line_length = 120                  # the longest line a step may add; the code's own practice
 readability_command = ".venv/bin/complexipy factory --isolated -q --output-format json --output readability.json"  # cognitive complexity (FR-148)
