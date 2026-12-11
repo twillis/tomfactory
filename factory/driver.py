@@ -250,9 +250,9 @@ def _generator_left(store, run, attempt) -> dict:
 def prompt(doing, prompts_dir) -> str:
     """An agent step's prompt: its own file, then the shared parts that apply to it.
 
-    The shared parts are the operator's acceptance scenarios (for a step given the hand-built list),
-    the rules in order of precedence (for a step given the constitution and the ideals), spec kit's instructions (for a step that follows a spec kit command, where
-    the codebase uses spec kit), how to ask a question, and the shape of the reply.
+    The shared parts are the operator's acceptance scenarios (for a step given the hand-built list), the rules in
+    order of precedence (for a step given the constitution and the ideals), spec kit's instructions (for a step that
+    follows a spec kit command, where the codebase uses spec kit), how to ask a question, and the shape of the reply.
     """
     step, run = doing.step, doing.run
     sources = inputs.Sources(doing.store, run, doing.checkout, doing.settings, prompts_dir, doing.standing,
