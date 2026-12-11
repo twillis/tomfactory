@@ -130,10 +130,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 - **Suggestion** — `factory/workflows.py` and `factory/inputs.py`: rename the `built_on` input (e.g. `what_it_uses`) and register `_built_on` + `_dependencies` as a named function, not a lambda; the input now carries the codebase's own dependency docs too, so its name misleads every prompt that cites it. (Plan's entry; S9: a reader can tell where a thing lives.)
 
-### factory/config.py
-
-- **Suggestion** — `factory/config.py` `read_target_config` (complexity 17): move the generate, `climbs_to`/`effort_climbs_to` and `readable_docs` checks into `_check_*` functions beside `_check_reference_paths` and `_check_red_command`, so it reads as read, convert, check; today half its checks are inline and half named. (Ideal: readable top to bottom.)
-
 ### factory/checks.py (hand-built: the operator's edit)
 
 - **Suggestion** — `factory/checks.py` `_set_up_then`: raise `SetupFailed` when `set_up`'s note is not empty instead of re-testing `done.timed_out or done.exit_code != 0`; "setup passed" is now decided in `set_up`, here, and by the driver reading `note == ""`. (S9: one home per rule.)

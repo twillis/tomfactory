@@ -117,3 +117,8 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   every step is given them. Agents cannot reach the web, and a dependency a run adds is not installed in its checkout
   until setup runs again, so run 217 had a hand-made `docs/reference/langgraph.md`, which its plan never named.
   **Closed** by run `20261211-012620-dependency-docs` (FR-179): `reference_docs` and `installed_path`, and setup run once before planning. Q573 a narrowed "every step" to the steps given `built_on` (the four dialogue steps, `write_tests`, `build`). This repo's own `.factory.toml` naming them is the operator's edit (hand-built).
+
+## Closed 2026-12-11
+
+- **Suggestion** — `factory/config.py` `read_target_config` (complexity 17): move the generate, `climbs_to`/`effort_climbs_to` and `readable_docs` checks into `_check_*` functions beside `_check_reference_paths` and `_check_red_command`, so it reads as read, convert, check; today half its checks are inline and half named. (Ideal: readable top to bottom.)
+  **Done** by run 220 (`20261211-031645-tidy-after-219`): `_check_generate`, `_check_climbs` and `_check_readable_docs` hold the three checks, called in the same order; every message is unchanged.
