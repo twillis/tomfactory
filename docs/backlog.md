@@ -91,7 +91,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ### factory/carrier.py
 
-- **Warning** — `factory/carrier.py` `_entering`: a checkpoint a newer `langgraph-checkpoint` (uncapped, transitive) cannot read makes `get_state` raise, and every waiting run ends needs-me instead of being rebuilt; treat an unreadable checkpoint as missing, or have README say to delete `checkpoints.db` (and `-wal`, `-shm`) after any langgraph upgrade. (Coupling: a version bump must not break waiting runs.)
 - **Suggestion** — `factory/carrier.py` `_step`: record the question with `measure=result.failed_check.name == "measure"`, the value `engine.next_step` reads, instead of calling `engine.asks_to_measure(envelope)` a second time after `driver.verify` did. (S9: one home per rule; the architect's note on the plan, not taken.)
 - **Suggestion** — `factory/carrier.py` `carry`: delete the run's checkpoint thread from `checkpoints.db` when its graph reaches END (and the old thread when a restart changes `base_commit`), so the cache holds only live runs; measure LangGraph's thread deletion first. (Tidy left by the plan.)
 

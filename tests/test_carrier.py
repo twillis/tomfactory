@@ -3,6 +3,8 @@
 Outcomes are read from the records (the steps rows, the run's state and outcome) and the fake agent's calls, never
 from LangGraph's own state: the checkpoint is a cache, and the records are the one source of truth.
 """
+import sqlite3
+
 import pytest
 
 from factory import driver, engine, operations, records, workflows
@@ -12,6 +14,8 @@ from tests.fake_agent import FakeAgent
 from tests.test_questions import LEAD_KNOWS, MEASURE, QUESTION
 
 CHECKPOINT_FILES = ("checkpoints.db", "checkpoints.db-wal", "checkpoints.db-shm")
+UNREADABLE = {"another version's format": "update checkpoints set type = 'from-a-newer-langgraph'",
+              "damaged": "update checkpoints set checkpoint = x'00ff00ff'"}
 
 
 # ---- where a driver enters: from the records alone ----
@@ -62,7 +66,7 @@ def test_a_driver_enters_where_the_records_alone_say(home, state, step, question
 # ---- a wait, and a checkpoint kept or lost ----
 
 @pytest.mark.fr("FR-178")
-@pytest.mark.parametrize("checkpoint", ["kept", "deleted"])
+@pytest.mark.parametrize("checkpoint", ["kept", "deleted", "another version's format", "damaged"])
 def test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost(home, target, fake_notify, checkpoint):
     fake = drive_with(FakeAgent(script()))
     run = operations.request("Add a greeting", target)
@@ -71,6 +75,9 @@ def test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost(home
     if checkpoint == "deleted":         # how the operator drops the cache, while no driver runs
         for name in CHECKPOINT_FILES:
             (home / name).unlink(missing_ok=True)
+    if checkpoint in UNREADABLE:        # what a LangGraph upgrade could leave: a checkpoint this one cannot read
+        with sqlite3.connect(home / "checkpoints.db") as cache:
+            cache.execute(UNREADABLE[checkpoint])
     store = open_store(home)
     before, called = names(store, run), len(fake.calls)
 

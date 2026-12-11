@@ -121,8 +121,14 @@ def _next_node(store, run, steps) -> str | None:
 
 def _entering(graph, thread, at):
     """What the graph is invoked with to run `at` next: a waiting checkpoint is resumed with it, one about to run it
-    carries on, and any other (missing, or behind the records) is rebuilt as if the run had just left a wait."""
-    now = graph.get_state(thread)
+    carries on, and any other (missing, behind the records, or unreadable) is rebuilt as if the run had just left a
+    wait."""
+    try:
+        now = graph.get_state(thread)
+    except Exception:       # written by another LangGraph, or damaged: the cache is dropped, the records stand
+        graph.checkpointer.delete_thread(thread["configurable"]["thread_id"])
+        graph.update_state(thread, {"at": at}, as_node=WAIT)
+        return None
     interrupted = any(task.interrupts for task in now.tasks)
     if now.next == (WAIT,) and interrupted:
         return Command(resume=at)
