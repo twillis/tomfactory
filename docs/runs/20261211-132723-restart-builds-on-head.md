@@ -1,6 +1,6 @@
-# Run 221
+# Run 221: accepted
 
-*A change run, started 2026-12-11 13:27 UTC.*
+*A change run, started 2026-12-11 13:27 UTC, took 27m 02s, an estimated $5.31 of agent time.*
 
 ## The request
 
@@ -286,3 +286,225 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Readable code: set_aside names its intermediate values (approvals, restarted_since_approval), says in one comment why base_commit is the right fallback, and compares no ids.
 - Following the language: plain Python functions and list queries, in the style records.py already uses.
 - Parametrised tests: the two FR-125 cases are one test with a table of rows.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- All four code changes (records.events_since, set_aside's target, _codebase_moved's span, _moved_since_approval's route) are built as the approved plan wrote them, and engine.py and workflows.py are untouched.
+- The orchestrator's probe is now a test. It failed before the build because write_tests ran without NOTES.md, and passes after it, so a resumed run whose plan is re-planned is built on main's moved head.
+- The two-restarts row failed before the build because recheck_plan was not told of NOTES.md, and passes after it. The after-a-re-plan row passed both times; it guards the choice to count only moves since the last agreement.
+- The three backlog warnings are closed in docs/backlog-done.md with this run named, and the difference in the _codebase_moved entry is stated there.
+- Still open, as the plan left it: approve's `needed` set in factory/operations.py names `step.on_moved` by hand, so the moved route is not yet in one place. It is recorded as a backlog warning to give the factory as a later request.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- Test 1 checks that `base_commit` equals the moved head and that the moved head is in the branch's `git log`. The plan asked for `git merge-base --is-ancestor`; this is the same claim checked another way.
+- The `two-restarts` row checks the original base's short id as `From <first 10 characters> `, which is the format `Workspace.moved` produces. It also checks that the after-a-re-plan row does not start from the original base, which the plan did not ask for.
+- The test finds the recheck_plan prompt by its text ('re-check an agreed plan'), not by the persona. That follows the plan check's note, which was a test-writing instruction, not a design note.
+- The changelog entry has more bullets than the two points the plan named (where it lives, the side effect, how to see it). Both required points are there.
+- Besides the entry the plan named (the `-aside-N` branch with nothing built on it), the architect added three backlog entries. One is the declined note about `approve`'s `needed` set, recorded as a warning rather than applied to the code. The other two are a suggestion to simplify `set_aside`'s rule and a suggestion for a shared `section` test helper. None of them changes code.
+- I cannot see whether the test writer listed the `after-a-re-plan` row in `already_true`; that is in the run's record, not the diff. The first run before the build is consistent with it: that row passed and the other two tests failed.
+
+### Architect's warnings
+
+- factory/operations.py approve (line 357): build needed as {step.name, engine.after_wait('approve', step, moved=True).step} so the engine is the only place that knows the moved route; resume now asks the engine and approve does not.
+- factory/driver.py set_aside: on the resume path it puts only the run's record commit on an -aside-N branch, leaving a side branch with nothing built on it; skip the side branch when only the record was committed since back_to.
+
+### Architect's suggestions
+
+- factory/driver.py set_aside: take back_to from the latest approved or restarted_from event (its commit or to), one rule in place of the two-query conditional, so it no longer silently depends on approve writing 'approved' after _restart_if_moved.
+- tests/conftest.py: add one section(text, heading) helper that cuts up to the next '## ', and use it in tests/test_dialogue.py told_at_the_last_recheck and tests/test_cycle.py:436, so the test does not depend on the order of headings in prompts/recheck_plan.md.
+
+## What changed
+
+A run resumed after main has moved, whose plan is then found stale, is now built on main's new head; before this run its checkout went back to the head its plan was approved on, so the build lacked what main gained (FR-173). The cause was `driver.set_aside`, which returned a re-planned checkout to the last approval's commit. It now returns to the later of the last approval and the last restart. The plan check (FR-125) is also told of every move since the plan was agreed, not only the last one, so a run restarted twice hears of both moves, and a move its re-planned dialogue already read is not reported again. Operators should know two things the request did not cover. On the resume path, the record commit that `resume` writes on the new head goes onto an `-aside-N` branch, which has nothing built on it. And `approve`'s `needed` set in `factory/operations.py` still names `step.on_moved` by hand; the architect's backlog holds that. The factory's record: 928 passed, 63 skipped, 5 deselected, 1 warning; 86 lines of tests added, 1 removed or rewritten, no test file deleted, within the budget of 300; no smells recorded; coverage not measured. To see the fix, run `pytest tests/test_dialogue.py -k "stale_is_built_on_the_moved_head or every_move_since"`. I documented the change as the approved plan describes it, and wrote no code, test or backlog entry.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- none
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `928 passed, 63 skipped, 5 deselected, 1 warning in 312.00s (0:05:11)`
+- Lines of tests this run added: 86; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 1; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: none.
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+..............................................................FF........ [ 94%]
+....                                                                     [100%]
+=================================== FAILURES ===================================
+_ test_a_run_resumed_after_main_moved_whose_plan_is_then_found_stale_is_built_on_the_moved_head _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_resumed_after_main_0/home')
+sprint = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_resumed_after_main_0/target')
+fake_notify = [('Run 1: your agreement to plan version 1, proposed in round 1', 'Add a greeting'), ('Run 1: needs-me', 'stopped by o...'), ('Run 1: accepted', 'the tests pass and the review found the result matches the request, the plan and the ideals')]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x77779b5cfb60>
+
+    @pytest.mark.fr("FR-173")
+    def test_a_run_resumed_after_main_moved_whose_plan_is_then_found_stale_is_built_on_the_moved_head(
+            home, sprint, fake_notify, monkeypatch):
+        run = stopped(home, sprint, monkeypatch)        # approved on the old head, then stopped at baseline
+        moved = main_gains(sprint, "NOTES.md")
+        seen = {}
+    
+        def write_tests(call):
+            seen["has NOTES.md"] = (pathlib.Path(call["cwd"]) / "NOTES.md").exists()
+            return WRITE_TESTS
+    
+        fake = FakeAgent([STALE, *aligned_round(PLAN_2), write_tests, *BUILD_TO_THE_END[1:]])
+        monkeypatch.setattr(operations, "launch", in_process(fake))
+        operations.resume(run.id)
+        operations.agree(run.id)
+        done = operations.approve(run.id)
+        assert done.outcome == "accepted", done.reason
+>       assert seen == {"has NOTES.md": True}                   # the tests are written on the moved head
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert {'has NOTES.md': False} == {'has NOTES.md': True}
+E         
+E         Differing items:
+E         {'has NOTES.md': False} != {'has NOTES.md': True}
+E         Use -v to get more diff
+
+tests/test_dialogue.py:668: AssertionError
+_ test_the_plan_check_is_told_of_every_move_since_the_plan_was_agreed_and_of_none_before_it[two-restarts] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_plan_check_is_told_of0/home')
+sprint = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_plan_check_is_told_of0/target')
+fake_notify = [('Run 1: your agreement to plan version 1, proposed in round 1', 'Add a greeting'), ('Run 1: needs-me', 'stopped by o...'), ('Run 1: accepted', 'the tests pass and the review found the result matches the request, the plan and the ideals')]
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7777987d2ac0>
+setup = <function restarted_twice at 0x77779c38a4b0>
+told = ['NOTES.md', 'OTHER.md'], not_told = [], from_the_first_base = True
+
+    @pytest.mark.fr("FR-125")
+    @pytest.mark.parametrize("setup, told, not_told, from_the_first_base", [
+        (restarted_twice, ["NOTES.md", "OTHER.md"], [], True),          # both restarts since the one agreement
+        (replanned_then_moved, ["OTHER.md"], ["NOTES.md"], False),      # plan 2's dialogue already read NOTES.md
+    ], ids=["two-restarts", "after-a-re-plan"])
+    def test_the_plan_check_is_told_of_every_move_since_the_plan_was_agreed_and_of_none_before_it(
+            home, sprint, fake_notify, monkeypatch, setup, told, not_told, from_the_first_base):
+        first_base = git(sprint, "rev-parse", "HEAD")
+        run, fake = setup(home, sprint, monkeypatch)
+        assert run.outcome == "accepted", run.reason
+        moved = told_at_the_last_recheck(fake)
+>       assert [name for name in told if name not in moved] == []
+E       AssertionError: assert ['NOTES.md'] == []
+E         
+E         Left contains one more item: 'NOTES.md'
+E         Use -v to get more diff
+
+tests/test_dialogue.py:718: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_dialogue.py::test_a_run_resumed_after_main_moved_whose_plan_is_then_found_stale_is_built_on_the_moved_head
+FAILED tests/test_dialogue.py::test_the_plan_check_is_told_of_every_move_since_the_plan_was_agreed_and_of_none_before_it[two-restarts]
+2 failed, 74 passed in 28.80s
+```
+
+### After the build
+
+```text
+........................................................................ [  7%]
+........................................................................ [ 14%]
+........................................................................ [ 21%]
+........................................................................ [ 29%]
+........................................................................ [ 36%]
+........................................................................ [ 43%]
+........................................................................ [ 50%]
+................ssss....................................ssssssssssssssss [ 58%]
+sssssssssssssssssss..........ssssssssssssssssssssssss................... [ 65%]
+........................................................................ [ 72%]
+........................................................................ [ 79%]
+........................................................................ [ 87%]
+........................................................................ [ 94%]
+.......................................................                  [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/221/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 5800 non-blank lines; 13 of its 502 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/driver.py:verify (41), factory/operations.py:stages (32), factory/engine.py:next_step (31), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/dialogue.py:close_round (20), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+928 passed, 63 skipped, 5 deselected, 1 warning in 312.00s (0:05:11)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.2 | $0.18 |
+| dialogue_planner | 1 | standard | passed | 1.8 | $0.77 |
+| dialogue_architect | 1 | standard | passed | 0.9 | $0.37 |
+| dialogue_check | 1 | standard | passed | 1.4 | $0.64 |
+| dialogue_analyst | 2 | standard | passed | 0.1 | $0.14 |
+| dialogue_planner | 2 | standard | passed | 0.8 | $0.33 |
+| dialogue_architect | 2 | standard | passed | 0.6 | $0.31 |
+| dialogue_check | 2 | standard | passed | 1.5 | $0.58 |
+| baseline | 1 | - | passed | 4.8 | $0.00 |
+| write_tests | 1 | standard | passed | 1.7 | $0.70 |
+| red | 1 | - | passed | 0.5 | $0.00 |
+| build | 1 | standard | passed | 0.5 | $0.31 |
+| test | 1 | - | passed | 5.2 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.3 | $0.67 |
+| document | 1 | light | passed | 0.3 | $0.01 |
+| converge | 1 | standard | passed | 0.4 | $0.29 |
+| retro | 1 | light | passed | 1.0 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 23.2 minutes of steps, $5.31.
+Waiting for the operator, and between steps: 3.8 minutes.
+The dialogue's speakers: $3.32 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `248238a Plan: A run restarted from main's head is built on main's head`
+- `5a5776c Tests: Two tests in tests/test_dialogue.py. The first is the…`
+- `347e673 Build: Re-planning after a resume now builds on main's moved head…`
+- `03a3d82 Backlog: A sound, small fix in the right place: set_aside now goes…`
+- `377be25 Docs: A run resumed after main has moved, whose plan is then found…`
+- `b54abbb Retro: Run 20261211-132723-restart-builds-on-head fixed the stale-plan…`
