@@ -56,6 +56,10 @@ class TargetConfig:
     readable: tuple = _setting((), "other codebases its commands may read, never change: paths, from this one or whole")
     readable_docs: tuple = _setting((), "another codebase's docs its agents read, never its source:"
                                     " \"<codebase path>:<file or folder>\"")
+    reference_docs: tuple = _setting((), "its own files or folders documenting its dependencies, for its agents"
+                                     " (FR-179)")
+    installed_path: str = _setting("", "where its setup command installs its dependencies, from its root;"
+                                   " \"\" for none (FR-179)")
     cycle: str = _setting("auto", "auto: spec kit where set up, else plain; sprint: a dialogue, then build to the end")
     tests_readable_command: str = _setting("python -m compileall -q tests",
                                            "fails if new tests cannot even be read as code; \"\" for none")
@@ -119,7 +123,7 @@ def read_target_config(target, commit) -> TargetConfig:
         raise ConfigError(f"{target}/.factory.toml is not valid TOML: {error}") from error
     known = {name: values[name] for name in TargetConfig.__dataclass_fields__ if name in values}
     for name in ("test_paths", "docs_paths", "generate_inputs", "generate_outputs", "hand_built", "tools", "readable",
-                 "readable_docs", "probe_cannot_run_exit_codes"):
+                 "readable_docs", "reference_docs", "probe_cannot_run_exit_codes"):
         if name in known:
             known[name] = tuple(known[name])
     if known.get("generate_command"):       # a generator with nothing to call for it, or nowhere to write (FR-171)
@@ -135,9 +139,28 @@ def read_target_config(target, commit) -> TargetConfig:
         if ":" not in entry:
             raise ConfigError(f"{target}/.factory.toml: readable_docs takes \"<codebase path>:<file or folder>\";"
                               f" got {entry!r}")
+    _check_reference_paths(target, commit, known)
     if known.get("red_command"):
         _check_red_command(target, known["red_command"], known.get("test_report"))
     return TargetConfig(**known)
+
+
+def _check_reference_paths(target, commit, settings) -> None:
+    """A codebase's dependency docs and installed packages are its own paths, from its root; its docs are committed,
+    so every run reads them as they were at its start (FR-179). Where setup installs is made by setup, never
+    committed, so it is not looked for."""
+    named = [("reference_docs", entry) for entry in settings.get("reference_docs", ())]
+    if settings.get("installed_path"):
+        named.append(("installed_path", settings["installed_path"]))
+    for setting, entry in named:
+        path = pathlib.PurePosixPath(entry)
+        if path.is_absolute() or ".." in path.parts:
+            raise ConfigError(f"{target}/.factory.toml: {setting} names {entry!r}, outside the codebase:"
+                              " give a path inside the codebase, from its root")
+    for entry in settings.get("reference_docs", ()):
+        if workspace.committed(target, commit, entry) is None:
+            raise ConfigError(f"{target}/.factory.toml: reference_docs names {entry!r}, which is not committed:"
+                              " commit it, or take it out of reference_docs")
 
 
 def _check_red_command(target, command, test_report) -> None:

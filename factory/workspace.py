@@ -302,7 +302,7 @@ def is_merged(target, branch) -> bool:
 
 
 def committed(target, commit, name) -> str | None:
-    """A file's text as committed at `commit`, or None if it was not there."""
+    """A file's text, or a folder's listing, as committed at `commit`, or None if it was not there."""
     code, out = _git(target, "show", f"{commit}:{name}", ok=(0, 128))
     return out if code == 0 else None
 

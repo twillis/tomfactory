@@ -302,6 +302,12 @@ def event(gw, run_id, kind, summary, payload=None, step_id=None):
                                 "summary": summary, "payload": payload or {}})
 
 
+def happened(gw, run_id, kind) -> bool:
+    """Whether the run has recorded an event of this kind."""
+    found = gw.query("events", {"run_id": run_id, "kind": kind}, limit=1)
+    return bool(found)
+
+
 def events_after(gw, run_id, last_seen=0, limit=500):
     """The one query for following a run: live view and history are the same query."""
     return gw.query("events", [{"run_id": run_id}, gt("id", last_seen)], limit=limit)
