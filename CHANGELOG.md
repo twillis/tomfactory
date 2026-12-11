@@ -97,6 +97,18 @@
     FR-173 in `specs/001-near-loop-factory/spec.md`.
   - To see it: `pytest tests/test_queue.py tests/test_dialogue.py tests/test_cli.py tests/test_prompt_outline.py`.
 
+- **A restarted run is built on main's head (FR-125, FR-173).** A run resumed after main moved, whose plan is then found
+  stale, is now built on the moved head, so its build contains what main gained. Before, its checkout went back to the
+  head its plan was approved on.
+  - The plan check is told of every move since the plan was agreed, not only the last one. A run restarted twice tells
+    `recheck_plan` of both moves. A move its re-planned dialogue already read is not reported again.
+  - Where it lives: `set_aside` in `factory/driver.py` (back to the later of the last approval and the last restart),
+    `events_since` in `factory/records.py` (new), `_codebase_moved` in `factory/inputs.py`, and
+    `_moved_since_approval` in `factory/operations.py`, which now takes its step from the engine's route.
+  - Side effect: on the resume path, the record commit that `resume` writes on the new head goes onto an `-aside-N`
+    branch, as step records already do when a plan is found stale. That branch has nothing built on it.
+  - To see it: `pytest tests/test_dialogue.py -k "stale_is_built_on_the_moved_head or every_move_since"`.
+
 - **The final review judges a Then step's glue (FR-175).** Where a change adds or changes the glue binding a scenario in
   a hand-built feature file, the final review reads each Then step's function and checks that it asserts what the
   sentence says. A plain or tidy run rejects a step that asserts less, naming the step. A sprint or spec kit run
@@ -165,3 +177,10 @@
 - Left for you at merge: run `uv sync` in the main checkout and in the known-good copy before the canary. The run's own
   environment gets the dependencies from `.factory.toml`'s `setup_command`.
 - Left in `docs/layering-proposal.md`: it still calls `driver.py` "the loop". It is a dated proposal, so it is not changed.
+- For FR-125 and FR-173, the factory's record of the tests after the build: `928 passed, 63 skipped, 5 deselected, 1 warning
+  in 312.00s (0:05:11)`. Coverage is not measured on this codebase.
+- This run adds 86 lines of tests and removes or rewrites 1; no test file is deleted. That is within the codebase's budget
+  of 300 for lines added.
+- Smells the factory recorded for FR-125 and FR-173: none.
+- Left for you, in `docs/backlog.md`: `approve`'s `needed` set in `factory/operations.py` still names `step.on_moved` by
+  hand, and `set_aside`'s `-aside-N` branch on the resume path has nothing built on it.
