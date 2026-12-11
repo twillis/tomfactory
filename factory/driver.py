@@ -124,6 +124,8 @@ def set_up_before_planning(doing) -> None:
     passed = note == ""
     summary = "set up before planning" if passed else f"setup before planning failed: {note.splitlines()[0]}"
     records.event(store, run.id, "set_up", summary, {"passed": passed, "note": note})
+    if passed:      # what setup wrote (a lock file) is committed as its own work, never as the next step's
+        doing.checkout.commit("Set up before planning: what the setup command wrote (FR-179)")
 
 
 def mirror_documents(doing) -> None:
