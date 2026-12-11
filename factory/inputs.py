@@ -76,9 +76,8 @@ def _limits(src):
     longest = (f"{length} characters, counting indentation, for each line you add to code or tests (lines under"
                f" {unmeasured} are not measured)" if length else "this codebase sets no longest line")
     tests = f"{budget} lines at most" if budget else "this codebase sets no budget"
-    measured = settings.readability_command and settings.readability_report    # as the `readable` check decides
     complexity = (f"{settings.readability_limit} at most for each function the build or a code tidy adds or changes"
-                  if measured else "this codebase measures no cognitive complexity")
+                  if settings.readability_measured else "this codebase measures no cognitive complexity")
     return (f"- The longest line: {longest}.\n- The tests one run adds: {tests}.\n"
             f"- Cognitive complexity: {complexity}.\n\n"
             "The factory measures these after you finish and reports what is over them to the operator. They never"
@@ -346,18 +345,21 @@ INPUTS = {
 
 
 PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
+VERBATIM = ("failure", "probe_output", "diff")  # inputs that are raw output, not Markdown: never re-levelled (FR-173)
 
 
-def fill(prompt_text, inputs) -> str:
+def fill(prompt_text, inputs, verbatim=VERBATIM) -> str:
     """Replace each {{name}} in a prompt with its input; "(none)" where there is nothing to give. A document's
-    headings are pushed below the prompt's heading above its placeholder, unless the placeholder is fenced (FR-173)."""
+    headings are pushed below the prompt's heading above its placeholder, unless the placeholder is fenced or the
+    input is named in `verbatim`, as raw output that is not Markdown (FR-173). `verbatim` replaces the default, so a
+    caller extends it with `(*VERBATIM, ...)`."""
     def replace(match):
         name = match.group(1)
         if name not in inputs:
             raise LookupError(f"the prompt uses {{{{{name}}}}}, which this step's entry does not list as an input")
         before = prompt_text[:match.start()]
         body = inputs[name].strip()
-        if not outline.inside_fence(before):
+        if name not in verbatim and not outline.inside_fence(before):
             body = outline.nested(body, outline.section_level(before))
         return body or "(none)"
     return PLACEHOLDER.sub(replace, prompt_text)

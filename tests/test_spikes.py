@@ -260,7 +260,7 @@ def test_the_store_accepts_exactly_the_outcomes_the_rules_name_and_an_older_home
     db.executescript(store_module.BASE)
     db.execute("INSERT INTO runs (request, target, base_commit, state, created_at)"
                " VALUES ('r', '/t', 'c', 'planning', 'now')")
-    db.execute("PRAGMA user_version = 4")
+    db.execute("PRAGMA user_version = 3")       # BASE's steps lack _v4's 'question': let the real _v4 add it
     db.commit()
     db.close()
     gw = open_store(home)

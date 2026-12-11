@@ -39,14 +39,7 @@ The factory measures line length and the lines of tests a run adds itself, and r
 
 ## Acceptance scenarios
 
-- A codebase's hand-built files, listed under `hand_built` in `.factory.toml` at the checkout's root, are its
-  operator's. A feature file among them is the operator's specification, in Gherkin.
-- If there is no `.factory.toml`, or it lists no hand-built files, there are no operator scenarios and nothing to
-  judge here. This silence is safe. Do not treat other feature files as the operator's.
-- Where the diff adds or changes a function bound to a Then step of a scenario in a hand-built feature file (with
-  pytest-bdd's `@then`, for one), read that feature file from the checkout.
-- Where the binding's sentence holds parameters (`parsers.parse`, a regular expression), match it against the
-  step's sentence with its parameters filled in.
+Find the operator's Then steps as "The operator's acceptance scenarios", below, says.
 
 For each such Then step whose function asserts less than its sentence claims (a weaker comparison, a different
 thing read, or nothing), reject. The reason names the Then step and says what its sentence claims that the

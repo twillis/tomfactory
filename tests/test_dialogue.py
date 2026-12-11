@@ -430,7 +430,7 @@ def test_a_home_made_before_the_dialogue_keeps_its_plans_and_gains_agreement_and
     db.execute("INSERT INTO runs (request, target, base_commit, state, created_at) VALUES ('r', '/t', 'c', 'planning',"
                " 'now')")
     db.execute("INSERT INTO plans VALUES (1, 1, 'the plan', '[]', '[]', NULL, 'pending', 'now')")
-    db.execute("PRAGMA user_version = 5")
+    db.execute("PRAGMA user_version = 3")       # BASE's steps lack _v4's 'question': let the real _v4 add it
     db.commit()
     db.close()
     gw = open_store(home)

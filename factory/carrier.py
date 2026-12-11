@@ -98,11 +98,21 @@ def carry(store, run_id, adapter, personas_dir, prompts_dir) -> None:
         return
     settings = config.read_target_config(run.target, run.base_commit)
     carried = Carried(store, run_id, steps, Workspace.of(run), settings, adapter, personas_dir, prompts_dir)
-    # Keyed by base commit, as the workflow is (FR-111): a run restarted on a moved codebase gets a fresh thread.
-    thread = {"configurable": {"thread_id": f"{run.id}@{run.base_commit}"}, "recursion_limit": RECURSION_LIMIT}
+    thread = {"configurable": {"thread_id": _thread(run.id, run.base_commit)}, "recursion_limit": RECURSION_LIMIT}
     with closing(store.files.checkpoints()) as connection:
-        graph = _compiled(carried, SqliteSaver(connection))
+        checkpointer = SqliteSaver(connection)
+        for moved in store.query("events", {"run_id": run.id, "kind": "restarted_from"}):
+            checkpointer.delete_thread(_thread(run.id, moved.payload["from"]))     # a thread at a base left behind
+        graph = _compiled(carried, checkpointer)
         graph.invoke(_entering(graph, thread, at), thread)
+        if store.get("runs", run_id).state == "ended":     # its graph reached END: its thread is needed no more
+            checkpointer.delete_thread(thread["configurable"]["thread_id"])
+
+
+def _thread(run_id, base_commit) -> str:
+    """A run's checkpoint thread. Keyed by base commit, as the workflow is (FR-111): a run restarted on a moved
+    codebase gets a fresh thread."""
+    return f"{run_id}@{base_commit}"
 
 
 def _next_node(store, run, steps) -> str | None:
@@ -179,7 +189,7 @@ def _step(carried, step, state: Carrying) -> dict:
     result, envelope = carried.run_step(run, step)
     if result.failure == "question":    # on record the moment it is asked, whatever happens next
         records.ask(store, run_id, step.name, step.persona, result.failed_check.note,
-                    measure=engine.asks_to_measure(envelope))
+                    measure=result.failed_check.name == "measure")
     then = engine.next_step(step, result, **_engine_inputs(carried, run))
     return {"at": _following(carried, run, step, result, envelope, then)}
 

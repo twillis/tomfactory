@@ -742,9 +742,10 @@ line_length = 120       # the longest line a step may add to code or tests; 0, t
 
 Where it is set, the factory measures the lines each writing step added (the test writer, the
 builder, a mended test, either tidy) and the code a plan gives, counting indentation, and reports
-each line that is over, as `file:line (length)`. Lines already there are not measured, and
-documentation is not: prose and tables run long. Each of those writers is told the limit before it writes, in its
-prompt's `limits` (with the test budget, and that neither ever sends work back), so it writes within it from the start.
+each line that is over, as `file:line (length)`. Lines already there are not measured, and lines under the
+documentation paths (`docs_paths`) are not: prose and tables run long. Each of those writers is told the limit before
+it writes, in its prompt's `limits` (with the test budget and the cognitive complexity limit, and that none of them
+ever sends work back), so it writes within it from the start.
 
 ### Smells: measured and reported, never a reason to stop
 
@@ -1052,9 +1053,12 @@ The inputs a prompt can use, written `{{name}}` in the prompt file: `request`, `
 given it too), for the architect `readability` (the functions the readability smell flagged, to judge), for the
 test writer mending `defective_tests` (the tests the builder's reports named) and `failing_tests` (what the last
 test run's report named as failing, with messages), for each step that writes code or tests `limits` (the
-codebase's line length and test budget, to write within),
+codebase's line length and test budget, to write within), for the final reviews `hand_built` (the codebase's
+hand-built files and folders, among which they find the operator's acceptance scenarios),
 and for a spike `branch`, `probe_command`, `probe_output` and `spike_answer`. Each is one entry in `INPUTS` in
-`factory/driver.py`; a new input is one entry there.
+`factory/inputs.py`; a new input is one entry there. An input placed under a heading has its own headings pushed
+below that heading, unless its placeholder is fenced or it is raw output named in `inputs.VERBATIM` (`failure`,
+`probe_output`, `diff`), which is given exactly as it is.
 
 ## Adding a persona
 

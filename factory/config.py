@@ -6,6 +6,7 @@ import pathlib
 import shlex
 import sys
 import tomllib
+import typing
 from dataclasses import dataclass, field, fields
 
 from factory import workspace
@@ -97,6 +98,10 @@ class TargetConfig:
         return bool(self.readability_command and self.readability_report)
 
 
+# settings TOML reads as lists, kept as tuples; `tuple[str, ...]` is found as well as a bare `tuple`
+TUPLES = tuple(s.name for s in fields(TargetConfig) if (typing.get_origin(s.type) or s.type) is tuple)
+
+
 def _toml(value) -> str:
     return json.dumps(list(value) if isinstance(value, tuple) else value)       # TOML reads these as JSON writes them
 
@@ -127,8 +132,7 @@ def read_target_config(target, commit) -> TargetConfig:
     except tomllib.TOMLDecodeError as error:
         raise ConfigError(f"{target}/.factory.toml is not valid TOML: {error}") from error
     known = {name: values[name] for name in TargetConfig.__dataclass_fields__ if name in values}
-    for name in ("test_paths", "docs_paths", "generate_inputs", "generate_outputs", "hand_built", "tools", "readable",
-                 "readable_docs", "reference_docs", "probe_cannot_run_exit_codes"):
+    for name in TUPLES:
         if name in known:
             known[name] = tuple(known[name])
     _check_generate(target, known)

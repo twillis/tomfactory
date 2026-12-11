@@ -248,14 +248,13 @@ def print_status(args):
         return print_json(views)
     for view in views:
         run, last = view.run, (view.steps[-1] if view.steps else None)
-        waiting = [q.question for q in view.questions if q.answer is None]
+        open_questions = [q for q in view.questions if q.answer is None]
         if run.state == "ended":        # its outcome, whatever it left unanswered (FR-173)
             doing = run.outcome
         elif view.waiting:        # a dialogue: answers, agreement or approval, and from whom (FR-128)
             doing = view.waiting["short"]
-        elif waiting:        # a measurement is for whoever drives the run; any other question is the operator's
-            measure = last and any(check["name"] == "measure" for check in last.checks or [])
-            doing = "a measurement is asked for" if measure else "a question for you"
+        elif open_questions:    # a measurement is for whoever drives the run; any other question is the operator's
+            doing = "a measurement is asked for" if open_questions[-1].measure else "a question for you"
         elif last and last.ended_at is None:
             doing = f"{run.state}: {last.name}, {elapsed(last.started_at)}"
         else:
@@ -317,6 +316,10 @@ def print_step(view):
 
 def watch(args):
     run, seen = operations.watched(args.run_id), 0
+    if run.state == "queued":       # named, it is followed once it starts (FR-173); said, so the wait is not silent
+        place, held = operations.place_in_queue(run.id)
+        print(f"Run {run.id} is queued, number {place} in line ({held}); following it from when it starts.",
+              flush=True)
     while True:
         for event in operations.follow(run.id, after=seen):
             print(event_line(event), flush=True)
