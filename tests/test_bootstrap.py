@@ -1,6 +1,7 @@
 """The factory maintains itself: the bootstrap's gates (spec 007; FR-166 to FR-169)."""
 import pathlib
 import shutil
+import tomllib
 
 import pytest
 
@@ -41,7 +42,10 @@ D2 = ("factory/sandbox.py", "factory/own_files.py", "factory/checks.py", "factor
 
 @pytest.mark.fr("FR-167")
 def test_tomfactory_names_its_gates_and_guards_as_hand_built(target):
-    commit_files(target, {".factory.toml": (ROOT / ".factory.toml").read_text()})
+    settings_file = (ROOT / ".factory.toml").read_text()
+    named_docs = tomllib.loads(settings_file).get("reference_docs", [])
+    docs = {f"{folder}/README.md": "reference docs\n" for folder in named_docs}   # committed, as FR-179 asks
+    commit_files(target, {".factory.toml": settings_file, **docs})
     settings = config.read_target_config(target, git(target, "rev-parse", "HEAD"))
     assert set(D2) <= set(settings.hand_built)
     missing = [path for path in settings.hand_built if not (ROOT / path).exists()]
