@@ -4,6 +4,23 @@
 
 ### Added
 
+- **Reference docs for a codebase's dependencies (FR-179).** A codebase may name, in its committed `.factory.toml`,
+  `reference_docs` (its own files or folders documenting its dependencies) and `installed_path` (where its setup
+  command installs them, e.g. `.venv/lib`). Each agent step given FR-164's docs is also told where both are, the named
+  docs first, and that installed source is read and never changed, except for the codebases it is built on. It is
+  told whether anything is installed yet.
+  - Setup runs once, contained with the network, before a run's first planning-dialogue step, so the planners can read
+    what is already installed. Its outcome is recorded as a `set_up` event. A failure, or containment being
+    unavailable, does not stop the dialogue.
+  - A library the run itself adds is installed only at the build's first test run. Before then the planners ask, as a
+    measurement, for its reference doc to be written and committed on main before approval, and the plan names it.
+  - Refused when the settings are read: a `reference_docs` entry not committed at the run's commit, and any
+    `reference_docs` entry or `installed_path` that is absolute or outside the codebase.
+  - Only the steps that get `built_on` are told: the four dialogue steps, `write_tests` and `build`.
+  - Where it lives: `factory/config.py` (the settings and `_check_reference_paths`), `factory/inputs.py`
+    (`_dependencies`), `factory/driver.py` (`set_up_before_planning`), `factory/checks.py` (`set_up`), and
+    `records.happened`. The setting is not on in this repository until its own `.factory.toml` names it (hand-built).
+  - To see it: `pytest tests/test_dependency_docs.py`.
 - **A codebase's own generate command (FR-171).** A codebase may name, in its committed `.factory.toml`, a
   `generate_command` with `generate_inputs` and `generate_outputs`. After an agent step whose own change touched an
   input, the factory runs the command, contained as the tests are (its tools, no network, its home read-only), judges
@@ -19,6 +36,8 @@
 
 ### Changed
 
+- **The `built_on` prompt input also carries the codebase's own dependency docs (FR-179).** Its name no longer says all
+  it holds. Renaming it is a hand edit to `factory/workflows.py` (hand-built), not yet done.
 - **LangGraph carries a run (FR-178).** The loop that moved a run from step to step is now a graph, compiled from the
   run's workflow in the new `factory/carrier.py` and carried by LangGraph. Each step, the lead and each wait is a node.
   The workflows and `engine.py` choose every edge, as before.
