@@ -305,12 +305,25 @@ def run_generator(ctx) -> tuple[int | None, str, dict]:
     done, output = _contained(ctx, config.generate_argv(ctx.target_config), False)
     return (None if done.timed_out else done.exit_code), output, {"network": False}
 
+def set_up(checkout, settings, timeout=None, on_child=None, stderr_file=None):
+    """The codebase's setup command alone, contained as before its tests: with the network, its home writable.
+    Run before its tests, and once before a run's planning dialogue (FR-179).
+    Returns (how it ended, its output, a note a person reads: "" if it passed)."""
+    ctx = CheckContext(run=None, step=None, checkout=checkout, target_config=settings, changed=set(),
+                       envelope=None, before="", stderr_file=stderr_file, on_child=on_child, timeout=timeout)
+    done, output = _contained(ctx, config.setup_argv(settings), True, home_writable=True)
+    if not done.timed_out and done.exit_code == 0:
+        return done, output, ""
+    how = "timed out" if done.timed_out else f"exited {done.exit_code}"
+    return done, output, _said(f"the setup command {how}", output)
+
+
 def _set_up_then(ctx, argv) -> tuple[int | None, str, dict]:
     """The codebase's setup command, if it names one, then `argv`, both contained as its tests are."""
     settings, how = ctx.target_config, {"network": ctx.target_config.test_network}
     if settings.setup_command:
         how["setup"] = {"network": True}
-        done, output = _contained(ctx, config.setup_argv(settings), True, home_writable=True)
+        done, output, _ = set_up(ctx.checkout, settings, ctx.timeout, ctx.on_child, ctx.stderr_file)
         if done.timed_out or done.exit_code != 0:
             raise SetupFailed(output, done.timed_out, how)
     done, output = _contained(ctx, argv, settings.test_network)
