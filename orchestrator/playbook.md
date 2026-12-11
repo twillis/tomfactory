@@ -76,6 +76,10 @@ measuring first and about how the plan check will read the request are for the p
   181's request said "follows FR-169" after FR-170 had landed).
 - A plan carried over from an abandoned run is pasted in whole, never named: agents cannot read an abandoned run's
   record (run 181).
+- A request to the factory about the factory never names another codebase, its runs, its paths or its kind of app:
+  evidence from one goes in unnamed ("a target codebase with a generator, measured at its head"). Whatever a run is
+  told lands in its plan, its record and the specification, and those are public. The operator had them scrubbed
+  from every commit on 2026-12-11.
 - Keep it to a paragraph. The standing documents are the specification; the request points at them.
 
 ## While a run is open

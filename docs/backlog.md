@@ -32,6 +32,11 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
+- **Idea** (the operator, 2026-12-11) — a setting for where a codebase's factory artifacts are kept (its run records,
+  retros and backlog), which may be outside the codebase, so a public repository need not carry them; today run
+  records are fixed at `docs/runs/` (`run_record.py`) and travel on the run's branch. Then one change moves this
+  codebase's `docs/` working files there and points the setting at it (his words: "then we can make one change
+  where we move the folder and configure it to look at that").
 - **Idea** — project-defined gates: a codebase names its own checks and what a failure does, beyond the factory's (his words: "a way for a project to define it's gates beyond what the factory does. Bc gherkin might not be a thing on every project"). FR-175 put a Gherkin duty in the factory's own prompts; a project gate would hold it instead.
 - **Idea** — first project gate to design (his "A", after Anthropic's "Harness design for long-running apps"): an evaluator that drives the running app (a browser through the pages, forms and actions) before the final verdict; unit tests and HTTP calls miss end-to-end failures. Design it after target_c E2.
 - **Idea** — an invariant hunt (Anthropic's "Finding logic bugs without general-purpose bug oracles"): an agent proves the operator's rulings hold, informally, and returns each gap as a failing test. Tried by hand on target_c after E2 first; a run kind only if it finds real gaps.
