@@ -12,6 +12,14 @@ it over, documents the change, reviews the whole result — and notifies you whe
 
 This is a proof of concept. It is meant to be read, used, and changed.
 
+**What it has been run on: Python codebases only.** Every codebase it has built so far, itself included, is
+Python, with pytest. Nothing in its design is tied to Python: a codebase names its own commands for setup,
+tests, red and readability in `.factory.toml`, and the factory reads JUnit XML, which nearly every test runner
+writes. But the defaults, and some of what it reads (pytest's test names, coverage.py's report, complexipy for
+cognitive complexity), come from Python, and no other toolchain has been through a run. More languages are a
+goal, added as a real codebase needs them rather than in advance: a C++ codebase is next, and the factory will
+change a little to take its toolchain.
+
 ## How this was built, and why
 
 I wanted to work *near* the loop with AI coding agents instead of *in* it: hand over a
