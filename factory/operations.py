@@ -354,7 +354,7 @@ def approve(run_id=None) -> dict:
         if not current or current.decision != "agreed":
             raise Refused(f"run {run.id}'s plan is not agreed, and agreement is not approval: read it with"
                           " factory plan, agree with factory agree, then approve")
-        moved = _restart_if_moved(store, run, {step.name, step.on_moved})
+        moved = _restart_if_moved(store, run, {step.name, engine.after_wait("approve", step, moved=True).step})
         run = store.get("runs", run.id)
     records.decide(store, run.id, "approved")
     checkout = Workspace.of(run)
