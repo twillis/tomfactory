@@ -444,10 +444,14 @@ def record_plan(store, run, envelope) -> None:
 
 
 def set_aside(store, run, checkout) -> None:
-    """Keep what this run built on a side branch, and put its checkout back to what was last approved. A plan
-    re-checked and found stale has had nothing built on it, so there is nothing to keep (FR-125)."""
+    """Keep what this run built on a side branch, and put its checkout back to what was last approved, or to the
+    head it last restarted from, whichever came later (FR-125, FR-173). A plan re-checked and found stale has had
+    nothing built on it, so there is nothing to keep."""
     approvals = store.query("events", {"run_id": run.id, "kind": "approved"})
-    back_to = approvals[-1].payload["commit"] if approvals else run.base_commit
+    restarted_since_approval = records.events_since(store, run.id, "restarted_from", "approved")
+    # With no approval, or a restart after it, the run's base is the head it last started from. A restart without an
+    # approval cannot happen today: both restart paths need an agreed plan, so base_commit is right there too.
+    back_to = run.base_commit if not approvals or restarted_since_approval else approvals[-1].payload["commit"]
     if checkout.head() == back_to and not checkout.dirty():
         return
     aside = checkout.set_aside(back_to)

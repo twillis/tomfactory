@@ -313,6 +313,13 @@ def events_after(gw, run_id, last_seen=0, limit=500):
     return gw.query("events", [{"run_id": run_id}, gt("id", last_seen)], limit=limit)
 
 
+def events_since(gw, run_id, kind, since_kind):
+    """A run's `kind` events recorded after its last `since_kind` event; all of them if it has none."""
+    marks = gw.query("events", {"run_id": run_id, "kind": since_kind})
+    after_last_mark = [gt("id", marks[-1].id)] if marks else []
+    return gw.query("events", [{"run_id": run_id, "kind": kind}, *after_last_mark])
+
+
 # ---- questions ----
 
 def ask(gw, run_id, step, asked_by, question, round=None, measure=False):
