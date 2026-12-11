@@ -25,7 +25,7 @@ the specification.
 
 ## What this codebase is built on
 
-{{built_on}}
+{{what_it_uses}}
 
 ## The dialogue so far
 

@@ -18,7 +18,7 @@ every table, file or row its setup relies on exists.
 
 ## What this codebase is built on
 
-{{built_on}}
+{{what_it_uses}}
 
 ## Where tests go
 

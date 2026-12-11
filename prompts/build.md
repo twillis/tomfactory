@@ -13,7 +13,7 @@ the tests yourself; the factory runs them when you finish.
 
 ## What this codebase is built on
 
-{{built_on}}
+{{what_it_uses}}
 
 ## The tests you must satisfy
 
