@@ -4,9 +4,10 @@ The driver is general. It names no step and no persona, and decides nothing: it 
 whatever step it is handed, in the way that step's entry says. carrier.py carries a run
 from step to step, and engine.py says what each result means and what happens next.
 
-One execution of a step has four stages:
+One execution of a step has four stages, after, for a run's first dialogue step only, its codebase's setup:
 
-  prompt    for an agent step: the persona, the prompt with its inputs filled in, and how to ask
+  set up    its codebase's setup command, run once before planning, so planners read what is installed (FR-179)
+  prompt   for an agent step: the persona, the prompt with its inputs filled in, and how to ask
   execute   the agent program runs it, if it is an agent step
   generate  for an agent step that changed one of the codebase's generate inputs, its generator runs (FR-171)
   verify    the always-applied checks, undoing a change the step was not allowed to make;
@@ -68,9 +69,11 @@ class Doing:
 def run_step(store, run, step, checkout, settings, adapter, personas_dir, prompts_dir):
     """Run one step once. Returns (how it went, the agent's envelope if there was one)."""
     paths = config.factory_paths()
-    before, (head, dirty_before) = own_files.fingerprint(paths), counted_from(store, run, step, checkout)
     doing = Doing(store, run, step, checkout, settings, step.timeout or settings.step_timeout_seconds)
+    set_up_before_planning(doing)
     mirror_documents(doing)
+    # Counted after setup: what it installs is its work, as before each test check, not the step's change.
+    before, (head, dirty_before) = own_files.fingerprint(paths), counted_from(store, run, step, checkout)
     choose_model(doing)
     asked = prompt(doing, prompts_dir) if step.kind == "agent" else ""
 
@@ -105,6 +108,22 @@ def recorded(doing, asked, head, dirty_before):
                         reply.cost_estimate if reply else None)
     doing.emit("step_end", f"{step.name}: {'passed' if result.passed else result.failure}",
                {"passed": result.passed, "failure": result.failure})
+
+
+def set_up_before_planning(doing) -> None:
+    """Before a run's first dialogue step, run its codebase's setup command once, contained with the network, so the
+    planners can read what is already installed (FR-179). Its outcome is recorded, never raised: a failure, or
+    containment being unavailable, leaves the dialogue to go on with nothing installed. Never run uncontained."""
+    store, run, settings = doing.store, doing.run, doing.settings
+    if not doing.step.dialogue or not settings.setup_command or records.happened(store, run.id, "set_up"):
+        return
+    try:
+        _, _, note = checks.set_up(doing.checkout, settings, doing.timeout, doing.on_child)
+    except (sandbox.Unavailable, OSError) as refused:      # OSError: a program not on PATH, inside a run
+        note = f"the setup command was not run: {refused}"
+    passed = note == ""
+    summary = "set up before planning" if passed else f"setup before planning failed: {note.splitlines()[0]}"
+    records.event(store, run.id, "set_up", summary, {"passed": passed, "note": note})
 
 
 def mirror_documents(doing) -> None:

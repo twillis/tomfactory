@@ -635,15 +635,40 @@ test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider"
   checkout (kept out of git), and tells the agent to learn the other codebase from them alone
   (`built_on`). What the docs do not say, the agent asks as a measurement, so every such
   question is a gap in the docs (FR-164).
+- **`reference_docs`** names the codebase's own files or folders documenting its
+  dependencies: `reference_docs = ["docs/reference"]`. Each must be committed, and inside the
+  codebase. The agents that plan and build are told to learn a library from these first (FR-179).
+- **`installed_path`** says where the setup command installs its dependencies, from the
+  codebase's root: `installed_path = ".venv/lib"` for a Python codebase. Where the reference
+  docs do not cover a library, the agents read its installed source and docstrings there, and
+  never change them; a codebase named in `readable_docs` is still learned from its docs alone.
+  Agents are told, too, whether anything is installed there yet. A codebase that names neither
+  setting is told so (FR-179).
 - **The codebase's own home** is a folder the factory keeps for that codebase, under
   `codebases/` in the factory's home. Inside containment it stands in for your home
   directory, so an installer's cache lands there whatever the language, and the second
   setup is quick. The tests can read it and cannot change it. Nothing of yours is in it.
 
-A Rust codebase would differ only in those three lines. What the setup command writes into
+A Rust codebase would differ only in its setup lines. What the setup command writes into
 the checkout (a lock file) is committed with the step that ran it. If setup fails, the step
 fails with what it last said, and the tests are not run. `factory show --step <id>` shows
 that setup ran and had the network.
+
+The setup command also runs once before a run's planning dialogue, contained the same way, so
+the planners can read what is already installed. Its outcome is recorded as a `set_up` event;
+a failure, or containment being unavailable, does not stop the dialogue. A library the run
+itself adds is installed only at the build's first test run: before then the planners ask, as
+a measurement, for its reference doc to be written and committed on main before approval, and
+the plan names it. The test writer and the builder read that doc, and the installed source
+after the first test run (FR-179).
+
+A codebase with a generator (FR-170, FR-171) names it beside its setup:
+
+- **`generate_command`**: run, contained, after an agent step that changed a generate input;
+  `""` for none.
+- **`generate_inputs`**: the files or folders whose change calls for the generator.
+- **`generate_outputs`**: the only files or folders its generator may change; a step may
+  still edit them after it.
 
 ### Which model each step uses
 

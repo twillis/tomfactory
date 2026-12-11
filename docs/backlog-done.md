@@ -110,3 +110,10 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   once in the whole suite (2026-12-04, 953 passed) and passes alone and with its file, with and without that day's
   `checks.py` change: a flaky test, likely timing under load. Find what it waits on.
   **Closed** by 914e26a (merged 7e2d8cd): an answered question was matched to its step by "no later than the step's end", milliseconds too early on a busy machine; now by the next step's start. Reproduced with a 10 ms delay; the test runs on an idle and a busy machine.
+- **Warning** — `README.md` "A codebase that needs things installed" (about line 601): add `generate_command`, `generate_inputs` and `generate_outputs` beside `setup_command`; the plan check's note to give it to the builder was not taken, and the documenter cannot reach README.md. (S9: a reader can tell where a thing lives.)
+  **Closed** by run `20261211-012620-dependency-docs`: README now lists the three generate settings beside setup.
+- **Idea** (the operator, 2026-12-10: "Since there's new dependencies the docs for those should be made available";
+  "would be a nice fix long term") — a codebase names reference docs for its dependencies in `.factory.toml`, and
+  every step is given them. Agents cannot reach the web, and a dependency a run adds is not installed in its checkout
+  until setup runs again, so run 217 had a hand-made `docs/reference/langgraph.md`, which its plan never named.
+  **Closed** by run `20261211-012620-dependency-docs` (FR-179): `reference_docs` and `installed_path`, and setup run once before planning. Q573 a narrowed "every step" to the steps given `built_on` (the four dialogue steps, `write_tests`, `build`). This repo's own `.factory.toml` naming them is the operator's edit (hand-built).

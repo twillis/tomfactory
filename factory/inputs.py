@@ -231,6 +231,43 @@ def _built_on(src):
     return "\n".join(lines)
 
 
+ADDED_LIBRARY = ("A library this change adds is not installed until the build's first test run. Before then, the"
+                 " planning dialogue asks, as a measurement, for its reference doc to be written and committed on main"
+                 " before approval, and the plan names that doc. The test writer and the builder read that doc, and"
+                 " the installed source after that first test run.")
+
+
+def _dependencies(src):
+    """Where an agent learns the libraries this codebase uses (FR-179): its own reference docs first, then what its
+    setup command installed, never changed; and how a library the run adds is learned."""
+    settings = src.settings
+    if not settings.reference_docs and not settings.installed_path:
+        return ("This codebase names no reference docs for its dependencies, and no place they are installed.\n\n"
+                + ADDED_LIBRARY)
+    parts = []
+    if settings.reference_docs:
+        listed = "\n".join(f"- `{entry}`" for entry in settings.reference_docs)
+        parts.append("These are the reference docs for this codebase's dependencies, in the checkout. Learn a"
+                     " library from them first:\n" + listed)
+    if settings.installed_path:
+        parts.append(_installed(src))
+    return "\n\n".join([*parts, ADDED_LIBRARY])
+
+
+def _installed(src):
+    """Where the codebase's dependencies are installed, to read and never change, leaving out what it is built on."""
+    where = src.settings.installed_path
+    said = (f"Where the named docs do not cover a library, read its installed source and docstrings under `{where}/`,"
+            " and never change them")
+    if src.built_on:
+        names = ", ".join(f"`{name}`" for name, _, _ in src.built_on)
+        said += f", except {names}: a codebase this one is built on is learned from its docs alone, as said above"
+    said += "."
+    if not (src.checkout.path / where).exists():
+        said += " Nothing is installed there yet: its setup command installs it before each test run."
+    return said
+
+
 def _probe_output(src):
     """How each run of a spike's probe went, as the factory ran it, the latest last: how it exited, and what it
     printed (FR-114)."""
@@ -282,7 +319,7 @@ INPUTS = {
                                 or "No run of this kind on this codebase has been accepted yet.",
     "codebase_moved": _codebase_moved,
     "standing": _standing,
-    "built_on": _built_on,
+    "built_on": lambda src: _built_on(src) + "\n\n" + _dependencies(src),
     "to_merge": lambda src: dialogue.merge_input(src.store, src.run.id),
     "measured": lambda src: "\n".join(run_record.measured(src.store, src.run, src.checkout, src.settings)),
     "run_name": lambda src: run_record.stem(src.run),
