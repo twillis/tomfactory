@@ -358,6 +358,11 @@ def _contained(ctx, argv, network, home_writable=False):
     return done, kept_output(lines)
 
 
+def _unfinished(command, limit) -> str:
+    """The note of a check whose command was stopped at its time limit, naming that limit (engine.failed)."""
+    return f"the {command} did not finish within {limit:g} seconds"
+
+
 def _said(note, output) -> str:
     """A reason a person reads, ending with what the command last said."""
     last = [line for line in output.splitlines() if line.strip()][-SUMMARY_LINES:]
@@ -429,12 +434,12 @@ def _tests_judged(ctx, judge, argv=None) -> CheckResult:
     try:
         code, output, contained = _set_up_then(ctx, argv or config.test_argv(ctx.target_config))
     except SetupFailed as failed:
-        note = (f"the setup command did not finish within {ctx.timeout:g} seconds" if failed.timed_out
+        note = (_unfinished("setup command", ctx.timeout) if failed.timed_out
                 else "the setup command failed, so the tests were not run")
         return CheckResult(False, _said(note, failed.output), output=failed.output, timed_out=failed.timed_out,
                            contained=failed.contained)
     if code is None:
-        return CheckResult(False, f"the test command did not finish within {ctx.timeout:g} seconds",
+        return CheckResult(False, _unfinished("test command", ctx.timeout),
                            output=output, timed_out=True, contained=contained)
     passed, note = judge(code)
     return CheckResult(passed, note if passed else _said(note, output), output=output, contained=contained,
@@ -500,9 +505,12 @@ def tests_fail_first(ctx) -> CheckResult:
     settings = ctx.target_config
     if settings.tests_readable_command:
         done, output = _contained(ctx, config.tests_readable_argv(settings), False)
-        if done.timed_out or done.exit_code != 0:
+        if done.timed_out:
+            return CheckResult(False, _unfinished("tests_readable_command", ctx.timeout),
+                               output=output, timed_out=True, contained={"network": False})
+        if done.exit_code != 0:
             return CheckResult(False, _said("the new tests cannot be read as code, so they describe nothing", output),
-                               output=output, timed_out=done.timed_out, contained={"network": False})
+                               output=output, contained={"network": False})
     judge = functools.partial(_judged_red, settings.no_tests_exit_code)
     alone = _run_alone(ctx, judge) if settings.red_command else None
     return alone or _tests_judged(ctx, judge)       # anything else is settled by the whole suite, as before
@@ -648,7 +656,7 @@ def readable(ctx) -> CheckResult:
     The codebase's `readability_command`, run contained as its tests are, writes `readability_report`; the factory
     reads it and removes it, so it is never committed. A smell: a flag for the architect to judge, never a gate."""
     settings = ctx.target_config
-    if not (settings.readability_command and settings.readability_report):
+    if not settings.readability_measured:
         return CheckResult(True, "readability is not measured on this codebase")
     report = ctx.checkout.path / settings.readability_report
     report.unlink(missing_ok=True)      # a report left by an earlier step must not pass for this one's
@@ -743,7 +751,7 @@ def probe_ran(ctx) -> CheckResult:
         return CheckResult(False, _said("the setup command failed, so the probe was not run", failed.output),
                            output=failed.output, contained=failed.contained)
     if code is None:
-        return CheckResult(False, f"the probe {path} did not finish within {ctx.timeout:g} seconds", output=output,
+        return CheckResult(False, _unfinished(f"probe {path}", ctx.timeout), output=output,
                            contained=contained)
     if code in config.cannot_run_codes(settings):
         return CheckResult(False, _said(f"the probe {path} exited {code}, which on this codebase means nothing ran",

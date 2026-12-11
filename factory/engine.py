@@ -66,8 +66,9 @@ class StepResult:
     passed: bool
     failure: str | None = None              # one of FAILURES
     failed_check: CheckResult | None = None
-    message: str = ""                       # what a person reads: the agent program's message for "error", the
-                                            # limit for "timeout", what could not be contained for "uncontained"
+    message: str = ""                       # what a person reads: the agent program's message for "error", its own
+                                            # time limit for a reply's "timeout", what could not be contained for
+                                            # "uncontained"
     verdict: str | None = None              # what a judging step decided
     named: tuple = ()                       # the tests its verdict names, the builder's `defective_tests` (FR-150)
 
@@ -196,10 +197,10 @@ def checks_for(step) -> list[str]:
             + list(step.checks))
 
 
-def failed(check, outcome, timeout) -> StepResult:
-    """What kind of failure a failed check is."""
+def failed(check, outcome) -> StepResult:
+    """What kind of failure a failed check is. A check stopped at its time limit names that limit in its note."""
     if outcome.timed_out:
-        return StepResult(False, "timeout", outcome, message=f"{timeout:g} seconds")
+        return StepResult(False, "timeout", outcome)
     return StepResult(False, "malformed" if check == "envelope_valid" else "check", outcome)
 
 
@@ -277,14 +278,14 @@ def next_step(step, result, attempts, limit, found=None, reports=()) -> Run | Wa
         if attempts.get(step.name, 0) >= limit:
             return End("needs-me", f"the {step.name} step has run {limit} times and is still asking: {note}")
         return Ask(note, measure=result.failed_check.name == "measure")
+    if result.failure == "uncontained":     # first: work no check could judge never goes on unsaid
+        return End("needs-me", f"the {step.name} step's work could not be judged: {result.message}")
     if step.advisory and result.failure:    # an advisory step's failure is on the record; the run goes on
         return Run(step.on_pass)
     if result.failure == "timeout":
-        if _failed_on(result, GENERATOR):       # its note names the command and the limit it was given
+        if result.failed_check:             # a check's note names what it ran and the limit it was given
             return End("needs-me", f"after the {step.name} step, {note}")
         return End("needs-me", f"the {step.name} step was stopped at its time limit of {result.message}")
-    if result.failure == "uncontained":
-        return End("needs-me", f"the {step.name} step's work could not be judged: {result.message}")
     if result.failure == "error":
         return End("needs-me", f"the agent program failed during the {step.name} step: {result.message}")
     if result.failure == "malformed":
@@ -371,19 +372,24 @@ def over_budget(steps, step, spent, cap, done) -> End | None:
 
 # ---- a planning dialogue: rounds, from an ask to an agreed plan (FR-119 to FR-126) ----
 
-def round_outcome(said, points_in_a_row, limit) -> str:
+STUCK_AFTER = 2     # rounds in a row of blocking points before the asker is shown them, at most (FR-172)
+
+
+def round_outcome(said, points_in_a_row, attempt_limit) -> str:
     """How a round of the dialogue ends, from every speaker's batch in it (FR-120, FR-122).
 
     "questions": a speaker asked the asker something, or asked for a measurement; the run waits for the answers.
     "points": only blocking points for one another were raised (what would break the build or contradict a ruling),
-    which the artifacts settle; the agents go round again at once. "stuck": the same, `limit` rounds in a row; the
-    asker is shown them. "aligned": nothing blocking and nothing asked, so the planner proposed aligned (its own
-    check makes it ask otherwise); the asker is asked to agree. A note never holds alignment open (FR-130).
+    which the artifacts settle; the agents go round again at once. "stuck": the same, STUCK_AFTER rounds in a row, or
+    the run's attempt limit where that is fewer; the asker is shown them. "aligned": nothing blocking and nothing
+    asked, so the planner proposed aligned (its own check makes it ask otherwise); the asker is asked to agree. A note
+    never holds alignment open (FR-130).
     """
     if any(batch.get("questions") or batch.get("measure") for batch in said):
         return "questions"
     if any(batch.get("blocking") for batch in said):
-        return "stuck" if points_in_a_row + 1 >= limit else "points"
+        stuck_after = min(attempt_limit, STUCK_AFTER)
+        return "stuck" if points_in_a_row + 1 >= stuck_after else "points"
     return "aligned"
 
 

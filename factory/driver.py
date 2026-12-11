@@ -407,7 +407,7 @@ def _own_checks(doing, context, done) -> StepResult | None:
         except sandbox.Unavailable as refused:
             return _uncontained(f"the {name} check", refused)
         if not outcome.passed:
-            return engine.failed(name, outcome, doing.timeout)
+            return engine.failed(name, outcome)
     return None
 
 
