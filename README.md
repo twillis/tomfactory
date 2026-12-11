@@ -655,7 +655,8 @@ fails with what it last said, and the tests are not run. `factory show --step <i
 that setup ran and had the network.
 
 The setup command also runs once before a run's planning dialogue, contained the same way, so
-the planners can read what is already installed. Its outcome is recorded as a `set_up` event;
+the planners can read what is already installed. What it writes into the checkout (a lock file)
+is committed on its own, before the first speaker. Its outcome is recorded as a `set_up` event;
 a failure, or containment being unavailable, does not stop the dialogue. A library the run
 itself adds is installed only at the build's first test run: before then the planners ask, as
 a measurement, for its reference doc to be written and committed on main before approval, and

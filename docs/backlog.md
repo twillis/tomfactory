@@ -122,10 +122,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## From run 20261211-012620-dependency-docs (FR-179, reference docs for a codebase's dependencies)
 
-### factory/driver.py
-
-- **Warning** — `factory/driver.py` `set_up_before_planning`: a lock file setup rewrites before planning stays uncommitted and lands in the next committing step's commit (write_tests'), contradicting README's "committed with the step that ran it"; commit it on its own after the `set_up` event, or say so in README. (Explicit interfaces: a commit says whose work it is.)
-
 ### factory/inputs.py and factory/workflows.py (workflows.py hand-built: the operator's edit)
 
 - **Suggestion** — `factory/workflows.py` and `factory/inputs.py`: rename the `built_on` input (e.g. `what_it_uses`) and register `_built_on` + `_dependencies` as a named function, not a lambda; the input now carries the codebase's own dependency docs too, so its name misleads every prompt that cites it. (Plan's entry; S9: a reader can tell where a thing lives.)

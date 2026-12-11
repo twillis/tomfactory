@@ -29,6 +29,8 @@ def one_round(target, values, files=None):
     def analyst(call):
         seen["prompt"], cwd = call["prompt"], pathlib.Path(call["cwd"])
         seen["marker"] = (cwd / ".venv" / "marker").exists()
+        seen["uncommitted"] = git(cwd, "status", "--porcelain").strip()
+        seen["last_commit"] = git(cwd, "log", "-1", "--format=%s").strip()
         return speaks()
 
     commit_files(target, {**(files or {}), **settings_with(**values)})
@@ -83,7 +85,7 @@ def test_reference_docs_and_installed_path_outside_the_codebase_or_uncommitted_a
 
 
 MAKES_VENV = ("python -c \"import pathlib; pathlib.Path('.venv').mkdir(exist_ok=True);"
-              " pathlib.Path('.venv/marker').write_text('x')\"")
+              " pathlib.Path('.venv/marker').write_text('x'); pathlib.Path('uv.lock').write_text('locked')\"")
 FAILS = "python -c 'import sys; print(\"no such package\"); sys.exit(3)'"
 
 
@@ -101,6 +103,7 @@ def test_setup_runs_once_before_planning_and_never_stops_the_dialogue(home, targ
     assert ran[0].payload["passed"] is passed
     if passed:
         assert seen["marker"] and ran[0].payload["note"] == ""      # installed before the analyst read the checkout
+        assert seen["uncommitted"] == "" and seen["last_commit"].startswith("Set up before planning")  # its own commit
     else:
         assert note_says in ran[0].payload["note"]
     assert len(fake.calls) == 4 and fake.script == []               # all four speakers ran
