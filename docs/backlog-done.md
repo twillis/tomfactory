@@ -229,3 +229,5 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   **Closed** by run `20261211-155945-backlog-tidies` (hand-built, on main before approval).
 - **Suggestion** — `factory/engine.py` `failed`/`next_step`: let a timed-out check's note name its own limit and have `next_step` read the note for every check timeout, so `driver._generated` can call `engine.failed` instead of restating its timeout-or-check rule, and `next_step` loses its `_failed_on(result, GENERATOR)` special case. (S9: one home per rule.)
   **Closed** by run `20261211-155945-backlog-tidies` (hand-built, on main before approval): `checks._unfinished`; the generator keeps its own wording, a new entry in `docs/backlog.md`.
+- **Suggestion** — `factory/driver.py` `prompt` docstring (line 254): rewrap it, now past 120 characters. (Line length.)
+  **Closed** by hand at merge, 2026-12-11 (the operator's "Yes" to rewrapping it).

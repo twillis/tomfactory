@@ -9,7 +9,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ### factory/driver.py
 
 - **Suggestion** — `factory/driver.py` `prompt`: give the fragments and what attaches each (rules, speckit, dialogue, asking, deleting, generating, scenarios) one table, so the rule has one home. (S9; the operator's direction.)
-- **Suggestion** — `factory/driver.py` `prompt` docstring (line 254): rewrap it, now past 120 characters. (Line length.)
 
 ### factory/checks.py (hand-built: the operator's edit)
 
