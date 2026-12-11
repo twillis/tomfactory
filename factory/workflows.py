@@ -68,9 +68,10 @@ STEPS: list[Step] = [
          envelope={"summary": "text", "files_changed": "list"}),
 
     # A reply that contradicts itself (accept, with broken ideals) is asked for again.
+    # Given the hand-built list, to find the operator's acceptance scenarios among (FR-175).
     Step("review", "agent", persona="reviewer", on_pass="finish", on_fail=Rework("review"),
          routes={"reject": End("rejected")}, model="standard",
-         inputs=("request", "run_kind", "plan", "constitution", "ideals", "diff", "test_output"),
+         inputs=("request", "run_kind", "plan", "constitution", "ideals", "diff", "test_output", "hand_built"),
          envelope={"verdict": "verdict", "reasons": "list", "ideals_broken": "list"}),
 
     Step("finish", "code", on_pass=END_ACCEPTED),
@@ -132,7 +133,7 @@ SPEC_KIT_STEPS: list[Step] = [
          speckit=("converge",), model="standard", ideals_stop=False,
          routes={"rework": Rework("build", at_most=2, then="retro")},      # found twice: left for the review
          inputs=("request", "plan", "constitution", "ideals", "diff", "test_output", "red_output",
-                 "planning_answers"),
+                 "planning_answers", "hand_built"),
          envelope={"verdict": "verdict", "unbuilt": "list", "details": "list", "requirement_changes": "list",
                    "reasons": "list", "ideals_broken": "list"}),
 

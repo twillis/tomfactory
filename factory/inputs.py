@@ -288,6 +288,13 @@ def _spike_answer(src):
     return "\n".join(f"{key}: {said[key]}" for key in ("outcome", "reason", "summary") if said.get(key))
 
 
+def _hand_built(src):
+    """The codebase's hand-built files and folders (FR-166), among which the final reviews find the operator's
+    acceptance scenarios (FR-175)."""
+    listed = "\n".join(f"- `{path}`" for path in src.settings.hand_built)
+    return listed or "None: this codebase lists no hand-built files."
+
+
 # The inputs a prompt may use, by name. A new input is one entry here.
 INPUTS = {
     "request": _request,
@@ -334,6 +341,7 @@ INPUTS = {
     "probe_command": lambda src: src.settings.probe_command,
     "probe_output": _probe_output,
     "spike_answer": _spike_answer,
+    "hand_built": _hand_built,
 }
 
 

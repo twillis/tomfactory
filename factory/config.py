@@ -91,6 +91,11 @@ class TargetConfig:
     # [steps.<name>] tables: per-step overrides (FR-112). Not written into a new codebase's file: none are needed.
     steps: dict = field(default_factory=dict, metadata={"says": "", "unlisted": True})
 
+    @property
+    def readability_measured(self) -> bool:
+        """Is cognitive complexity measured here: a command to run, and the report it writes (FR-148)?"""
+        return bool(self.readability_command and self.readability_report)
+
 
 def _toml(value) -> str:
     return json.dumps(list(value) if isinstance(value, tuple) else value)       # TOML reads these as JSON writes them
