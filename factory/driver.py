@@ -463,7 +463,7 @@ def end_run(store, run_id, outcome, reason):
     proc.stop_group(run.child_pgid)
     ended = records.end(store, run_id, outcome, reason)
     run_record.record_change_size(store, ended)         # what its cost is divided by (FR-165)
-    tell(store, run_id, f"Run {run_id}: {outcome}", reason)
+    tell(store, run_id, outcome, reason)
     if pathlib.Path(ended.workspace).is_dir():          # the record travels with the work, whatever the outcome
         try:
             run_record.write(store, ended, Workspace.of(ended), run_record.ended_message(store, ended))
@@ -472,6 +472,8 @@ def end_run(store, run_id, outcome, reason):
     return ended
 
 
-def tell(store, run_id, title, body) -> None:
+def tell(store, run_id, about, body) -> None:
+    """Tell the operator what a run is about now: the title names the run, and the event keeps what was sent."""
+    title = f"Run {run_id}: {about}"
     sent = notify.send(title, body)
     records.event(store, run_id, "notify", title, {"sent": sent, "body": body})
