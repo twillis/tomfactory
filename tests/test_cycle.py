@@ -7,10 +7,11 @@ import shutil
 
 import pytest
 
-from factory import config, operations, records, workspace
+from factory import config, engine, operations, records, workflows, workspace
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
+from tests.conftest import section
 from tests.fake_agent import FakeAgent
 
 @pytest.mark.fr("FR-034")
@@ -428,14 +429,34 @@ def test_the_judges_are_told_a_smell_is_no_reason_to_reject():
         assert "smell" in text.lower() and "not a reason to reject" in text
 
 
+SCENARIOS = "## The operator's acceptance scenarios"
+
+
 @pytest.mark.fr("FR-175")
-@pytest.mark.parametrize("step, outcome", [("review", "reject"), ("converge", "not unbuilt work")])
-def test_the_final_review_judges_the_glue_of_the_operators_then_steps(step, outcome):
+@pytest.mark.parametrize("step, table, outcome", [("review", workflows.STEPS, "reject"),
+                                                  ("converge", workflows.SPEC_KIT_STEPS, "not unbuilt work")])
+def test_the_final_review_judges_the_glue_of_the_operators_then_steps(step, table, outcome):
     text = (config.PROMPTS_DIR / f"{step}.md").read_text()
     assert "## Acceptance scenarios" in text, step
-    section = text.split("## Acceptance scenarios", 1)[1].split("\n## ", 1)[0]
-    for phrase in ("hand_built", ".factory.toml", "Then step", "not assert", "not a broken ideal", outcome):
-        assert phrase in section, (step, phrase)
+    told = " ".join(section(text, "## Acceptance scenarios").split())
+    for phrase in ("not assert", "not a broken ideal", outcome):
+        assert phrase in told, (step, phrase)
+    fragment = config.PROMPTS_DIR / "fragments" / "scenarios.md"
+    assert fragment.is_file() and SCENARIOS in fragment.read_text()     # the reading rules have one home
+    assert ".factory.toml" not in text and ".factory.toml" not in fragment.read_text()     # the input, not the file
+    assert "hand_built" in engine.get(step, table).inputs
+
+
+@pytest.mark.fr("FR-175")
+def test_the_final_review_is_given_the_hand_built_list_to_find_the_operators_scenarios_among(cycle):
+    feature = "features/greet.feature"
+    settings = config.DEFAULT_FACTORY_TOML.replace("hand_built = []", f'hand_built = ["{feature}"]')
+    run, fake, _, _ = cycle(script(), files={".factory.toml": settings,
+                                             feature: "Feature: greet\n  Scenario: hi\n    Then it says hello\n"})
+    review = fake.calls[-1]["prompt"]           # the review is the last step to call an agent
+    assert SCENARIOS in review
+    given = section(review, SCENARIOS)
+    assert f"`{feature}`" in given and "Then step" in given
 
 
 @pytest.mark.fr("FR-066")

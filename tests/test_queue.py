@@ -149,3 +149,17 @@ def test_watch_with_no_run_ends_with_the_holder_not_waiting_on_the_queued_run(ho
     capsys.readouterr()
     assert cli.main(["watch"]) == 0
     assert f"Run {held.id} ended: needs-me" in capsys.readouterr().out
+
+
+@pytest.mark.fr("FR-173")
+def test_watch_naming_a_queued_run_says_it_is_queued_its_place_and_what_holds_the_line(home, target, fake_notify,
+                                                                                       monkeypatch, capsys):
+    waiting(target)                                     # holds the line, so the watched run stays queued
+    queued = operations.request("Run 2, second: another thing", target)
+    held = operations.held_by(open_store(home))
+    monkeypatch.setattr(cli.time, "sleep", lambda seconds: operations.abandon(queued.id))     # so the watch ends
+    capsys.readouterr()
+    assert cli.main(["watch", str(queued.id)]) == 0
+    out = capsys.readouterr().out
+    assert f"Run {queued.id} is queued" in out and "number 1 in line" in out and held in out
+    assert out.index("is queued") < out.index(f"Run {queued.id} ended")    # said before the wait, not at its end

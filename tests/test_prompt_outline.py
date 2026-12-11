@@ -5,7 +5,8 @@ showed as a 22-byte section in the step viewer. Fenced code is not an outline, i
 Only the cases that push a heading fail before the build; the rest guard the rule's limits (S8)."""
 import pytest
 
-from factory import inputs
+from factory import inputs, run_record
+from tests.conftest import PLAN, git, script
 
 PROMPT = "# T\n\n## The approved plan\n\n{{plan}}"
 FENCED = "# T\n\n## Output\n\n```text\n{{plan}}\n```"
@@ -27,3 +28,30 @@ FENCED = "# T\n\n## Output\n\n```text\n{{plan}}\n```"
 ])
 def test_an_embedded_documents_headings_sit_below_its_section(prompt, document, shown):
     assert inputs.fill(prompt, {"plan": document}) == prompt.replace("{{plan}}", shown)
+
+
+RAW = "--- a/hello.py\n+++ b/hello.py\n# a comment, not a heading\n+    return 'hello'"     # no edge whitespace
+
+
+@pytest.mark.fr("FR-173")
+@pytest.mark.parametrize("name, extended", [
+    ("failure", False),
+    ("probe_output", False),        # prompts/write_findings.md puts it unfenced under a `## ` heading
+    ("diff", False),                # and this one too
+    ("request", True),              # a caller extends the default with (*VERBATIM, ...)
+])
+def test_raw_output_unfenced_under_a_heading_is_given_exactly_as_it_was(name, extended):
+    placeholder = "{{" + name + "}}"
+    prompt = f"# T\n\n## What it printed\n\n{placeholder}"
+    verbatim = {"verbatim": (*inputs.VERBATIM, name)} if extended else {}
+    assert inputs.fill(prompt, {name: RAW}, **verbatim) == prompt.replace(placeholder, RAW)
+
+
+@pytest.mark.fr("FR-173")
+def test_the_run_records_approved_plan_sits_below_its_section(cycle):
+    planned = {"envelope": {**PLAN, "plan": "# Plan\n\nAdd hello.py.\n\n## Steps\n\n1. Write greet()."}}
+    run, _, _, target = cycle(script(plan=planned))
+    record = git(target, "show", f"{run.branch}:{run_record.name(run)}")
+    plan = record[record.index("## The approved plan (version 1)"):]
+    assert "\n### Plan\n" in plan and "\n#### Steps\n" in plan
+    assert "\n# Plan\n" not in record and "\n## Steps\n" not in record     # no heading of the plan's outranks it

@@ -15,9 +15,11 @@ PROMPTS, PERSONAS = config.PROMPTS_DIR, config.PERSONAS_DIR
     pytest.param(PROMPTS / "dialogue_planner.md", [
         "A blocking point that names its fix is taken in this round, or declined",
         "Every blocking point and every note from the last round is taken or declined in one line",
-        "still raised two rounds in a row goes to the operator"], id="1, 12: the planner's prompt"),
+        "A blocking point the agents keep raising without settling it goes to the operator"],
+        id="1, 12: the planner's prompt"),
     pytest.param(PERSONAS / "planner.md", [
-        "taken in the next round, or declined with a reason the plan check can read"], id="1: the planner's persona"),
+        "taken in the next round, or declined with a reason the plan check can read",
+        "one the agents keep raising goes to the operator"], id="1: the planner's persona"),
     pytest.param(PROMPTS / "converge.md", [
         "that the build applied anyway",
         "Declined by the planner, with its reason",
