@@ -32,6 +32,17 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
+- **Idea** (the operator, 2026-12-12, from a list of mental models; most were found already built in) — regression to
+  the mean: a run's odd incident becomes a playbook, override or prompt rule only on its second sighting. Today one
+  run's incident becomes a standing rule ("run 181's request said …"), so some rules may be noise made law. Record
+  the first sighting where the second can be matched to it; review the standing rules once against that test.
+- **Idea** (the operator, 2026-12-12, same list) — second-order thinking: the plan check asks of each plan "what does
+  this make someone do, or make harder, later, and for whom?". No step asks it today; the architect judges the code's
+  shape, not what follows from the change. The example: evidence carried into asks flowed into plans, records, the
+  specification and the public history (scrubbed 2026-12-11).
+- **Idea** (the operator, 2026-12-12, same list) — Pareto on cost: a report, from the runs' own records, of which
+  steps drive the spend, per run kind and per codebase, so the expensive few are tuned first. Planning was about 60%
+  of cost on the early runs and about $11 of run 222's $16; nothing reads these figures across runs today.
 - **Idea** (the operator, 2026-12-11) — a setting for where a codebase's factory artifacts are kept (its run records,
   retros and backlog), which may be outside the codebase, so a public repository need not carry them; today run
   records are fixed at `docs/runs/` (`run_record.py`) and travel on the run's branch. Then one change moves this
