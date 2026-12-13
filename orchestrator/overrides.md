@@ -46,3 +46,10 @@ Each line: date, run, the step that judged, what it judged, what the human found
   came back as notes, and the tests the trimmed process produced were weak in all three runs. The run records and
   retros of 201 and 202 are kept. What stands: the measurement (386 objections), the playbook's run-kind rule, and
   the backlogged idea of a mechanical check (mutation) for tests that cannot fail.
+- 2026-12-11, spike run 224 (the first C++ target codebase): a probe whose build failed was reported by
+  `probe_ran` with only make's last line ("[100%] Building CXX object ... extension.cpp.o"), not the
+  compiler's error, so the probe step had to ask the orchestrator to re-run setup for the error text (one
+  measurement round trip). Then the findings misread the run's own history: "the factory reported that the setup
+  command failed, but the probe still ran and passed", where the failure was run_probe attempt 1 and the pass attempt
+  2 (orchestrator's rebuild of the head, contained: setup exit 0, probe passed). Points at: the probe_ran check's
+  excerpt of a failed setup (show its error lines, not its tail), and write_findings reading the step list.
