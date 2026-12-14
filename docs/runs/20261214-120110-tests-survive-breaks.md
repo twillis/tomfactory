@@ -1,6 +1,6 @@
-# Run 242
+# Run 242: accepted
 
-*A change run, started 2026-12-14 12:01 UTC.*
+*A change run, started 2026-12-14 12:01 UTC, took 234m 14s, an estimated $16.63 of agent time.*
 
 ## The request
 
@@ -407,3 +407,254 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Constitution S8: FR-185's behaviour is pinned by Step 1's tests on main, and Step 2's prompt wording by a test written first that names FR-185.
 - Constitution S9: Step 2 reuses the `breaks_found` input and the existing smell reporting rather than adding code, and the repeated smell wording in the two prompts goes to the backlog for one home.
 - Constitution II: the plan names the operator, reading a run's final review and record, and what they can now see that they could not before.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| dialogue_analyst | 4 | passed |
+| dialogue_planner | 4 | passed |
+| dialogue_architect | 4 | passed |
+| dialogue_check | 4 | passed |
+| dialogue_analyst | 5 | passed |
+| dialogue_planner | 5 | passed |
+| dialogue_architect | 5 | passed |
+| dialogue_check | 5 | passed |
+| recheck_plan | 1 | check: verdict (README.md already has the two new steps: Step 1 (e4fea99, merged in f28217b) added `propose_breaks` and `try_breaks` as rows 7 and 8 of the step table…) |
+| dialogue_analyst | 6 | passed |
+| dialogue_planner | 6 | passed |
+| dialogue_architect | 6 | passed |
+| dialogue_check | 6 | passed |
+| dialogue_analyst | 7 | passed |
+| dialogue_planner | 7 | passed |
+| dialogue_architect | 7 | passed |
+| dialogue_check | 7 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- Every part of the approved Step 2 is built: both final-review prompts carry the breaks_found section and the survivor paragraph in the approved wording, FR-185 is in the spec, the step counts and step lists are corrected in the README, plan.md, quickstart.md and contracts/workflow.md, the changelog has one FR-185 entry, and the backlog closes the idea and adds the eight entries the plan named.
+- The build also applied the two contracts/workflow.md notes the plan check raised but the plan did not take in: breaks_found was defined in the input list and added to review's row, and the step tables were renumbered, with test's next step corrected to propose_breaks. Both make the document match the code on main.
+- The FR-185 smell paragraph now appears in both prompts/review.md and prompts/converge.md, as the line-length paragraph already did. The plan accepted this, and the backlog's fragment suggestion is the place to give that wording one home.
+- The new prompt test cannot fail if the '## What the breaks found (FR-185)' heading is removed or moved, as long as the placeholder and the two phrases stay; the plan did not ask it to.
+- No hand-built file is changed, and the full suite passes (1016 passed, 67 skipped).
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- Plan-check note applied though not taken into the plan ('specs/001-near-loop-factory/contracts/workflow.md: its inputs table (lines 196-204) has a row for review but none for converge …'): breaks_found was defined in the input list after test_output and added to review's row with the words '`converge` is given it too'.
+- Plan-check note applied though not taken into the plan ('contracts/workflow.md:41: adding the two rows after test also means changing test's on_pass …'): test's on_pass now reads propose_breaks, rows 7-10 became 9-12, and the spec kit table's ranges became 11–14, 15 and 16.
+- A propose_breaks row was added to the inputs table of contracts/workflow.md (request, plan, diff, test_files). The plan did not ask for it; it matches factory/workflows.py:59.
+- The plan called the new backlog entries 'Tidy'; they are labelled Suggestion, Warning and To decide. The closed idea was moved to docs/backlog-done.md with a line naming this run.
+- The architect added one backlog entry the plan did not list: the step order and counts are written by hand in six places; drop the prose counts and test the README's table against workflows.STEPS.
+- The new test joins up each prompt's whitespace before searching, because the inserted paragraphs are wrapped across lines; it checks that each required phrase is present, not where it sits, which is what the plan's table asked.
+
+### Architect's warnings
+
+- factory/checks.py (hand-built) tests_caught_breaks: it runs setup before every break with no whole-step limit; run setup once and cap the breaks or time, as Q698 measured about 760 s against the 1800 s step timeout.
+- factory/driver.py _smells: guard every smell against sandbox.Unavailable in one place, not only FR-185's check inside itself.
+
+### Architect's suggestions
+
+- prompts/review.md and prompts/converge.md: move the shared Smells wording (line length, FR-185 survivors) into one prompts/fragments/smells.md attached to both final reviews, as scenarios.md is, leaving each prompt only its outcome sentence.
+- README.md, specs/001-near-loop-factory/plan.md, quickstart.md and contracts/workflow.md: drop the hand-written step counts and add one test that the README's step table matches workflows.STEPS, so the next step added is not a six-document edit.
+- factory/checks.py (hand-built) _judged_break: count a test skipped under its break as unproven, not caught.
+- factory/workflows.py (hand-built) propose_breaks: give it the exact JUnit ids of the new tests that need a break, once _cases, _known_before and _already_true take the checkout, settings and store instead of a check's context.
+- specs/001-near-loop-factory/contracts/workflow.md: replace 'architecture_review is the one advisory step' with the list of advisory steps (retro, propose_breaks too).
+- README.md 'Adding a step': point the example's on_pass at the step that follows test today, not document.
+
+## What changed
+
+Adds one entry under Added in CHANGELOG.md for FR-185, the break-each-new-test step. After test passes in a change, spec kit or sprint run, propose_breaks (advisory, read-only reviewer persona) proposes one edit per new test, and try_breaks (code) applies each in turn, runs the run's test files alone with the red command, and reads the report. A new test that still passes under its break is recorded as a smell and named to the final reviews through breaks_found; it does not send work back. A break that proves nothing is said as such, not counted as a survivor. The entry says where the code lives, how to see it (pytest tests/test_breaks.py), and the known limits from the backlog: skipped tests count as caught, and the setup command runs before every break with no cap on the step. The step tables and counts in the README and specs, the prompts, the spec and the tests were already in the change and are not touched here; the architect's backlog files are not changed. The test step's last line was 1016 passed, 67 skipped, 5 deselected, 1 warning. A stray scratch file I created at the codebase root during this run is listed for deletion and is not part of the change.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- dialogue_planner (attempt 2), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: 'red_command = "python -m pytest -q -p no:cacheprovider --ju
+- dialogue_planner (attempt 3), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: 'red_command = "python -m pytest -q -p no:cacheprovider --ju
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/workflow.md:46 (175), specs/001-near-loop-factory/contracts/workflow.md:77 (142), specs/001-near-loop-factory/contracts/workflow.md:78 (165), specs/001-near-loop-factory/contracts/workflow.md:199 (196), specs/001-near-loop-factory/contracts/workflow.md:210 (134), specs/001-near-loop-factory/plan.md:212 (242), specs/001-near-loop-factory/quickstart.md:61 (597), specs/001-near-loop-factory/spec.md:418 (2955)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `1016 passed, 67 skipped, 5 deselected, 1 warning in 326.96s (0:05:26)`
+- Lines of tests this run added: 11; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 0; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: dialogue_planner (attempt 2), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: 'red_command = "python -m pytest -q -p no:cacheprovider --ju; dialogue_planner (attempt 3), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: 'red_command = "python -m pytest -q -p no:cacheprovider --ju; build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/workflow.md:46 (175), specs/001-near-loop-factory/contracts/workflow.md:77 (142), specs/001-near-loop-factory/contracts/workflow.md:78 (165), specs/001-near-loop-factory/contracts/workflow.md:199 (196), specs/001-near-loop-factory/contracts/workflow.md:210 (134), specs/001-near-loop-factory/plan.md:212 (242), specs/001-near-loop-factory/quickstart.md:61 (597), specs/001-near-loop-factory/spec.md:418 (2955)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+.........................FF                                              [100%]
+=================================== FAILURES ===================================
+_ test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending_work_back[review-It is not a reason to reject] _
+
+prompt = 'review', ruling = 'It is not a reason to reject'
+
+    @pytest.mark.fr("FR-185")
+    @pytest.mark.parametrize("prompt, ruling", [
+        ("review", "It is not a reason to reject"),
+        ("converge", "It is not unbuilt work, and it does not change the verdict"),
+    ])
+    def test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending_work_back(prompt, ruling):
+        told = " ".join((config.PROMPTS_DIR / f"{prompt}.md").read_text().split())
+        for phrase in ("{{breaks_found}}", "still passes under the break the factory made", ruling):
+>           assert phrase in told, phrase
+E           AssertionError: {{breaks_found}}
+E           assert '{{breaks_found}}' in '# Task: review the result Judge the change below. Do not change any file. You may read the codebase in the current di...ct - `reasons`: plain sentences the operator can act on - `ideals_broken`: each ideal the change breaks; empty if none'
+
+tests/test_breaks.py:190: AssertionError
+_ test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending_work_back[converge-It is not unbuilt work, and it does not change the verdict] _
+
+prompt = 'converge'
+ruling = 'It is not unbuilt work, and it does not change the verdict'
+
+    @pytest.mark.fr("FR-185")
+    @pytest.mark.parametrize("prompt, ruling", [
+        ("review", "It is not a reason to reject"),
+        ("converge", "It is not unbuilt work, and it does not change the verdict"),
+    ])
+    def test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending_work_back(prompt, ruling):
+        told = " ".join((config.PROMPTS_DIR / f"{prompt}.md").read_text().split())
+        for phrase in ("{{breaks_found}}", "still passes under the break the factory made", ruling):
+>           assert phrase in told, phrase
+E           AssertionError: {{breaks_found}}
+E           assert '{{breaks_found}}' in '# Task: is what was built what was approved? Compare what was built with what was approved: the plan below, and where...fore the build What the new tests said when they were first run, before anything was built: ```text {{red_output}} ```'
+
+tests/test_breaks.py:190: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_breaks.py::test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending_work_back[review-It is not a reason to reject]
+FAILED tests/test_breaks.py::test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending_work_back[converge-It is not unbuilt work, and it does not change the verdict]
+2 failed, 25 passed in 5.62s
+```
+
+### After the build
+
+```text
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 19%]
+........................................................................ [ 26%]
+........................................................................ [ 33%]
+........................................................................ [ 39%]
+........................................................................ [ 46%]
+........................................................................ [ 53%]
+.................ssss....................................sssssssssssssss [ 59%]
+ssssssssssssssssssssssss..........ssssssssssssssssssssssss.............. [ 66%]
+........................................................................ [ 73%]
+........................................................................ [ 79%]
+........................................................................ [ 86%]
+........................................................................ [ 93%]
+........................................................................ [ 99%]
+...                                                                      [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/242/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 6159 non-blank lines; 11 of its 544 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (36), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18), factory/dialogue.py:close_round (17)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1016 passed, 67 skipped, 5 deselected, 1 warning in 326.96s (0:05:26)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.7 | $0.26 |
+| dialogue_planner | 1 | standard | passed | 7.1 | $2.36 |
+| dialogue_architect | 1 | standard | passed | 1.6 | $0.76 |
+| dialogue_check | 1 | standard | passed | 3.4 | $1.20 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.14 |
+| dialogue_planner | 2 | standard | passed | 4.0 | $1.18 |
+| dialogue_architect | 2 | standard | passed | 1.2 | $0.55 |
+| dialogue_check | 2 | standard | passed | 1.6 | $0.64 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.12 |
+| dialogue_planner | 3 | standard | passed | 2.3 | $0.67 |
+| dialogue_architect | 3 | standard | passed | 1.2 | $0.49 |
+| dialogue_check | 3 | standard | passed | 2.0 | $0.67 |
+| dialogue_analyst | 4 | standard | passed | 0.1 | $0.13 |
+| dialogue_planner | 4 | standard | passed | 1.7 | $0.54 |
+| dialogue_architect | 4 | standard | passed | 0.2 | $0.24 |
+| dialogue_check | 4 | standard | passed | 0.6 | $0.39 |
+| dialogue_analyst | 5 | standard | passed | 0.1 | $0.15 |
+| dialogue_planner | 5 | standard | passed | 1.6 | $0.55 |
+| dialogue_architect | 5 | standard | passed | 0.1 | $0.26 |
+| dialogue_check | 5 | standard | passed | 0.4 | $0.36 |
+| recheck_plan | 1 | standard | check | 0.5 | $0.59 |
+| dialogue_analyst | 6 | standard | passed | 0.2 | $0.17 |
+| dialogue_planner | 6 | standard | passed | 1.1 | $0.48 |
+| dialogue_architect | 6 | standard | passed | 0.8 | $0.38 |
+| dialogue_check | 6 | standard | passed | 0.6 | $0.38 |
+| dialogue_analyst | 7 | standard | passed | 0.1 | $0.15 |
+| dialogue_planner | 7 | standard | passed | 1.1 | $0.43 |
+| dialogue_architect | 7 | standard | passed | 0.2 | $0.22 |
+| dialogue_check | 7 | standard | passed | 0.5 | $0.41 |
+| baseline | 1 | - | passed | 5.5 | $0.00 |
+| write_tests | 1 | standard | passed | 0.3 | $0.20 |
+| red | 1 | - | passed | 0.1 | $0.00 |
+| build | 1 | standard | passed | 1.1 | $0.60 |
+| test | 1 | - | passed | 5.5 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.2 | $0.17 |
+| try_breaks | 1 | - | passed | 0.1 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.7 | $0.45 |
+| document | 1 | light | passed | 0.4 | $0.01 |
+| converge | 1 | standard | passed | 0.6 | $0.32 |
+| retro | 1 | light | passed | 1.3 | $0.02 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 51.2 minutes of steps, $16.63.
+Waiting for the operator, and between steps: 183.0 minutes.
+The dialogue's speakers: $14.27 in all, the sum of their rows above; from the start and from each yes to spend more: $10.34, then $3.93 (a budget question quotes the allowance it ends).
+
+## Commits on the run's branch
+
+- `af0f558 Plan: FR-185: break what each new test claims, and record the tests…`
+- `f40eb77 Plan: FR-185: break what each new test claims, and record the tests…`
+- `13ee81b Tests: One parametrised FR-185 test, one row per final review prompt…`
+- `eb68838 Build: Added the FR-185 'What the breaks found' section…`
+- `5b345b2 Backlog: A well-placed, small change: FR-185's behaviour sits in the…`
+- `37a8154 Docs: Adds one entry under Added in CHANGELOG.md for FR-185, the…`
+- `d44d623 Retro: The sprint added the break-survival check for FR-185 and…`
