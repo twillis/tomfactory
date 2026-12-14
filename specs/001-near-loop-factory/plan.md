@@ -32,7 +32,7 @@ The factory's own cycle does not use spec kit. Spec kit is the method being used
 
 **Constraints**: The factory's own Python, excluding tests, personas and prompts, stays under 2,000 non-blank lines, enforced by a test (SC-007); tests, personas and prompts are not counted. No agent step has a shell. Every child process runs in its own process group with a time limit, and that group is recorded on the run so it can be stopped from outside. Only `factory/agent.py` may refer to the agent program or its tool names (FR-041). No Microsoft tools (constitution III).
 
-**Scale/Scope**: One operator, one machine, one run at a time, tens of runs. Ten steps, six personas, twelve modules.
+**Scale/Scope**: One operator, one machine, one run at a time, tens of runs. Twelve steps, six personas, twelve modules.
 
 ## Constitution Check
 
@@ -209,7 +209,7 @@ data           store, config  ◄── operations, driver
 1. `factory request` calls `operations.request`, which records the run, creates its checkout, snapshots the factory's personas, prompts, code and ideals, and launches the driver in the background.
 2. The driver runs the run's current step as `contracts/workflow.md` "How the driver uses this" lists: fingerprint, start a step record, call the adapter for an agent step, apply the checks, undo on a guard failure, commit if the entry says so, complete the record, ask `next_step`.
 3. On `Wait` (after `plan`) it stores the plan version, sets `awaiting_approval`, notifies, and exits.
-4. `factory approve` launches the driver again at the waiting step's successor. It carries on through `baseline`, `write_tests`, `red`, `build`, `test`, `architecture_review`, `document`, `review` and `finish`.
+4. `factory approve` launches the driver again at the waiting step's successor. It carries on through `baseline`, `write_tests`, `red`, `build`, `test`, `propose_breaks`, `try_breaks`, `architecture_review`, `document`, `review` and `finish`.
 5. Every ending — accepted, rejected, needs-me, stopped, interrupted — goes through the one `end_run` routine, which sets the outcome and reason, stops any child still recorded, and notifies.
 
 The complete rules are in [contracts/workflow.md](contracts/workflow.md).

@@ -27,6 +27,10 @@ directory to check what the change does.
 {{test_output}}
 ```
 
+## What the breaks found (FR-185)
+
+{{breaks_found}}
+
 ## About the backlog
 
 The change may include a backlog of maintenance notes written by the architect
@@ -36,6 +40,9 @@ backlog is not, by itself, a reason to reject.
 ## Smells
 
 The factory measures line length and the lines of tests a run adds itself, and reports what it finds as smells in the run's record. A line over the codebase's length, or tests over its budget, is not a reason to reject, and not unbuilt work, even where the request asks for them.
+
+A test that still passes under the break the factory made to what it claims (FR-185), shown under "What the breaks
+found", is a smell too: name it in `reasons` for the operator at merge. It is not a reason to reject.
 
 ## Acceptance scenarios
 
