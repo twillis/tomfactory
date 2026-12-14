@@ -45,7 +45,7 @@ def test_the_builds_route_mends_once_per_test_and_at_most_twice():
 ])
 def test_a_report_naming_a_test_not_reported_before_gets_a_mend(named, reports, mends, expected):
     assert next_step(engine.get("build", workflows.STEPS), defect(*named), {"build": 1, **mends}, LIMIT,
-                     reports=reports) == expected
+                     reports=reports, asked={}) == expected
 
 
 @pytest.mark.fr("FR-150")
