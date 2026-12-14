@@ -37,6 +37,14 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## Found by hand, 2026-12-14
 
+- **Idea** — `factory/checks.py` (hand-built) `_judged_break`: a break counts as caught when any case its test
+  covers fails, so a parametrised test is judged by one case. On run 242 the breaker broke the review prompt's
+  sentence for a test whose second case checks the converge prompt, and that case went untested. Measure over
+  a few runs (the operator's "A": record before it may block), then decide: one break per case, or say which
+  cases a break covered.
+- **Idea** — the retro is not given the break counts: run 242's retro said "the figures give no break counts".
+  Add `try_breaks`' note to what the retro and the run record's measured facts carry, so the measurement the
+  operator asked for builds up across runs.
 - **Warning** — `factory/known_good.py` (hand-built) `run_tiny`: the canary crashed once at d7c58eb with
   `OSError: [Errno 39] Directory not empty: .../target/.git/objects` while its scratch folder was removed, so it gave
   no verdict; the second try passed. Something from the tiny run (a git child, or the run's driver) was still
