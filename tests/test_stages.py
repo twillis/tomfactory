@@ -43,8 +43,9 @@ def states(run_id, names):
     (workflows.SPEC_KIT_STEPS, ["specify", "clarify", "plan", "tasks", "analyze", *BUILT, "converge", "retro",
                              "finish"]),
     (workflows.SPRINT_STEPS, [*DIALOGUE, *BUILT, "converge", "retro", "finish"]),
-    (workflows.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "review", "finish"]),
-    (workflows.SPRINT_TIDY_TESTS, [*DIALOGUE, "baseline", "tidy_tests", "test", "review", "finish"]),
+    (workflows.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "architecture_review", "review", "finish"]),
+    (workflows.SPRINT_TIDY_TESTS, [*DIALOGUE, "baseline", "tidy_tests", "test", "architecture_review", "review",
+                                   "finish"]),
     (workflows.SPIKE_STEPS, ["spike_plan", "probe", "run_probe", "write_findings", "spike_retro", "finish"]),
 ], ids=["plain", "spec-kit", "sprint", "tidy-code", "sprint-tidy-tests", "spike"])
 def test_the_main_path_follows_each_steps_pass_and_past_a_wait_to_where_approval_leads(table, path):

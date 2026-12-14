@@ -199,6 +199,7 @@ def _engine_inputs(carried, run) -> dict:
     store, run_id = carried.store, carried.run_id
     return {
         "attempts": {entry.name: records.attempts_counted(store, run_id, entry.name) for entry in carried.steps},
+        "asked": {entry.name: records.questions_counted(store, run_id, entry.name) for entry in carried.steps},
         "limit": run.attempt_limit,
         "found": records.found(store, run_id),
         "reports": records.defect_reports(store, run_id)[:-1],     # the last is this reply's own, if it is one

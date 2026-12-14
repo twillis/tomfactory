@@ -10,6 +10,8 @@ import shutil
 
 from factory import proc
 
+LOGS = ".factory-logs"          # in a checkout: what the factory's commands printed, for the agents (FR-181)
+
 AUTHOR = ["-c", "user.name=tomfactory", "-c", "user.email=tomfactory@localhost"]
 MAIN_NOW = ".factory-main"      # in a checkout: standing documents as on the codebase's main line now (FR-134)
 BUILT_ON = ".factory-built-on"  # in a checkout: the docs of the codebases it is built on, as committed now (FR-164)
@@ -146,8 +148,7 @@ class Workspace:
             wanted.setdefault((pathlib.Path(self.target) / codebase).resolve(), []).append(name)
         copied = [(codebase.name, *_mirror(codebase, folder / codebase.name, names, keep_out=False))
                   for codebase, names in wanted.items()]
-        folder.mkdir(exist_ok=True)
-        (folder / ".gitignore").write_text("*\n")
+        keep_out_of_git(folder)
         return copied
 
     def lines_since_base(self, paths) -> tuple[int, int, list[str]]:
@@ -290,10 +291,17 @@ def _mirror(source, folder, names, keep_out=True) -> tuple[str, list[str]]:
         text = _git(source, "show", f"{head}:{name}")[1]
         file.write_text(text + "\n" if text else "")         # what git printed, line by line
         file.chmod(0o444)
-    folder.mkdir(parents=True, exist_ok=True)
     if keep_out:
-        (folder / ".gitignore").write_text("*\n")
+        keep_out_of_git(folder)
+    else:
+        folder.mkdir(parents=True, exist_ok=True)
     return head, copied
+
+
+def keep_out_of_git(folder) -> None:
+    """Make `folder`, with a .gitignore of `*` inside, so nothing in it is ever a step's change, commit or undo."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / ".gitignore").write_text("*\n")
 
 
 def diff_numstat(target, base, branch) -> tuple[int, str]:
