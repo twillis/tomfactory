@@ -274,19 +274,20 @@ ARCHITECT = {"envelope": {"summary": "sound, with one thing to tidy later",
              "files": {"docs/backlog.md": "- the greeting text is repeated; give it one home\n"}}
 SOUND = {"envelope": {"summary": "sound", "suggestions": [], "warnings": []}}    # an architect with nothing to add
 REVIEW = {"envelope": {"verdict": "accept", "reasons": ["it matches the request"], "ideals_broken": []}}
+BREAKS = {"envelope": {"breaks": []}}     # a breaker that proposes nothing: no extra test run (FR-185)
 DOCUMENT = {"envelope": {"summary": "Added a greeting.", "files_changed": ["CHANGELOG.md"]},
             "files": {"CHANGELOG.md": "- Added a greeting.\n"}}
-ORDER = ["plan", "baseline", "write_tests", "red", "build", "test", "architecture_review", "document",
-         "review", "finish"]
+ORDER = ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks",
+         "architecture_review", "document", "review", "finish"]
 
 
 def script(**changes):
     """The happy script, with any step's entry replaced. A list gives one entry per attempt."""
-    entries = {"plan": {"envelope": PLAN}, "write_tests": WRITE_TESTS, "build": BUILD,
+    entries = {"plan": {"envelope": PLAN}, "write_tests": WRITE_TESTS, "build": BUILD, "propose_breaks": BREAKS,
                "architecture_review": ARCHITECT, "review": REVIEW, "document": DOCUMENT}
     entries.update(changes)
     flat = []
-    for name in ("plan", "write_tests", "build", "architecture_review", "document", "review"):
+    for name in ("plan", "write_tests", "build", "propose_breaks", "architecture_review", "document", "review"):
         value = entries[name]
         flat += value if isinstance(value, list) else [value]
     return flat

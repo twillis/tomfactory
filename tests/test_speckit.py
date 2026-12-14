@@ -11,7 +11,7 @@ import pytest
 from factory import operations, records, speckit, workflows
 from factory.store import open_store
 from factory.workspace import Workspace
-from tests.conftest import ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, script, to_the_end, WRITE_TESTS
+from tests.conftest import BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, script, to_the_end, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 pytestmark = pytest.mark.skipif(shutil.which("specify") is None, reason="the specify command is not installed")
@@ -36,8 +36,8 @@ RETRO = {"envelope": {"summary": "a clean sprint", "worked": ["one approval"], "
                       "opportunities": [], "threats": []}}
 ACCEPT = {"verdict": "accept", "unbuilt": [], "details": ["a dict was used where the plan said a list"],
           "requirement_changes": [], "reasons": ["it matches the approved documents"], "ideals_broken": []}
-KIT_ORDER = ["specify", "clarify", "plan", "tasks", "analyze", "write_tests", "build", "architecture_review",
-             "document", "converge", "retro"]
+KIT_ORDER = ["specify", "clarify", "plan", "tasks", "analyze", "write_tests", "build", "propose_breaks",
+             "architecture_review", "document", "converge", "retro"]
 
 
 def kit_script(**changes):
@@ -55,7 +55,8 @@ def kit_script(**changes):
                   "files": {f"{FEATURE}/tasks.md": "- [ ] T001 write the failing test\n- [ ] T002 make it pass\n"}},
         "analyze": {"envelope": {"plan": f"Plan and tasks agree with the specification. See {FEATURE}/",
                                  "findings": []}},
-        "write_tests": WRITE_TESTS, "build": BUILD, "architecture_review": ARCHITECT, "document": DOCUMENT,
+        "write_tests": WRITE_TESTS, "build": BUILD, "propose_breaks": BREAKS, "architecture_review": ARCHITECT,
+        "document": DOCUMENT,
         "converge": {"envelope": ACCEPT},
         "retro": RETRO,
     }
@@ -162,9 +163,11 @@ def test_a_whole_run_on_a_spec_kit_target_follows_spec_kits_stages(home, kit_tar
     assert run.outcome == "accepted", run.reason
     steps = open_store(home).query("steps", {"run_id": run.id})
     assert [s.name for s in steps] == ["specify", "clarify", "plan", "tasks", "analyze", "baseline", "write_tests",
-                                       "red", "build", "test", "architecture_review", "document", "converge", "retro", "finish"]
+                                       "red", "build", "test", "propose_breaks", "try_breaks", "architecture_review",
+                                       "document", "converge", "retro", "finish"]
     assert [s.persona for s in steps if s.persona] == ["analyst", "analyst", "planner", "planner", "reviewer",
-                                                       "test_writer", "code_writer", "architect", "documenter",
+                                                       "test_writer", "code_writer", "reviewer", "architect",
+                                                       "documenter",
                                                        "reviewer", "facilitator"]
     by_step = dict(zip(KIT_ORDER, fake.calls))
     for name, commands in {"specify": ["specify"], "clarify": ["clarify"], "plan": ["plan"], "tasks": ["tasks"],
@@ -200,13 +203,16 @@ def test_sending_back_returns_to_the_start_of_the_stage_that_is_waiting(home, ki
 @pytest.mark.fr("FR-059")
 def test_converge_sorts_differences_and_only_unbuilt_work_returns_to_the_build(home, kit_target, fake_notify):
     unbuilt = {"envelope": dict(ACCEPT, verdict="rework", unbuilt=["T002 is not done: no farewell"], reasons=[])}
-    fake = FakeAgent(kit_script(converge=[unbuilt], retro=[]) + [BUILD, ARCHITECT, DOCUMENT, {"envelope": ACCEPT}, RETRO])
+    fake = FakeAgent(kit_script(converge=[unbuilt], retro=[]) + [BUILD, BREAKS, ARCHITECT, DOCUMENT,
+                                          {"envelope": ACCEPT},
+                                                                 RETRO])
     run, waits = to_the_end(kit_target, fake, REQUEST)
     assert run.outcome == "accepted" and waits == 1                 # a detail and unbuilt work never return to the operator
     names = [s.name for s in open_store(home).query("steps", {"run_id": run.id})]
-    assert names[-8:] == ["converge", "build", "test", "architecture_review", "document", "converge", "retro", "finish"]
+    assert names[-10:] == ["converge", "build", "test", "propose_breaks", "try_breaks", "architecture_review",
+                           "document", "converge", "retro", "finish"]
     assert names.count("converge") == 2 and names.count("build") == 2 and names.count("specify") == 1
-    assert "T002 is not done: no farewell" in fake.calls[10]["prompt"]          # the code writer is told what is unbuilt
+    assert "T002 is not done: no farewell" in fake.calls[11]["prompt"]          # the code writer is told what is unbuilt
     first = [s for s in open_store(home).query("steps", {"run_id": run.id}) if s.name == "converge"][0]
     assert first.produced["details"] == ["a dict was used where the plan said a list"]      # the detail is on record
 
@@ -232,7 +238,7 @@ def test_after_approval_nothing_returns_to_planning_and_every_deviation_is_in_th
 @pytest.mark.fr("FR-090")
 def test_unbuilt_work_returns_to_the_build_once_and_is_then_a_deviation(home, kit_target, fake_notify):
     unbuilt = {"envelope": dict(ACCEPT, verdict="rework", unbuilt=["T002 is not done: no farewell"], reasons=[])}
-    fake = FakeAgent(kit_script(converge=[unbuilt], retro=[]) + [BUILD, ARCHITECT, DOCUMENT, unbuilt, RETRO])
+    fake = FakeAgent(kit_script(converge=[unbuilt], retro=[]) + [BUILD, BREAKS, ARCHITECT, DOCUMENT, unbuilt, RETRO])
     run, _ = to_the_end(kit_target, fake, REQUEST)
     assert run.outcome == "accepted"
     record = git(kit_target, "show", f"{run.branch}:docs/runs/{run.branch.removeprefix('factory/')}.md")

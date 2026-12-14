@@ -6,7 +6,7 @@ import pytest
 from factory import agent, operations, workflows, engine
 from factory.run_record import facts
 from factory.store import open_store
-from tests.conftest import ARCHITECT, BUILD, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS
+from tests.conftest import BREAKS, ARCHITECT, BUILD, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 
@@ -42,12 +42,13 @@ def test_every_grade_names_a_model():
 @pytest.mark.fr("FR-109")
 def test_a_documenter_that_fails_runs_again_on_a_stronger_model_and_the_record_says_which(home, target, fake_notify):
     no_summary = {"envelope": {"files_changed": []}}                     # not the reply the documenter owes
-    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, BUILD, ARCHITECT, no_summary, DOCUMENT, REVIEW]))
+    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, BUILD, BREAKS, ARCHITECT, no_summary, DOCUMENT,
+                                 REVIEW]))
     run = operations.request("Add a greeting", target)
     run = operations.approve(run.id)
     assert run.outcome == "accepted", run.reason
-    assert [call["model"] for call in fake.calls] == ["standard", "standard", "standard", "standard", "light", "middle", "standard"]
-    assert [call["effort"] for call in fake.calls][4:6] == ["medium", "high"]       # and thinks harder (FR-158)
+    assert [call["model"] for call in fake.calls] == ["standard"] * 5 + ["light", "middle", "standard"]
+    assert [call["effort"] for call in fake.calls][5:7] == ["medium", "high"]       # and thinks harder (FR-158)
     table = "\n".join(facts(open_store(home), run))
     assert "| Model |" in table and "| document | 1 | light |" in table and "| document | 2 | middle |" in table
 
@@ -59,11 +60,11 @@ def test_a_question_does_not_climb_and_work_found_wanting_does(home, target, fak
     never retried, so it cannot climb either.)"""
     asked = {"envelope": {"measure": "Which PostgreSQL version is it?"}}
     no_summary = {"envelope": {"files_changed": []}}
-    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, BUILD, ARCHITECT, asked, no_summary, DOCUMENT,
+    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, BUILD, BREAKS, ARCHITECT, asked, no_summary, DOCUMENT,
                                  REVIEW]))
     run = operations.request("Add a greeting", target)
     run = operations.approve(run.id)
     assert run.state == "awaiting_approval", run.reason          # the documenter asked; the operator answers
     run = operations.answer(run.id, "18.6")
     assert run.outcome == "accepted", run.reason
-    assert [call["model"] for call in fake.calls][4:] == ["light", "light", "middle", "standard"]
+    assert [call["model"] for call in fake.calls][5:] == ["light", "light", "middle", "standard"]

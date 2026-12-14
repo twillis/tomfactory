@@ -173,7 +173,8 @@ def test_show_prints_every_step_with_its_persona_and_checks(capsys, done):
         assert expected in out, f"{expected!r} is missing from the listing"
     import re
     rows = re.findall(r"^ +\d+  (\w+) ", out, re.M)       # the step rows, in the order printed
-    assert rows == ["plan", "baseline", "write_tests", "red", "build", "test", "architecture_review",
+    assert rows == ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks",
+                    "architecture_review",
                     "document", "review", "finish"]
 
     build = [s for s in operations.show(done.id).steps if s.name == "build"][0]

@@ -12,7 +12,7 @@ import pytest
 from factory import cli, config, dialogue, driver, operations, records, run_record, workflows, engine
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import (ARCHITECT, SOUND, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
+from tests.conftest import (BREAKS, ARCHITECT, SOUND, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
                             commit_files, drive_with, git, in_process, merges, planner_says, section, speaks,
                             sprint_settings, to_the_end)
 from tests.fake_agent import FakeAgent
@@ -21,7 +21,7 @@ SPEAKERS = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialo
 CONVERGE = {"envelope": {"verdict": "accept", "unbuilt": [], "details": [], "requirement_changes": [],
                          "reasons": ["it matches the plan"], "ideals_broken": []}}
 RETRO = {"envelope": {"summary": "fine", "worked": [], "did_not": [], "refinement": [], "opportunities": [], "threats": []}}
-BUILD_TO_THE_END = [WRITE_TESTS, BUILD, ARCHITECT, DOCUMENT, CONVERGE, RETRO]
+BUILD_TO_THE_END = [WRITE_TESTS, BUILD, BREAKS, ARCHITECT, DOCUMENT, CONVERGE, RETRO]
 
 WHO = "Who is greeted first? a) you  b) a visitor"
 HOW_LOUD = "Should it shout? a) yes  b) no"

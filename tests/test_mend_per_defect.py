@@ -85,7 +85,8 @@ def test_a_second_different_defect_is_mended_and_the_test_writer_is_told_what_th
                                 files=REPORTED)
     assert run.outcome == "accepted"
     assert names(store, run)[4:] == ["build", "mend_tests", "test", "build", "mend_tests", "test",
-                                     "architecture_review", "document", "review", "finish"]
+                                     "propose_breaks", "try_breaks", "architecture_review", "document", "review",
+                                     "finish"]
     mend = [c["prompt"] for c in fake.calls if c["prompt"].startswith("# Task: mend a test")][-1]
     assert second in mend and "earlier" in mend and GREETS in mend          # this report's test, and the one before
     failing = mend[mend.index("## What the tests last reported"):]

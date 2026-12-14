@@ -11,7 +11,7 @@ NONE_STATED = "No ideals have been stated."
 
 
 def prompts(fake):
-    return dict(zip(["plan", "write_tests", "build", "architecture_review", "document", "review"],
+    return dict(zip(["plan", "write_tests", "build", "propose_breaks", "architecture_review", "document", "review"],
                     (c["prompt"] for c in fake.calls)))
 
 

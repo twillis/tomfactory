@@ -44,16 +44,17 @@ def test_a_new_code_step_is_one_check_and_one_entry(cycle, monkeypatch):
         return checks.CheckResult(True, f"{len(files)} python files")
 
     monkeypatch.setitem(checks.REGISTRY, "count_files", checks.REGISTRY["count_files"])    # removed afterwards
-    table_with(monkeypatch, "test", Step("count_files", "code", on_pass="architecture_review", checks=("count_files",)))
+    table_with(monkeypatch, "try_breaks", Step("count_files", "code", on_pass="architecture_review",
+                                               checks=("count_files",)))
     source_before = own_files.fingerprint([config.PACKAGE_DIR])
 
     run, _, store, _ = cycle(script())
 
     assert run.outcome == "accepted"
     names = [s.name for s in store.query("steps", {"run_id": run.id})]
-    assert names == ["plan", "baseline", "write_tests", "red", "build", "test", "count_files",
-                     "architecture_review", "document", "review", "finish"]
-    added = store.query("steps", {"run_id": run.id})[6]
+    assert names == ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks",
+                     "count_files", "architecture_review", "document", "review", "finish"]
+    added = store.query("steps", {"run_id": run.id})[8]
     assert [c["name"] for c in added.checks] == ["factory_untouched", "changes_allowed", "deletions_inside",
                                                      "generated_inside", "count_files"]
     assert added.checks[-1]["note"] == "2 python files" and added.passed

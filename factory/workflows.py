@@ -48,9 +48,17 @@ STEPS: list[Step] = [
          inputs=("request", "plan", "test_paths", "limits", "failure", "defective_tests", "failing_tests"),
          envelope={"summary": "text", "mended": "list"}),
 
-    Step("test", "code", on_pass="architecture_review", checks=("tests_pass",), smells=("coverage_holds",),
+    Step("test", "code", on_pass="propose_breaks", checks=("tests_pass",), smells=("coverage_holds",),
          on_fail=Rework("build"),
          commit_after=True),
+
+    # Would each new test fail if what it claims were broken? A reviewer proposes one break of the run's own lines
+    # for each; the factory makes them one at a time and puts the checkout back after each (FR-185). Advice, never a
+    # gate: a test that survives its break is a smell, told to the final reviews (the operator's "A", 2026-12-14).
+    Step("propose_breaks", "agent", persona="reviewer", on_pass="try_breaks", advisory=True, may_ask=False,
+         inputs=("request", "plan", "diff", "test_files"),
+         envelope={"breaks": "list"}),
+    Step("try_breaks", "code", on_pass="architecture_review", smells=("tests_caught_breaks",)),
 
     # Advice, not a gate: what the architect finds goes to a backlog, and the run carries on. It judges the functions
     # the readability smell flagged (FR-149).
@@ -72,7 +80,8 @@ STEPS: list[Step] = [
     # Given the hand-built list, to find the operator's acceptance scenarios among (FR-175).
     Step("review", "agent", persona="reviewer", on_pass="finish", on_fail=Rework("review"),
          routes={"reject": End("rejected")}, model="standard",
-         inputs=("request", "run_kind", "plan", "constitution", "ideals", "diff", "test_output", "hand_built"),
+         inputs=("request", "run_kind", "plan", "constitution", "ideals", "diff", "test_output", "breaks_found",
+                 "hand_built"),
          envelope={"verdict": "verdict", "reasons": "list", "ideals_broken": "list"}),
 
     Step("finish", "code", on_pass=END_ACCEPTED),
@@ -123,7 +132,7 @@ SPEC_KIT_STEPS: list[Step] = [
     _plain["red"],
     replace(_plain["build"], speckit=("implement",)),
     _plain["mend_tests"],
-    _plain["test"],
+    _plain["test"], _plain["propose_breaks"], _plain["try_breaks"],
     _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
 
@@ -133,7 +142,7 @@ SPEC_KIT_STEPS: list[Step] = [
     Step("converge", "agent", persona="reviewer", on_pass="retro", on_fail=Rework("converge"),
          speckit=("converge",), model="standard", ideals_stop=False,
          routes={"rework": Rework("build", at_most=2, then="retro")},      # found twice: left for the review
-         inputs=("request", "plan", "constitution", "ideals", "diff", "test_output", "red_output",
+         inputs=("request", "plan", "constitution", "ideals", "diff", "test_output", "breaks_found", "red_output",
                  "planning_answers", "hand_built"),
          envelope={"verdict": "verdict", "unbuilt": "list", "details": "list", "requirement_changes": "list",
                    "reasons": "list", "ideals_broken": "list"}),
@@ -198,7 +207,7 @@ DIALOGUE = [
 SPRINT_STEPS: list[Step] = [
     *DIALOGUE,
     _plain["baseline"], _plain["write_tests"], _plain["red"], _plain["build"], _plain["mend_tests"],
-    _plain["test"], _plain["architecture_review"],
+    _plain["test"], _plain["propose_breaks"], _plain["try_breaks"], _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
     replace(_converge, speckit=()),                    # no spec kit stage, whatever is set up
     _retro,
@@ -293,8 +302,8 @@ STAGE_GROUPS = {
                  "dialogue_architect", "dialogue_check", "recheck_plan", "spike_plan"),
     "building": ("baseline", "write_tests", "red", "build", "mend_tests", "test", "tidy_tests", "tidy_code", "probe",
                  "run_probe"),
-    "reviewing": ("architecture_review", "document", "review", "converge", "retro", "write_findings", "spike_retro",
-                  "finish"),
+    "reviewing": ("propose_breaks", "try_breaks", "architecture_review", "document", "review", "converge", "retro",
+                  "write_findings", "spike_retro", "finish"),
 }
 
 

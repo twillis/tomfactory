@@ -128,6 +128,8 @@ SCRIPT = [
     {"envelope": {"summary": "added greet", "files_changed": ["hello.py"], "verdict": "accept", "reasons": [],
                   "defective_tests": []},
      "files": {"hello.py": "def greet():\n    return 'hello'\n"}},
+    {"envelope": {"breaks": [{"file": "hello.py", "find": "'hello'", "replace": "'goodbye'", "test": "test_greets",
+                              "why": "greet would return another word"}]}},
     {"envelope": {"summary": "sound", "suggestions": [], "warnings": []}},
     {"envelope": {"summary": "Added a greeting.", "files_changed": ["CHANGELOG.md"]},
      "files": {"CHANGELOG.md": "- Added a greeting.\n"}},
@@ -147,8 +149,14 @@ from factory.store import open_store
 pathlib.Path(os.environ["TOMFACTORY_FAKE_SCRIPT"]).write_text(json.dumps(known_good.SCRIPT))
 scratch = pathlib.Path(sys.argv[1])
 target = operations.init_target(scratch)
-settings = (target / ".factory.toml").read_text().replace('cycle = "auto"', 'cycle = "sprint"')
+settings = ((target / ".factory.toml").read_text()
+            .replace('cycle = "auto"', 'cycle = "sprint"')
+            .replace('red_command = ""',
+                     'red_command = "python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml {paths}"')
+            .replace('test_report = ""', 'test_report = "test-report.xml"'))
 (target / ".factory.toml").write_text(settings)
+with open(target / ".gitignore", "a") as ignored:
+    ignored.write("test-report.xml\\n")
 import subprocess
 subprocess.run(["git", "-c", "user.name=canary", "-c", "user.email=canary@localhost", "commit", "-qam", "sprint"],
                cwd=target, check=True)

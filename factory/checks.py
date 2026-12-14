@@ -7,18 +7,20 @@ stamps the name on what it returns. Which checks a step gets is a rule: engine.c
 """
 import functools
 import hashlib
+import os
 import pathlib
 import json
 import re
 import subprocess
 import xml.etree.ElementTree as ElementTree
 import textwrap
+import time
 from dataclasses import dataclass, field, replace
 
 from factory import config, own_files, proc, run_record, sandbox, speckit, workspace
 from factory.config import under
-from factory.engine import (ACCEPT, ALREADY_TRUE_FROM, GENERATE_TIMEOUT_SECONDS, GENERATOR, KNOWN_TESTS_FROM,
-                            CheckResult, verdicts)
+from factory.engine import (ACCEPT, ALREADY_TRUE_FROM, BREAKS_FROM, GENERATE_TIMEOUT_SECONDS, GENERATOR,
+                            KNOWN_TESTS_FROM, CheckResult, verdicts)
 
 REGISTRY: dict = {}
 
@@ -614,14 +616,19 @@ def _holding(ctx) -> list[str]:
     return [test for test, held in _cases(ctx) or [] if held and _short(test) not in known]
 
 
-def _known_before(ctx) -> set | None:
-    """The tests the run's baseline named, as `baseline` kept them, or None where it kept none."""
+def _latest_step(ctx, name):
+    """The latest step of this name in this run, or None."""
     if ctx.store is None or ctx.run is None:
         return None
-    for step in ctx.store.query("steps", {"run_id": ctx.run.id, "name": KNOWN_TESTS_FROM}, order="-id", limit=1):
-        found = next((check["known"] for check in step.checks or [] if check.get("known") is not None), None)
-        return set(found) if found is not None else None
-    return None
+    return next(iter(ctx.store.query("steps", {"run_id": ctx.run.id, "name": name}, order="-id", limit=1)), None)
+
+
+def _known_before(ctx) -> set | None:
+    """The tests the run's baseline named, as `baseline` kept them, or None where it kept none."""
+    step = _latest_step(ctx, KNOWN_TESTS_FROM)
+    checks = step.checks if step is not None else None
+    found = next((check["known"] for check in checks or [] if check.get("known") is not None), None)
+    return set(found) if found is not None else None
 
 
 def _already_true(ctx) -> list[str]:
@@ -650,16 +657,166 @@ def _unnamed(holding, named) -> list[str]:
     return [test for test in holding if not any(entry and names(test, entry) for entry in named)]
 
 
+def run_files(checkout) -> list[str]:
+    """The files the run has added or changed, and not deleted, since it started."""
+    return sorted(name for name in checkout.touched_since_base() if (checkout.path / name).is_file())
+
+
 def run_test_files(checkout, settings) -> list[str]:
     """The files under the test paths the run has added or changed, and not deleted, since it started."""
-    touched = checkout.touched_since_base()
-    return sorted(name for name in touched if under(name, settings.test_paths) and (checkout.path / name).is_file())
+    return [name for name in run_files(checkout) if under(name, settings.test_paths)]
 
 
 @register("tests_pass")
 def tests_pass(ctx) -> CheckResult:
     """Every test passes: the new ones and the ones that were already there."""
     return _tests_judged(ctx, lambda code: (code == 0, "" if code == 0 else "the tests fail"))
+
+
+# ---- breaks: would each new test fail if what it claims were broken? (FR-185) ----
+
+BREAKS_CHECK = "tests_caught_breaks"     # its note is what the final reviews are told (inputs.breaks_found)
+BREAK_KEYS = ("file", "find", "replace", "test")    # what a break names; `why` is for the person who reads it
+BREAK_SHOWN = 80                                    # how much of a break's text a note shows
+A_SECOND = 1_000_000_000                           # in nanoseconds
+
+
+@register(BREAKS_CHECK)
+def tests_caught_breaks(ctx) -> CheckResult:
+    """Each break the run's breaker proposed is made in turn, the run's test files run alone with the codebase's red
+    command, and the checkout put back at its last commit before the next (FR-185). A smell (FR-107): found when a
+    test held under its break, a break proved nothing, a new test was given no break that did, or none was caught.
+    The operator's "A", 2026-12-14: measured before it may send work back."""
+    settings = ctx.target_config
+    if not (settings.red_command and settings.test_report):
+        return CheckResult(True, "breaks are not tried on this codebase: it names no red_command and test_report")
+    if ctx.checkout.dirty():        # only a break left by a factory that stopped mid-way can be here: `test` committed
+        ctx.checkout.undo()
+        return CheckResult(False, "the breaks were not tried: the checkout held changes its last commit does not;"
+                                  " they were put back")
+    needing = _needing_breaks(ctx)      # read from the test step's report, before a break replaces it
+    proposed = _proposed_breaks(ctx)
+    if not proposed and needing == []:
+        return CheckResult(True, "no break was proposed, and none was needed: the test writer named every new test"
+                                 " in already_true")
+    if not proposed:
+        return CheckResult(False, "no break was proposed, so no new test was tried")
+    code = [name for name in run_files(ctx.checkout) if not under(name, settings.test_paths)]
+    since = time.time_ns()      # later than any break an earlier pass through `test` made (Q699, 2026-12-14)
+    try:
+        tried = [(entry, *_tried(ctx, entry, code, since, number))
+                 for number, entry in enumerate(proposed, start=1)]
+    except sandbox.Unavailable as refused:     # a smell is not guarded by the driver as a check is
+        return CheckResult(False, f"the breaks were not tried: the tests could not be contained: {refused}")
+    made = [entry["test"] for entry, how, _ in tried if how != "unproven"]     # a break that proved nothing tried none
+    unbroken = _unnamed(needing, made) if needing is not None else []
+    return _breaks_said(tried, unbroken, needing)
+
+
+def _needing_breaks(ctx) -> list[str] | None:
+    """The new tests that should each be given a break: those the test step's report names and the baseline did not,
+    less those the test writer named in already_true (FR-176). None where either report is missing."""
+    known, cases = _known_before(ctx), _cases(ctx)
+    if known is None or cases is None:
+        return None
+    new = [test for test, _ in cases if _short(test) not in known]
+    return _unnamed(new, _already_true(ctx))
+
+
+def _proposed_breaks(ctx) -> list:
+    """What the latest reply of the run's breaker proposed in `breaks` (FR-185); [] where it proposed no list."""
+    step = _latest_step(ctx, BREAKS_FROM)
+    said = step.produced if step is not None and isinstance(step.produced, dict) else {}
+    breaks = said.get("breaks")
+    return breaks if isinstance(breaks, list) else []
+
+
+def _tried(ctx, entry, code, since, number) -> tuple[str, str]:
+    """One break, made, judged and put back: ("caught" | "survived" | "unproven", why it proved nothing).
+
+    Each break gets a modification time of its own, later than `since` and than the file's own, and the file gets
+    its original one back. So a language that caches compiled files by time and size (Python does, to the second)
+    never runs an earlier break's code, from this pass through `test` or an earlier one."""
+    unusable = _unusable(ctx, entry, code)
+    if unusable:
+        return "unproven", unusable
+    file = ctx.checkout.path / entry["file"]
+    before = file.stat()
+    broken = file.read_bytes().replace(entry["find"].encode(), entry["replace"].encode())
+    its_time = max(since, before.st_mtime_ns) + number * A_SECOND
+    try:
+        file.write_bytes(broken)
+        os.utime(file, ns=(before.st_atime_ns, its_time))
+        return _judged_break(ctx, entry["test"])
+    finally:
+        ctx.checkout.undo()     # from the commit `test` made, not from memory: a factory that stops here loses nothing
+        os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+
+def _unusable(ctx, entry, code) -> str:
+    """Why a proposed break cannot be made as given; "" when it can (FR-185). `code`: the run's changed files outside
+    its tests, as breaking a test file proves nothing about the code."""
+    named = isinstance(entry, dict) and all(isinstance(entry.get(key), str) for key in BREAK_KEYS)
+    if not named or not all(entry[key].strip() for key in ("file", "find", "test")):
+        return "it does not name a file, the text to find, its replacement and a test"
+    if entry["file"] not in code:
+        return f"{entry['file']} is not a file the run changed outside its tests"
+    found = (ctx.checkout.path / entry["file"]).read_bytes().count(entry["find"].encode())
+    if found != 1:
+        return f"the text to find is in {entry['file']} {found} times, not once"
+    if entry["find"] == entry["replace"]:
+        return "its replacement is the text it finds, so it breaks nothing"
+    return ""
+
+
+def _judged_break(ctx, test) -> tuple[str, str]:
+    """The run's test files run alone with a break made, and how the test it names went: caught when a case the
+    name covers failed, erred or was skipped; survived when every one held (FR-185).
+
+    Each run deletes and replaces the test step's report, so after `try_breaks` the report on disk is the last
+    break's, not `test`'s. Nothing after `test` reads it today; a step that does must not rely on it."""
+    paths = run_test_files(ctx.checkout, ctx.target_config)
+    ran = _tests_judged(ctx, lambda code: (True, ""), config.red_argv(ctx.target_config, paths))
+    if not ran.passed:      # its setup failed, or it did not finish in time
+        return "unproven", ran.note.splitlines()[0]
+    cases = _cases(ctx)
+    if cases is None:
+        return "unproven", "the tests wrote no report the factory can read"
+    covered = [held for case, held in cases if not _unnamed([case], [test])]
+    if not covered:
+        return "unproven", "the test report names no such test"
+    return ("survived", "") if all(covered) else ("caught", "")
+
+
+def _breaks_said(tried, unbroken, needing) -> CheckResult:
+    """What a person reads of the breaks:
+    - how many were caught;
+    - each test that survived, with the break that left it standing;
+    - each break that proved nothing, and why;
+    - each new test given no break that proved anything.
+
+    It passes when none survived, every break proved something, every new test was given one, and one was caught or
+    none was needed (FR-185)."""
+    def named(entry):
+        return f"{entry.get('test')} in {entry.get('file')}" if isinstance(entry, dict) else repr(entry)[:BREAK_SHOWN]
+
+    def broken(entry):
+        return f"{entry['find'][:BREAK_SHOWN]!r} -> {entry['replace'][:BREAK_SHOWN]!r}"
+
+    survived = [f"{named(entry)}, broken by {broken(entry)} ({entry.get('why') or 'no reason given'})"
+                for entry, how, _ in tried if how == "survived"]
+    unproven = [f"{named(entry)} ({why})" for entry, how, why in tried if how == "unproven"]
+    caught = sum(how == "caught" for _, how, _ in tried)
+    said = [f"{len(tried)} breaks tried: {caught} caught, {len(survived)} survived, {len(unproven)} proved nothing"]
+    if survived:
+        said.append("these tests still pass with what they claim broken: " + "; ".join(survived))
+    if unproven:
+        said.append("these breaks proved nothing: " + "; ".join(unproven))
+    if unbroken:
+        said.append("these new tests were given no break that proved anything: "
+                    + ", ".join(unbroken[:FAILING_KEPT]))
+    passed = not survived and not unproven and not unbroken and (caught > 0 or needing == [])
+    return CheckResult(passed, ". ".join(said))
 
 
 # ---- readability: a flag on functions hard to follow (FR-148) ----

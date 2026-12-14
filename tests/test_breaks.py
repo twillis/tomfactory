@@ -1,0 +1,179 @@
+"""After the tests pass, the factory breaks what each new test claims, one break at a time, and records a test that
+still passes (FR-185). A smell, never a gate: the operator's "A", 2026-12-14, measured before it may send work back.
+
+The check is run against a real checkout and a real pytest: the run's code and tests are committed, as `test` leaves
+them, and a fake store holds the breaker's proposal, the baseline's tests and the test writer's `already_true`.
+"""
+import dataclasses
+
+import pytest
+
+from factory import checks, config, engine, operations, workflows
+from factory.checks import CheckContext
+from factory.engine import Step
+from factory.store import Row
+from factory.workspace import Workspace
+from tests.conftest import commit_files, git
+
+CALC = "def double(x):\n    return x * 2\n"
+TESTS = ("from calc import double\n\n\ndef test_doubles():\n    assert double(2) == 4\n\n\n"
+         "def test_gives_an_int():\n    assert isinstance(double(2), int)\n")
+NARROWED = {"red_command": "python -m pytest -q -p no:cacheprovider --junitxml=red-report.xml {paths}",
+            "test_report": "red-report.xml"}
+
+
+def a_break(test="test_doubles", find="x * 2", replace="x * 3", file="calc.py", why="it would return the wrong value"):
+    return {"file": file, "find": find, "replace": replace, "test": test, "why": why}
+
+
+class Records:
+    """The factory's records, as far as the check reads them: the breaker's proposal, the baseline's check (the tests
+    there before) and the test writer's `already_true`. A step it holds no row for has none."""
+
+    def __init__(self, breaks=None, known=None, already_true=None):
+        self.run = Row(id=1)
+        self.steps = {}
+        if breaks is not None:
+            self.steps["propose_breaks"] = [Row(produced={"breaks": breaks})]
+        if known is not None:
+            self.steps["baseline"] = [Row(checks=[{"name": "baseline", "known": known}])]
+        if already_true is not None:
+            self.steps["write_tests"] = [Row(produced={"summary": "tests", "already_true": already_true})]
+
+    def query(self, table, where=None, order=None, limit=None):
+        assert table == "steps" and where["run_id"] == 1
+        rows = self.steps.get(where["name"], [])
+        rows = rows[::-1] if order == "-id" else rows
+        return rows[:limit] if limit else rows
+
+
+@pytest.fixture
+def breaks(tmp_path):
+    """The check over a checkout whose run wrote calc.py and its tests and committed them; returns (result, checkout).
+    `reported` runs the red command once first, as the test step leaves its report."""
+    def run(records, settings=NARROWED, timeout=60, reported=False, before=None):
+        ignored = config.DEFAULT_GITIGNORE + "red-report.xml\n"
+        target = commit_files(operations.init_target(tmp_path / "target"),
+                              {"other.py": "VALUE = 1\n", ".gitignore": ignored})
+        checkout = Workspace.create(target, tmp_path / "ws", "factory/1-breaks", git(target, "rev-parse", "HEAD"))
+        commit_files(checkout.path, {"calc.py": CALC, "tests/test_calc.py": TESTS})
+        target_config = dataclasses.replace(config.read_target_config(target, checkout.base_commit), **settings)
+        context = CheckContext(run=records.run, step=Step("try_breaks", "code", on_pass="architecture_review"),
+                               checkout=checkout, target_config=target_config, changed=set(), envelope=None,
+                               before="", stderr_file=open(tmp_path / "stderr.txt", "w"),
+                               on_child=lambda group: None, timeout=timeout, store=records)
+        if reported:
+            checks._tests_judged(context, lambda code: (True, ""),
+                                 config.red_argv(target_config, ["tests/test_calc.py"]))
+        if before:
+            before(checkout)
+        return checks.get("tests_caught_breaks")(context), checkout
+    return run
+
+
+def as_committed(checkout, stamp):
+    calc = checkout.path / "calc.py"
+    return calc.read_text() == CALC and calc.stat().st_mtime_ns == stamp and not checkout.dirty()
+
+
+@pytest.mark.fr("FR-185")
+@pytest.mark.parametrize("proposed, says, passed", [
+    (a_break(), ["1 caught"], True),
+    (a_break(test="test_gives_an_int"), ["survived", "test_gives_an_int", "x * 2", "x * 3", "wrong value"], False),
+    ("break it", ["does not name a file"], False),
+    ({key: value for key, value in a_break().items() if key != "replace"}, ["does not name a file"], False),
+    (a_break(file="tests/test_calc.py", find="== 4"), ["not a file the run changed outside its tests"], False),
+    (a_break(file="other.py", find="1"), ["not a file the run changed outside its tests"], False),
+    (a_break(find="x"), ["2 times, not once"], False),
+    (a_break(find="triple"), ["0 times, not once"], False),
+    (a_break(replace="x * 2"), ["breaks nothing"], False),
+    (a_break(test="test_no_such"), ["names no such test"], False),
+], ids=["caught", "survived", "not an object", "no replace", "a test file", "not the run's", "twice", "absent",
+        "the same text", "no such test"])
+def test_each_break_is_made_judged_and_put_back(breaks, proposed, says, passed):
+    stamps = {}
+    result, checkout = breaks(Records([proposed]),
+                              before=lambda c: stamps.update(calc=(c.path / "calc.py").stat().st_mtime_ns))
+    assert result.passed is passed and all(part in result.note for part in says), result.note
+    assert as_committed(checkout, stamps["calc"])
+
+
+@pytest.mark.fr("FR-185")
+def test_each_break_runs_its_own_code_not_a_cached_earlier_one(breaks):
+    """Two breaks of the same size in one second: a language that caches compiled files by time and size would run
+    the first break's code for the second. Without the check's own modification times this fails only when both
+    writes land in the same second, which is likely but not certain."""
+    stamps = {}
+    result, checkout = breaks(Records([a_break(), a_break(replace="x + 2")]),
+                              before=lambda c: stamps.update(calc=(c.path / "calc.py").stat().st_mtime_ns))
+    assert "1 caught, 1 survived" in result.note, result.note
+    assert as_committed(checkout, stamps["calc"])
+
+
+@pytest.mark.fr("FR-185")
+def test_a_checkout_left_with_a_change_is_put_back_and_no_break_is_tried(breaks):
+    result, checkout = breaks(Records([a_break()]),
+                              before=lambda c: (c.path / "calc.py").write_text("def double(x):\n    return 0\n"))
+    assert not result.passed and "were not tried" in result.note
+    assert (checkout.path / "calc.py").read_text() == CALC and not checkout.dirty()
+
+
+@pytest.mark.fr("FR-185")
+def test_a_break_whose_tests_do_not_finish_proved_nothing(breaks):
+    slow = {**NARROWED, "red_command": "python -c 'import time; time.sleep(5)' {paths}"}
+    result, _ = breaks(Records([a_break()]), settings=slow, timeout=1)
+    assert not result.passed and "proved nothing" in result.note and "did not finish" in result.note, result.note
+
+
+@pytest.mark.fr("FR-185")
+@pytest.mark.parametrize("proposed, already_true, says, passed", [
+    ([a_break()], [], ["given no break that proved anything", "test_gives_an_int"], False),
+    ([a_break(), a_break(test="test_gives_an_int", find="triple")], [],
+     ["proved nothing", "given no break that proved anything", "test_gives_an_int"], False),
+    ([a_break()], ["test_gives_an_int"], ["1 caught"], True),
+    ([], ["test_doubles", "test_gives_an_int"], ["none was needed"], True),
+    ([], [], ["no break was proposed"], False),
+], ids=["one unbroken", "one unproven", "the other already true", "none needed", "none proposed"])
+def test_every_new_test_needs_a_break_that_proved_something(breaks, proposed, already_true, says, passed):
+    result, _ = breaks(Records(proposed, known=[], already_true=already_true), reported=True)
+    assert result.passed is passed and all(part in result.note for part in says), result.note
+
+
+@pytest.mark.fr("FR-185")
+@pytest.mark.parametrize("records", [Records(), Records(breaks="not a list")], ids=["no proposal", "not a list"])
+def test_no_proposal_and_no_baseline_is_said(breaks, records):
+    result, _ = breaks(records)
+    assert not result.passed and "no break was proposed" in result.note
+
+
+@pytest.mark.fr("FR-185")
+def test_a_codebase_with_no_red_command_is_not_tried(breaks):
+    result, _ = breaks(Records([a_break()]), settings={"red_command": ""})
+    assert result.passed and "not tried" in result.note
+
+
+@pytest.mark.fr("FR-185")
+def test_the_final_reviews_are_told_the_latest_breaks_note():
+    from factory import inputs
+
+    def finished(note):
+        return Row(checks=[{"name": checks.BREAKS_CHECK, "note": note}])
+    said = inputs.INPUTS["breaks_found"]
+    assert said(dataclasses.make_dataclass("Src", ["finished"])([finished("first"), finished("latest")])) == "latest"
+    assert "No break was tried" in said(dataclasses.make_dataclass("Src", ["finished"])([]))
+
+
+@pytest.mark.fr("FR-185")
+@pytest.mark.parametrize("table", [workflows.STEPS, workflows.SPEC_KIT_STEPS, workflows.SPRINT_STEPS],
+                         ids=["change", "spec kit", "sprint"])
+def test_breaks_come_after_the_tests_pass_and_advise_the_final_reviews(table):
+    def step(name):
+        return engine.get(name, table)
+    assert (step("test").on_pass, step("propose_breaks").on_pass, step("try_breaks").on_pass) == (
+        "propose_breaks", "try_breaks", "architecture_review")
+    proposer = step("propose_breaks")
+    assert (proposer.advisory, proposer.capabilities, proposer.may_change, proposer.may_ask) == (
+        True, "read", "nothing", False)
+    assert proposer.envelope == {"breaks": "list"} and step("try_breaks").smells == ("tests_caught_breaks",)
+    final = "converge" if table is not workflows.STEPS else "review"
+    assert "breaks_found" in step(final).inputs
