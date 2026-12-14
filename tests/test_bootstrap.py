@@ -158,6 +158,23 @@ def test_the_tiny_run_fails_a_factory_that_cannot_run(tmp_path):
     assert not outcome.passed and "a broken merge" in outcome.said
 
 
+@pytest.mark.fr("FR-169")
+def test_the_tiny_run_scripts_the_agents_with_the_judged_factorys_own_replies(tmp_path):
+    """Found merging run 241's Step 1: the planner's reply gained a key, and the judge fed it its own older script,
+    so no change to a reply's shape could ever pass the canary."""
+    judged = tmp_path / "judged"
+    for part in ("factory", "tests", "personas", "prompts"):
+        shutil.copytree(ROOT / part, judged / part, ignore=shutil.ignore_patterns("__pycache__"))
+    workflows_py, known_good_py = judged / "factory" / "workflows.py", judged / "factory" / "known_good.py"
+    asks_more = workflows_py.read_text().replace('"estimate": "text",', '"estimate": "text", "new": "text",', 1)
+    workflows_py.write_text(asks_more)
+    replies_more = known_good_py.read_text().replace('"estimate": "small",', '"estimate": "small", "new": "",', 1)
+    known_good_py.write_text(replies_more)
+    prompt = judged / "prompts" / "dialogue_planner.md"
+    prompt.write_text(prompt.read_text() + "\n- `new`: a key the judge's script has never heard of\n")
+    assert known_good.run_tiny(judged) == known_good.Outcome(True, "the tiny run was accepted")
+
+
 # ---- the generator's guard, hand-built ahead of the generate command (FR-170) ----
 
 def generated(names, outputs=("migrations/",), hand_built=()):

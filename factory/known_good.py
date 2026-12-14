@@ -137,11 +137,14 @@ SCRIPT = [
                   "threats": []}},
 ]
 
-# Run by the checkout's interpreter, in the checkout: its own operations, its own scripted agent.
+# Run by the checkout's interpreter, in the checkout: its own operations, its own scripted agent, its own script.
+# The script is the judged factory's: its replies have the shape its own steps ask for, which the judge's older
+# script may not (found merging run 241's Step 1, whose planner reply gained a key).
 DRIVER = """
-import json, pathlib, sys, time
-from factory import config, operations
+import json, os, pathlib, sys, time
+from factory import config, known_good, operations
 from factory.store import open_store
+pathlib.Path(os.environ["TOMFACTORY_FAKE_SCRIPT"]).write_text(json.dumps(known_good.SCRIPT))
 scratch = pathlib.Path(sys.argv[1])
 target = operations.init_target(scratch)
 settings = (target / ".factory.toml").read_text().replace('cycle = "auto"', 'cycle = "sprint"')
@@ -169,7 +172,6 @@ def run_tiny(checkout) -> Outcome:
     checkout = pathlib.Path(checkout).resolve()
     with tempfile.TemporaryDirectory(prefix="tomfactory-canary-") as scratch:
         scratch = pathlib.Path(scratch)
-        (scratch / "script.json").write_text(json.dumps(SCRIPT))
         bin_dir = scratch / "bin"
         bin_dir.mkdir()
         silent = bin_dir / "notify-send"            # the desktop stays quiet during a canary
