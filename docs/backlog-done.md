@@ -231,3 +231,11 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   **Closed** by run `20261211-155945-backlog-tidies` (hand-built, on main before approval): `checks._unfinished`; the generator keeps its own wording, a new entry in `docs/backlog.md`.
 - **Suggestion** — `factory/driver.py` `prompt` docstring (line 254): rewrap it, now past 120 characters. (Line length.)
   **Closed** by hand at merge, 2026-12-11 (the operator's "Yes" to rewrapping it).
+- **Idea** (the operator, 2026-12-11) — a setting for where a codebase's factory artifacts are kept (its run records,
+  retros and backlog), which may be outside the codebase, so a public repository need not carry them; today run
+  records are fixed at `docs/runs/` (`run_record.py`) and travel on the run's branch. Then one change moves this
+  codebase's `docs/` working files there and points the setting at it (his words: "then we can make one change
+  where we move the folder and configure it to look at that").
+  **Declined** by the operator, 2026-12-14: steps write the retro and the backlog inside the sandbox, and the guard, undo and commits all work through git on the
+  checkout; mounting a folder outside it would need its own undo. His words: "Seems more trouble than it's worth I
+  think we should keep the docs where they are then". The leak it guarded against is checked at merge instead (orchestrator/playbook.md).

@@ -80,6 +80,9 @@ measuring first and about how the plan check will read the request are for the p
   evidence from one goes in unnamed ("a target codebase with a generator, measured at its head"). Whatever a run is
   told lands in its plan, its record and the specification, and those are public. The operator had them scrubbed
   from every commit on 2026-12-11.
+- Before merging a run, search its branch for another codebase's names, paths and commit ids (`git grep` over
+  the run's record and retro too): run 241's record carried a target's feature file path from the ask, and it
+  was caught by hand. Run records stay in the codebase (the operator, 2026-12-14), so this check is the guard.
 - Keep it to a paragraph. The standing documents are the specification; the request points at them.
 
 ## While a run is open
