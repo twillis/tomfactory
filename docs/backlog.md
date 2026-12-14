@@ -35,6 +35,14 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Suggestion** — `factory/operations.py` `answer`: have `_answer_batch` and `_resume_paused` only record, and reopen-then-carry-on once in `answer`, dropping their `ended` parameter; the FR-180 reopen is written three times, and a new answer path must remember it. (S9.)
 - **Suggestion** — `factory/engine.py` (hand-built) `next_step`: the FR-183 End reason names the CLI command `factory answer`; let the pure engine say a question waits and have the run record or notification add the command, so renaming it leaves the decision layer alone. (Layers; coupling.)
 
+## Found by hand, 2026-12-14
+
+- **Warning** — `factory/known_good.py` (hand-built) `run_tiny`: the canary crashed once at d7c58eb with
+  `OSError: [Errno 39] Directory not empty: .../target/.git/objects` while its scratch folder was removed, so it gave
+  no verdict; the second try passed. Something from the tiny run (a git child, or the run's driver) was still
+  writing. A crash where a revert was due would leave a bad merge on main unjudged: wait for the run's processes
+  before cleanup, or retry the removal, and report a cleanup failure without losing the verdict.
+
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
 - **Idea** (the operator, 2026-12-12, from a list of mental models; most were found already built in) — regression to
