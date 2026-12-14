@@ -205,6 +205,10 @@
     `prompts/architecture_review.md`, and FR-180 to FR-184 in `specs/001-near-loop-factory/spec.md`.
   - To see it: `pytest tests/test_operations.py -k "ended_needs_me or resume_would_refuse"` for FR-180;
     `pytest tests/test_questions.py tests/test_plan_edits.py tests/test_sandbox.py tests/test_workflow.py` for the rest.
+  - **Both planners know what no step may change (FR-184, hand-built, by the orchestrator, 2026-12-14).** The
+    plain planner of change and tidy runs now carries `edits` and is checked as the dialogue planner is, and
+    both are told the hand-built and protected files up front (the `untouchable` input), instead of learning
+    them by being sent back. To see it: `pytest tests/test_plan_edits.py`.
   - **The canary scripts the agents with the judged factory's own replies (FR-169, hand-built, by the orchestrator).**
     Found merging this run's hand-built half: the planner's reply gained `edits`, and the known-good copy fed the judged
     factory its own older script, so the merge reverted. The tiny run now writes the judged checkout's

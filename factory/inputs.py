@@ -294,6 +294,12 @@ def _hand_built(src):
     return listed or "None: this codebase lists no hand-built files."
 
 
+def _untouchable(src):
+    """The files no step may change, whatever its scope (FR-082, FR-166): told to the planners, so a plan gives none
+    of them to a later step (FR-184)."""
+    return "\n".join(f"- `{path}`" for path in (*src.settings.hand_built, *checks.PROTECTED))
+
+
 # The inputs a prompt may use, by name. A new input is one entry here.
 INPUTS = {
     "request": _request,
@@ -341,6 +347,7 @@ INPUTS = {
     "probe_output": _probe_output,
     "spike_answer": _spike_answer,
     "hand_built": _hand_built,
+    "untouchable": _untouchable,
 }
 
 
