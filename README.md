@@ -109,8 +109,8 @@ want it to work, change `orchestrator/playbook.md`.
 
 ## How a run flows
 
-A run is one attempt to carry out one request. It goes through ten steps. Six are done
-by an agent, each with its own persona. Four are done by plain code.
+A run is one attempt to carry out one request. It goes through twelve steps. Seven are done
+by an agent, each with its own persona. Five are done by plain code.
 
 | # | Step | Done by | What it does | What it may change |
 |---|------|---------|--------------|--------------------|
@@ -994,7 +994,7 @@ what failed. Only the known-good copy may run it, and only on a clean checkout w
   record of every run in `factory.db`, your `ideals.md`, a folder of logs per run, and each
   run's checkout under `workspaces/`.
 - **A real run takes minutes.** Each agent step is a real session that reads the codebase
-  and writes files. Six of them, from twenty seconds to a couple of minutes each.
+  and writes files. Seven of them, from twenty seconds to a couple of minutes each.
 - **It runs on your Claude subscription.** No API key is needed or used.
 
 ## Adding a step

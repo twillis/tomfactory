@@ -24,6 +24,10 @@ directory.
 {{test_output}}
 ```
 
+## What the breaks found (FR-185)
+
+{{breaks_found}}
+
 ## What was asked and answered while this was planned
 
 Questions an agent asked during this run, and the answers it was given. A measurement was taken
@@ -69,6 +73,10 @@ judged here.
 ## Smells
 
 The factory measures line length and the lines of tests a run adds itself, and reports what it finds as smells in the run's record. A line over the codebase's length, or tests over its budget, is not a reason to reject, and not unbuilt work, even where the request asks for them.
+
+A test that still passes under the break the factory made to what it claims (FR-185), shown under "What the breaks
+found", is a smell too: name it in `reasons` for the operator at merge. It is not unbuilt work, and it does not
+change the verdict.
 
 Only unbuilt work can be sent back, and only to the code writer. Paperwork the code writer
 cannot write (a record, a document, a measurement it was not asked to keep) is a detail, not

@@ -33,6 +33,29 @@
   - Where it lives: the settings and `generate_argv` in `factory/config.py`; the generator step, `context_for` and
     `verify` in `factory/driver.py`; `run_generator` in `factory/checks.py`.
   - To see it: `pytest tests/test_generate.py`. The tests use a scratch generator, never a named codebase.
+- **Each new test is broken to see whether it proves anything (FR-185).** In a change, spec kit or sprint run, after
+  `test` passes, `propose_breaks` (an advisory, read-only step with the reviewer's persona) proposes one small edit to
+  the run's own changed lines for each test the run added. `try_breaks`, a code step, makes each break in turn, runs
+  the run's test files alone with the codebase's red command, and reads the report. A new test that still passes under
+  its break is a smell: it is recorded, and the final reviews are told of it through `breaks_found`. It does not send
+  work back. The two steps follow `test`; the step tables and counts in the README and the specs show them.
+  - A break that proves nothing is said as such, never counted as a survivor: its text is not found exactly once, its
+    file is not one the run changed outside its tests, or the report does not name its test. A new test given no break
+    that proved anything is named, unless the test writer listed it in `already_true`.
+  - After each break the checkout is restored from its last commit, and each break's file gets a later modification
+    time than any earlier break's, so a language that caches compiled files by time does not run an earlier break. Each
+    break's run replaces the `test` step's report on disk, so a later step must not read that report as `test`'s.
+  - Tidies and spikes add no tests and have neither step. A codebase without `red_command` and `test_report` is not
+    tried.
+  - Where it lives: `tests_caught_breaks` and `_judged_break` in `factory/checks.py`; the two steps in `factory/workflows.py`
+    (`STEPS`, `SPEC_KIT_STEPS`, `SPRINT_STEPS`); `breaks_found` in `factory/inputs.py`; `prompts/propose_breaks.md`;
+    the Smells paragraphs and `breaks_found` sections of `prompts/review.md` and `prompts/converge.md`; FR-185 in the spec.
+  - To see it: `pytest tests/test_breaks.py`. A survivor appears in the run record's smells, and in `breaks_found` for
+    the final reviews.
+  - Known limits, from the backlog (`docs/backlog.md`): a test skipped under its break counts as caught; the setup
+    command runs before every break, and the step has no cap, so a large set of slow tests can approach the 1800 s
+    step timeout. Whether a survivor should send work back is to be decided after a few runs (the operator's "A",
+    2026-12-14).
 
 ### Changed
 

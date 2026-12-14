@@ -38,13 +38,17 @@ A code step has no persona, capabilities, inputs or envelope. Its work is its ch
 | 4 | `red` | code | — | — | nothing | `tests_fail_first` | `build` | `Rework("write_tests")` | yes |
 | 5 | `build` | agent | `code_writer` | read+edit | not_tests | — | `test` | route: `test_defect` → `Rework("mend_tests", at_most=2, then="test", once_per_test=True)` (FR-097, FR-150) | no |
 | — | `mend_tests` | agent | `test_writer` | read+edit | tests | `tests_within_budget` | `test` | `Rework("mend_tests")` | no |
-| 6 | `test` | code | — | — | nothing | `tests_pass` | `architecture_review` | `Rework("build")` | yes |
-| 7 | `architecture_review` | agent | `architect` | read+edit | docs | — | `document` | — (advisory) | yes |
-| 8 | `document` | agent | `documenter` | read+edit | docs | — | `review` | — | yes |
-| 9 | `review` | agent | `reviewer` | read | nothing | `verdict`; routes `reject` → `End("rejected")` | `finish` | `Rework("review")` (a reply that contradicts itself) | no |
-| 10 | `finish` | code | — | — | nothing | — | `END_ACCEPTED` | — | no |
+| 6 | `test` | code | — | — | nothing | `tests_pass` | `propose_breaks` | `Rework("build")` | yes |
+| 7 | `propose_breaks` | agent | `reviewer` | read | nothing | — | `try_breaks` | — (advisory) | no |
+| 8 | `try_breaks` | code | — | — | nothing | smell `tests_caught_breaks` (FR-185) | `architecture_review` | — | no |
+| 9 | `architecture_review` | agent | `architect` | read+edit | docs | — | `document` | — (advisory) | yes |
+| 10 | `document` | agent | `documenter` | read+edit | docs | — | `review` | — | yes |
+| 11 | `review` | agent | `reviewer` | read | nothing | `verdict`; routes `reject` → `End("rejected")` | `finish` | `Rework("review")` (a reply that contradicts itself) | no |
+| 12 | `finish` | code | — | — | nothing | — | `END_ACCEPTED` | — | no |
 
 `architecture_review` is the one advisory step. The architect reviews the change for maintainability and adds its suggestions and warnings to `docs/backlog.md` in the target; its envelope puts the same findings on the run's record. Nothing it finds, and no way it can fail short of changing what it may not, stops the run (FR-048 to FR-050).
+
+`propose_breaks` is advisory too: a failed or malformed reply leaves `try_breaks` to say no break was proposed (FR-185).
 
 The branch history of an accepted run therefore reads: tests, then the change, then the documentation — three commits.
 
@@ -70,9 +74,9 @@ The branch history of an accepted run therefore reads: tests, then the change, t
 | 4 | `tasks` | `planner` | tasks | spec | `analyze` | commits |
 | 5 | `analyze` | `reviewer` | analyze, checklist | nothing | `WAIT` | `revise_from="plan"`. Second approval: plan and tasks |
 | 6–10 | `baseline`, `write_tests`, `red`, `build`, `test` | as in the plain table | implement, for the two writers | as in the plain table | | |
-| 11–12 | `architecture_review`, `document` | as in the plain table | — | | `document` leads to `converge` | |
-| 13 | `converge` | `reviewer` | converge | nothing | `finish` | routes: `rework` → `Rework("build")`, `replan` → `Replan("specify")`, `reject` → `End("rejected")` |
-| 14 | `finish` | — | — | nothing | `END_ACCEPTED` | |
+| 11–14 | `propose_breaks`, `try_breaks`, `architecture_review`, `document` | as in the plain table | — | | `document` leads to `converge` | |
+| 15 | `converge` | `reviewer` | converge | nothing | `finish` | routes: `rework` → `Rework("build")`, `replan` → `Replan("specify")`, `reject` → `End("rejected")` |
+| 16 | `finish` | — | — | nothing | `END_ACCEPTED` | |
 
 ### A step that judges (FR-058, FR-059)
 
@@ -192,6 +196,7 @@ An agent step's prompt is `prompts/<step name>.md` with placeholders written `{{
 | `speckit_context` | What spec kit's scripts set up for this step: the feature directory and the paths of its documents |
 | `diff` | The run's whole change so far, as a diff, without the run's own record under `docs/runs/` (FR-099) |
 | `test_output` | The output of the most recent test command run |
+| `breaks_found` | What `try_breaks` found: each new test that survived its break and the break, each break that proved nothing, and each new test given none; or that no break was tried (FR-185) |
 
 | Step | `inputs` |
 |------|----------|
@@ -201,7 +206,8 @@ An agent step's prompt is `prompts/<step name>.md` with placeholders written `{{
 | `mend_tests` | `request`, `plan`, `test_paths`, `limits`, `failure`, `defective_tests`, `failing_tests` (FR-150) |
 | `architecture_review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `docs_paths` |
 | `document` | `request`, `plan`, `diff`, `docs_paths` |
-| `review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `test_output` |
+| `propose_breaks` | `request`, `plan`, `diff`, `test_files` (FR-185) |
+| `review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `test_output`, `breaks_found` (FR-185); `converge` is given it too |
 
 Each agent step starts fresh. Nothing is carried between steps except its inputs, so the reviewer never continues the code writer's conversation (FR-044).
 

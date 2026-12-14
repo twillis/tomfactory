@@ -177,3 +177,14 @@ def test_breaks_come_after_the_tests_pass_and_advise_the_final_reviews(table):
     assert proposer.envelope == {"breaks": "list"} and step("try_breaks").smells == ("tests_caught_breaks",)
     final = "converge" if table is not workflows.STEPS else "review"
     assert "breaks_found" in step(final).inputs
+
+
+@pytest.mark.fr("FR-185")
+@pytest.mark.parametrize("prompt, ruling", [
+    ("review", "It is not a reason to reject"),
+    ("converge", "It is not unbuilt work, and it does not change the verdict"),
+])
+def test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending_work_back(prompt, ruling):
+    told = " ".join((config.PROMPTS_DIR / f"{prompt}.md").read_text().split())
+    for phrase in ("{{breaks_found}}", "still passes under the break the factory made", ruling):
+        assert phrase in told, phrase
