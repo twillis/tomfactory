@@ -10,13 +10,13 @@ from factory.checks import CheckResult
 from factory.operations import Refused
 from factory.store import open_store
 from factory.engine import Ask, StepResult, next_step
-from tests.conftest import ARCHITECT, BUILD, DOCUMENT, drive_with, in_process, PLAN, REVIEW, WRITE_TESTS
+from tests.conftest import BREAKS, ARCHITECT, BUILD, DOCUMENT, drive_with, in_process, PLAN, REVIEW, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 QUESTION = {"envelope": {"question": "Should the greeting end with an exclamation mark?"}}
 LEAD_KNOWS = {"envelope": {"answer": "No. The plan says to return exactly 'hello'.", "confident": "yes"}}
 LEAD_UNSURE = {"envelope": {"answer": "The documents do not say.", "confident": "no"}}
-AFTER_BUILD = [ARCHITECT, DOCUMENT, REVIEW]
+AFTER_BUILD = [BREAKS, ARCHITECT, DOCUMENT, REVIEW]
 
 
 def start(target, entries):
@@ -125,6 +125,9 @@ def test_every_agent_is_told_how_to_ask_and_given_its_earlier_answers(home, targ
     drive_with(fake)
     operations.approve(run.id)
     for call in fake.calls:
+        if "Task: break what each new test claims" in call["prompt"]:          # the breaker may not ask (FR-185)
+            assert '"question"' not in call["prompt"]
+            continue
         assert '"question"' in call["prompt"] and "If you cannot go on" in call["prompt"]
 
 
@@ -190,6 +193,8 @@ def test_every_agent_is_told_it_may_ask_for_a_measurement_and_the_orchestrator_h
     drive_with(fake)
     operations.approve(run.id)
     for call in fake.calls:
+        if "Task: break what each new test claims" in call["prompt"]:          # the breaker may not ask (FR-185)
+            continue
         assert '"measure"' in call["prompt"] and "only a running system can give" in call["prompt"]
     playbook = (config.PACKAGE_DIR.parent / "orchestrator" / "playbook.md").read_text()
     for says in ("a measurement is asked for", "Write the command yourself", "a decision"):

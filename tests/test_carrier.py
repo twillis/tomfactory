@@ -90,7 +90,7 @@ def test_a_wait_never_runs_paid_work_again_with_its_checkpoint_kept_or_lost(home
     assert after[:len(before)] == before
     assert after[len(before)] == "baseline"             # where engine.after_wait sends an approval
     assert "plan" not in after[len(before):]
-    assert len(fake.calls) - called == 5, "only the agent steps after the wait are paid for"
+    assert len(fake.calls) - called == 6, "only the agent steps after the wait are paid for"
     assert run.outcome == "accepted", run.reason
 
 

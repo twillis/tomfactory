@@ -121,10 +121,12 @@ by an agent, each with its own persona. Four are done by plain code.
 | 4 | `red` | code | Runs the tests: only the run's own test files, where the codebase says how. They must **fail** | nothing |
 | 5 | `build` | agent: code writer | Makes the tests pass | anything except tests |
 | 6 | `test` | code | Runs the tests. They must **pass** | nothing |
-| 7 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
-| 8 | `document` | agent: documenter | Writes an account of what changed, stating figures only from what the factory measured (the record's "What the factory measured") | documentation only |
-| 9 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals | nothing |
-| 10 | `finish` | code | Ends the run as accepted | nothing |
+| 7 | `propose_breaks` | agent: reviewer | Proposes, for each new test, one small edit to the run's code that should make it fail. **Advisory** | nothing |
+| 8 | `try_breaks` | code | Makes each break in turn, runs the run's test files, puts the code back; a test that still passes is a **smell** (FR-185), never a reason to fail | nothing |
+| 9 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
+| 10 | `document` | agent: documenter | Writes an account of what changed, stating figures only from what the factory measured (the record's "What the factory measured") | documentation only |
+| 11 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals | nothing |
+| 12 | `finish` | code | Ends the run as accepted | nothing |
 
 On a codebase that chooses the sprint cycle (below), step 1 is a dialogue instead: rounds of `dialogue_analyst`,
 `dialogue_planner`, `dialogue_architect` and `dialogue_check`, each asking you its own few short questions, until the
@@ -1071,6 +1073,7 @@ codebase's line length and test budget, to write within), for the final reviews 
 hand-built files and folders, among which they find the operator's acceptance scenarios), for both planners
 `untouchable` (the hand-built and protected files, which no step may change, so a plan gives none of them to a
 later step),
+for the final reviews `breaks_found` (what the factory found when it broke what each new test claims, FR-185),
 and for a spike `branch`, `probe_command`, `probe_output` and `spike_answer`. Each is one entry in `INPUTS` in
 `factory/inputs.py`; a new input is one entry there. An input placed under a heading has its own headings pushed
 below that heading, unless its placeholder is fenced or it is raw output named in `inputs.VERBATIM` (`failure`,

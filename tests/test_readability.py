@@ -47,7 +47,7 @@ def test_a_changed_function_over_the_limit_is_a_smell_and_sends_nothing_back(cyc
     found = readable(record(store, run, "build"))
     assert found["smell"] and not found["passed"]
     assert "hello.py:greet (3)" in found["note"] and "old.py:old" not in found["note"]   # unchanged code stays quiet
-    documenter = fake.calls[4]["prompt"]
+    documenter = fake.calls[5]["prompt"]
     assert "hello.py:greet (3)" in documenter                                    # in `measured` (FR-136)
 
 
@@ -107,7 +107,7 @@ def test_only_functions_over_the_limit_that_hold_an_added_line_are_reported(adde
 @pytest.mark.fr("FR-149")
 def test_the_architect_is_given_the_flags_to_judge(cycle):
     _, fake, _, _ = cycle(script(build=dict(BUILD, files={"hello.py": TANGLED})), files=measured_files())
-    architect = fake.calls[3]["prompt"]
+    architect = fake.calls[4]["prompt"]
     assert "hello.py:greet (3)" in architect and "old.py:old" not in architect
     assert "flat dispatch" in architect and "backlog" in architect
 
@@ -115,7 +115,7 @@ def test_the_architect_is_given_the_flags_to_judge(cycle):
 @pytest.mark.fr("FR-149")
 def test_the_architect_is_told_when_nothing_scored_high(cycle):
     _, fake, _, _ = cycle(script())
-    assert "No function this run changed scored over" in fake.calls[3]["prompt"]
+    assert "No function this run changed scored over" in fake.calls[4]["prompt"]
 
 
 @pytest.mark.fr("FR-148")

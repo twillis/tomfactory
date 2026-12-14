@@ -4,7 +4,7 @@ import pytest
 from factory import cli, config, operations, workflows
 from factory.operations import Refused
 from factory.engine import Rework
-from tests.conftest import ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS
+from tests.conftest import BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 
@@ -68,7 +68,8 @@ def test_a_request_with_an_unsound_override_is_refused_before_any_run_exists(hom
 def test_a_run_uses_the_projects_model_and_climb_ceiling(home, target, fake_notify):
     commit_files(target, settings('\n[steps.build]\nmodel = "light"\n', climbs_to="middle"))
     broken = dict(BUILD, files={"hello.py": "def greet(:\n"})                 # fails the tests twice, then mended
-    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, broken, broken, BUILD, ARCHITECT, DOCUMENT, REVIEW]))
+    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, broken, broken, BUILD, BREAKS, ARCHITECT, DOCUMENT,
+                                 REVIEW]))
     run = operations.approve(operations.request("Add a greeting", target).id)
     assert run.outcome == "accepted", run.reason
     assert [call["model"] for call in fake.calls][2:5] == ["light", "middle", "middle"]    # climbs, then stops
@@ -77,10 +78,11 @@ def test_a_run_uses_the_projects_model_and_climb_ceiling(home, target, fake_noti
 @pytest.mark.fr("FR-158")
 def test_a_run_gives_a_step_the_projects_effort_and_others_medium(home, target, fake_notify):
     commit_files(target, settings('\n[steps.build]\neffort = "low"\n'))
-    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, BUILD, ARCHITECT, DOCUMENT, REVIEW]))
+    fake = drive_with(FakeAgent([{"envelope": PLAN}, WRITE_TESTS, BUILD, BREAKS, ARCHITECT, DOCUMENT, REVIEW]))
     run = operations.approve(operations.request("Add a greeting", target).id)
     assert run.outcome == "accepted", run.reason
-    assert [call["effort"] for call in fake.calls] == ["medium", "medium", "low", "medium", "medium", "medium"]
+    assert [call["effort"] for call in fake.calls] == ["medium", "medium", "low", "medium", "medium", "medium",
+            "medium"]
 
 
 @pytest.mark.fr("FR-112")

@@ -111,7 +111,7 @@ def _defective_tests(src):
 def _failing_tests(src):
     """What the latest run of the tests named as failing, from the codebase's test report, each with its message
     (FR-141, FR-150); or that there was no report to read."""
-    ran = [(s, c) for s in src.finished for c in s.checks or [] if c["name"] in checks.TEST_RUNS]
+    ran = _checks_named(src, checks.TEST_RUNS)
     if not ran or ran[-1][1].get("failing") is None:
         return "There is no test report to read: this codebase names none, or the tests wrote none."
     step, check = ran[-1]
@@ -141,8 +141,7 @@ def _friction(src):
 def _readability(src):
     """What the run changed that the readability and shape smells flagged (FR-149, FR-174): the latest finding of
     each step that measured each, so a step sent back and done again is told once."""
-    latest = {(s.name, c["name"]): c for s in src.finished for c in s.checks or []
-              if c["name"] in ("readable", "shapes")}
+    latest = {(s.name, c["name"]): c for s, c in _checks_named(src, ("readable", "shapes"))}
     flagged = [f"- {name}: {check['note']}" for (name, _), check in latest.items() if not check["passed"]]
     return "\n".join(flagged) or ("No function this run changed scored over the codebase's limit or fits no accepted"
                                   " shape, or this codebase measures neither.")
@@ -294,6 +293,18 @@ def _hand_built(src):
     return listed or "None: this codebase lists no hand-built files."
 
 
+def _checks_named(src, names):
+    """Each check of these names in the run's finished steps, oldest first, with the step that ran it."""
+    return [(s, c) for s in src.finished for c in s.checks or [] if c["name"] in names]
+
+
+def _breaks_found(src):
+    """What the factory found when it broke what each new test claims (FR-185): the latest note of its check."""
+    found = _checks_named(src, (checks.BREAKS_CHECK,))
+    return found[-1][1]["note"] if found else ("No break was tried: this run added no tests, or this codebase names"
+                                                " no red_command.")
+
+
 def _untouchable(src):
     """The files no step may change, whatever its scope (FR-082, FR-166): told to the planners, so a plan gives none
     of them to a later step (FR-184)."""
@@ -348,6 +359,7 @@ INPUTS = {
     "spike_answer": _spike_answer,
     "hand_built": _hand_built,
     "untouchable": _untouchable,
+    "breaks_found": _breaks_found,
 }
 
 

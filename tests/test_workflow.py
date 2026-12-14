@@ -48,7 +48,8 @@ def test_every_table_names_only_steps_checks_inputs_personas_and_prompts_that_ex
 @pytest.mark.fr("FR-002")
 @pytest.mark.fr("FR-015")
 @pytest.mark.parametrize("table, path", [
-    (workflows.STEPS, ["plan", "baseline", "write_tests", "red", "build", "test", "architecture_review",
+    (workflows.STEPS, ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks",
+                       "architecture_review",
                       "document", "review", "finish"]),
     (workflows.TIDY_TESTS, ["plan", "baseline", "tidy_tests", "test", "architecture_review", "review", "finish"]),
     (workflows.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "architecture_review", "review", "finish"]),
@@ -71,7 +72,7 @@ def test_the_roles_are_kept_apart():
         for build in (s for s in table if s.name == "build"):       # the one step with a verdict that judges nothing:
             assert set(build.routes) == {"test_defect"} and build.routes["test_defect"].step == "mend_tests"  # FR-097
             assert step("mend_tests", table).may_change == "tests" and step("mend_tests", table).on_pass == "test"
-    assert [s.name for s in workflows.STEPS if s.advisory] == ["architecture_review"]
+    assert [s.name for s in workflows.STEPS if s.advisory] == ["propose_breaks", "architecture_review"]
     assert not any(s.speckit for s in workflows.STEPS)          # the plain cycle names no spec kit command
     assert all(s.inputs == () and s.envelope == {} for t in workflows.WORKFLOWS for s in t if s.kind == "code")
 

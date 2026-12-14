@@ -11,7 +11,7 @@ from factory import config, engine, operations, records, workflows, workspace
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
-from tests.conftest import section, SOUND
+from tests.conftest import BREAKS, section, SOUND
 from tests.fake_agent import FakeAgent
 
 @pytest.mark.fr("FR-034")
@@ -43,12 +43,12 @@ def test_the_happy_path_from_an_empty_target(cycle):
     assert "Added a greeting" in git(target, "show", f"{run.branch}:CHANGELOG.md")
     assert record(store, run, "document").produced["summary"] == "Added a greeting."
 
-    assert len(fake.calls) == 6, "tests are run by code; no agent is asked whether they passed"
+    assert len(fake.calls) == 7, "tests are run by code; no agent is asked whether they passed"
     assert cycle.notify[-1] == (f"Run {run.id}: accepted", run.reason)
     assert store.get("runs", run.id).outcome == "accepted"                          # still there afterwards
     kinds = [e.kind for e in records.events_after(store, run.id, limit=5000)]
-    assert kinds.count("step_start") == 10 and kinds.count("step_end") == 10
-    assert kinds.count("commit") == 4 and kinds.count("check") >= 10 * 2
+    assert kinds.count("step_start") == 12 and kinds.count("step_end") == 12
+    assert kinds.count("commit") == 4 and kinds.count("check") >= 12 * 2
     assert [e.kind for e in records.events_after(store, run.id, limit=5000)][-1] == "notify"
 
 
@@ -76,7 +76,7 @@ def test_a_failed_build_is_sent_back_with_the_failure(cycle):
     run, fake, store, _ = cycle(script(build=[wrong, BUILD]))
     assert run.outcome == "accepted"
     assert names(store, run) == ["plan", "baseline", "write_tests", "red", "build", "test", "build", "test",
-                                 "architecture_review", "document", "review", "finish"]
+                                 "propose_breaks", "try_breaks", "architecture_review", "document", "review", "finish"]
     builds = [s for s in store.query("steps", {"run_id": run.id}) if s.name == "build"]
     assert [b.attempt for b in builds] == [1, 2]
     retry = fake.calls[3]["prompt"]
@@ -101,7 +101,8 @@ def test_a_builder_that_reports_a_test_no_build_can_pass_sends_it_to_the_test_wr
     run, fake, store, _ = cycle(script(write_tests=WRONG_TEST, build=[DEFECT, MENDED]))
     assert run.outcome == "accepted"
     assert names(store, run) == ["plan", "baseline", "write_tests", "red", "build", "mend_tests", "test",
-                                 "architecture_review", "document", "review", "finish"]   # no second build, no red
+                                 "propose_breaks", "try_breaks", "architecture_review", "document", "review",
+                                 "finish"]   # no second build, no red
     mend = fake.calls[3]
     assert mend["persona"].startswith("# Test writer")
     assert "test_greets expects 'hullo'; the plan says hello" in mend["prompt"]           # told what the builder found
@@ -283,10 +284,12 @@ def test_each_step_has_its_persona_and_the_reviewer_sees_only_the_result(cycle):
     run, fake, store, _ = cycle(script())
     personas = {s.name: s.persona for s in store.query("steps", {"run_id": run.id})}
     assert personas == {"plan": "planner", "baseline": None, "write_tests": "test_writer", "red": None,
-                        "build": "code_writer", "test": None, "architecture_review": "architect",
+                        "build": "code_writer", "test": None, "propose_breaks": "reviewer", "try_breaks": None,
+                        "architecture_review": "architect",
                         "document": "documenter", "review": "reviewer", "finish": None}
     assert personas["write_tests"] != personas["build"] != personas["review"]
-    by_step = dict(zip(["plan", "write_tests", "build", "architecture_review", "document", "review"], fake.calls))
+    by_step = dict(zip(["plan", "write_tests", "build", "propose_breaks", "architecture_review", "document", "review"],
+                       fake.calls))
     assert "testing specialist" in by_step["write_tests"]["persona"].lower()
     assert by_step["write_tests"]["capabilities"] == "read+edit" and by_step["review"]["capabilities"] == "read"
     review = by_step["review"]["prompt"]
@@ -338,10 +341,10 @@ def test_the_architects_notes_become_a_backlog_and_do_not_fail_the_run(cycle):
     assert (review.persona, review.passed) == ("architect", True)
     assert review.produced["suggestions"] == ["the greeting text is repeated; give it one home"]   # on the record
     assert "greeting text is repeated" in git(target, "show", f"{run.branch}:docs/backlog.md")     # in the codebase
-    architect = fake.calls[3]
+    architect = fake.calls[4]
     assert architect["capabilities"] == "read+edit" and "lisp" in architect["persona"].lower()
     assert "+def greet" in architect["prompt"] and "docs/" in architect["prompt"]      # it sees the change
-    assert "docs/backlog.md" in fake.calls[5]["prompt"]                                # and the reviewer sees the backlog
+    assert "docs/backlog.md" in fake.calls[6]["prompt"]                                # and the reviewer sees the backlog
 
 
 @pytest.mark.fr("FR-049")
@@ -486,7 +489,7 @@ def test_the_test_budget_is_for_new_tests_and_a_tidy_is_told_it_does_not_apply()
 def test_a_stopped_run_resumes_from_its_step_keeping_its_work_and_dropping_the_half_done(cycle, home):
     """Found on real runs: a usage limit stopped two runs at their last steps, after all the costly work."""
     half = {"error": "You've hit your 5-hour limit", "files": {"CHANGELOG.md": "- half writ"}}
-    run, _, store, target = cycle(script(document=half)[:5])
+    run, _, store, target = cycle(script(document=half)[:6])
     assert run.outcome == "needs-me" and run.current_step == "document"
 
     fake = FakeAgent([DOCUMENT, REVIEW])
@@ -514,7 +517,7 @@ def test_resuming_after_failed_tests_keeps_what_the_build_wrote(cycle, home):
     (checkout / "tests" / "test_hello.py").write_text(TEST)             # the operator mends the test, and commits it
     git(checkout, "add", "-A", "tests")
     git(checkout, "commit", "-q", "-m", "the operator's fix to a test")
-    fake = FakeAgent([ARCHITECT, DOCUMENT, REVIEW])
+    fake = FakeAgent([BREAKS, ARCHITECT, DOCUMENT, REVIEW])
     drive_with(fake)
     resumed = operations.resume(run.id)
 
@@ -593,7 +596,7 @@ def test_a_run_leaves_its_record_with_the_code_from_approval_to_its_end(home, ta
 @pytest.mark.fr("FR-080")
 def test_a_run_that_stops_records_why_and_leaves_half_done_work_out(cycle):
     half = {"error": "You've hit your 5-hour limit", "files": {"CHANGELOG.md": "- half writ"}}
-    run, _, _, target = cycle(script(document=half)[:5])
+    run, _, _, target = cycle(script(document=half)[:6])
     assert run.outcome == "needs-me"
     record = git(target, "show", f"{run.branch}:{record_name(run)}")
     assert "needs-me" in record and "5-hour limit" in record

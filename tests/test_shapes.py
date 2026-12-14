@@ -39,7 +39,7 @@ def test_a_changed_function_that_fits_no_shape_is_a_smell_and_reaches_the_archit
     found = shaped(record(store, run, "build"))
     assert found["smell"] and not found["passed"]
     assert "hello.py:odd_one (reads and writes)" in found["note"] and "odd_old" not in found["note"]
-    assert "hello.py:odd_one (reads and writes)" in fake.calls[3]["prompt"]          # the architect judges it
+    assert "hello.py:odd_one (reads and writes)" in fake.calls[4]["prompt"]          # the architect judges it
     assert "shapes.json" not in git(target, "ls-tree", "-r", "--name-only", run.branch).split()
 
 

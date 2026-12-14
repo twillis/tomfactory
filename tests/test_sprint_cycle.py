@@ -6,7 +6,7 @@ import pytest
 
 from factory import config, operations, run_record, workflows, engine
 from factory.store import open_store
-from tests.conftest import (ARCHITECT, BUILD, DOCUMENT, PLAN, WRITE_TESTS, aligned_round, commit_files, drive_with, git,
+from tests.conftest import (ARCHITECT, BREAKS, BUILD, DOCUMENT, PLAN, WRITE_TESTS, aligned_round, commit_files, drive_with, git,
                             planner_says, speaks, to_the_end)
 from tests.fake_agent import FakeAgent
 
@@ -17,7 +17,8 @@ RETRO = {"envelope": {"summary": "fine", "worked": ["one approval"], "did_not": 
 
 def sprint(**changes):
     """A whole sprint: one round of the dialogue that ends aligned (FR-119), then the build to the end."""
-    entries = {"write_tests": WRITE_TESTS, "build": BUILD, "architecture_review": ARCHITECT, "document": DOCUMENT,
+    entries = {"write_tests": WRITE_TESTS, "build": BUILD, "propose_breaks": BREAKS, "architecture_review": ARCHITECT,
+               "document": DOCUMENT,
                "converge": ACCEPT, "retro": RETRO}
     entries.update(changes)
     return [*aligned_round(), *(entries[n] for n in entries)]
