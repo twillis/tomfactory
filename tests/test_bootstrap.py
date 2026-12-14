@@ -30,8 +30,8 @@ def test_a_build_that_changes_a_hand_built_path_is_undone(cycle, path):
 @pytest.mark.fr("FR-166")
 def test_not_even_the_test_writer_may_change_a_hand_built_path_under_the_tests():
     settings = config.TargetConfig(hand_built=("tests/canary_script.py",))
-    assert not checks._allowed("tests", "tests/canary_script.py", settings, None)
-    assert checks._allowed("tests", "tests/test_other.py", settings, None)
+    assert checks._refused("tests", "tests/canary_script.py", settings, None) == "hand-built"
+    assert checks._refused("tests", "tests/test_other.py", settings, None) == ""
 
 
 # ---- tomfactory's own settings (FR-167) ----

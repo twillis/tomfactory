@@ -435,3 +435,31 @@ def test_new_tests_must_be_readable_before_they_count_as_failing(probe, test_fil
     assert result.passed is passes and says in result.note
     if not passes:
         assert "SyntaxError" in result.output and result.contained == {"network": False}
+
+
+# ---- a setup's whole output, standard error included, is kept where the agents can read it (FR-181) ----
+
+SAYS_THEN_EXITS = ("python -c \"import sys; print('the compiler says: no such member', file=sys.stderr);"
+                   " sys.exit({code})\"")
+LONG_THEN_FAILS = "python -c \"import sys; print('\\\\n'.join('line ' + str(i) for i in range(4000))); sys.exit(1)\""
+
+
+@pytest.mark.fr("FR-181")
+@pytest.mark.parametrize("setup, check, failed, logged", [
+    (SAYS_THEN_EXITS.format(code=1), "baseline", True, ["the compiler says: no such member"]),
+    (SAYS_THEN_EXITS.format(code=0), "baseline", False, ["the compiler says: no such member"]),
+    (LONG_THEN_FAILS, "baseline", True, ["line 0", "line 3999"]),
+    (SAYS_THEN_EXITS.format(code=1), "probe_ran", True, ["the compiler says: no such member"]),
+])
+def test_a_setups_whole_output_is_kept_in_a_log_the_note_names(probe, monkeypatch, setup, check, failed, logged):
+    monkeypatch.setattr(checks, "_probe_file", lambda ctx: "probe_it.py")
+    ran = probe({"probe_it.py": "print('probed')\n"}, check=check,
+                settings={"setup_command": setup, "probe_command": "python {path}"})
+    result, checkout = ran["result"], ran["checkout"]
+    log = (checkout.path / ".factory-logs" / "setup.log").read_text()
+    assert all(line in log for line in logged)
+    assert ".factory-logs" not in git(checkout.path, "status", "--porcelain", "--untracked-files=all")
+    assert result.passed is not failed
+    if failed:
+        assert ".factory-logs/setup.log" in result.note
+        assert len(result.output) <= checks.OUTPUT_LIMIT + 200        # the note and output are cut as before

@@ -263,11 +263,12 @@ def effort_for(step, tries, climbs_to=EFFORT_CLIMBS_TO) -> str:
 
 # ---- what happens next ----
 
-def next_step(step, result, attempts, limit, found=None, reports=()) -> Run | Wait | Ask | Replan | End:
+def next_step(step, result, attempts, limit, found=None, reports=(), *, asked) -> Run | Wait | Ask | Replan | End:
     """Given how a step went, what the run does now. The whole decision logic, in order.
 
-    `attempts` maps a step's name to how many times it has run in this run. An attempt is
-    one execution of a step, whatever caused it; no step runs more than `limit` times.
+    `attempts` maps a step's name to how many times it has run in this run; no step runs more than `limit` counted
+    attempts (FR-105). `asked` maps a step's name to how many of its questions count toward `limit` (FR-183): it
+    ends as still asking once it has asked `limit` of them, whatever its other attempts were.
     `found` is what a spike's findings said, its outcome and reason, for a step that ends the run as found.
     `reports` is the tests each earlier report of a defective test in the run named, oldest first (FR-150).
     """
@@ -275,8 +276,10 @@ def next_step(step, result, attempts, limit, found=None, reports=()) -> Run | Wa
     if result.failure == "guard":
         return End("needs-me", f"the {step.name} step changed what it may not, and the change was undone: {note}")
     if result.failure == "question":        # asked, advisory or not: a skipped question is work silently undone
-        if attempts.get(step.name, 0) >= limit:
-            return End("needs-me", f"the {step.name} step has run {limit} times and is still asking: {note}")
+        if asked.get(step.name, 0) >= limit:        # its questions count, not its rejections (FR-183)
+            return End("needs-me", f"the {step.name} step has asked {limit} questions and is still asking; its last"
+                                   f" question waits for an answer, and factory answer carries the run on from it:"
+                                   f" {note}")
         return Ask(note, measure=result.failed_check.name == "measure")
     if result.failure == "uncontained":     # first: work no check could judge never goes on unsaid
         return End("needs-me", f"the {step.name} step's work could not be judged: {result.message}")

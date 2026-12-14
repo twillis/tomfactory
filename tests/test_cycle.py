@@ -11,7 +11,7 @@ from factory import config, engine, operations, records, workflows, workspace
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
-from tests.conftest import section
+from tests.conftest import section, SOUND
 from tests.fake_agent import FakeAgent
 
 @pytest.mark.fr("FR-034")
@@ -375,9 +375,10 @@ def tidy(home, tmp_path, fake_notify, kind, entries, name="tidy-target"):
 
 @pytest.mark.fr("FR-066")
 def test_tidying_the_tests_needs_no_failing_test_and_leaves_the_code_alone(home, tmp_path, fake_notify):
-    run, fake, store, target = tidy(home, tmp_path, fake_notify, "tidy-tests", [{"envelope": PLAN}, TRIMMED, REVIEW])
+    run, fake, store, target = tidy(home, tmp_path, fake_notify, "tidy-tests",
+                                    [{"envelope": PLAN}, TRIMMED, SOUND, REVIEW])
     assert run.outcome == "accepted", run.reason
-    assert names(store, run) == ["plan", "baseline", "tidy_tests", "test", "review", "finish"]
+    assert names(store, run) == ["plan", "baseline", "tidy_tests", "test", "architecture_review", "review", "finish"]
     assert run.run_kind == "tidy-tests"
     assert "2 passed" in record(store, run, "test").produced["output"]          # down from three, all passing
     assert "test_greets_again" not in git(target, "show", f"{run.branch}:tests/test_hello.py")
@@ -389,9 +390,10 @@ def test_tidying_the_tests_needs_no_failing_test_and_leaves_the_code_alone(home,
 def test_tidying_the_code_must_leave_every_test_passing(home, tmp_path, fake_notify):
     broke = dict(TIDIED, files={"hello.py": WRONG})
     run, fake, store, target = tidy(home, tmp_path, fake_notify, "tidy-code",
-                                    [{"envelope": PLAN}, broke, TIDIED, REVIEW])
+                                    [{"envelope": PLAN}, broke, TIDIED, SOUND, REVIEW])
     assert run.outcome == "accepted", run.reason
-    assert names(store, run) == ["plan", "baseline", "tidy_code", "test", "tidy_code", "test", "review", "finish"]
+    assert names(store, run) == ["plan", "baseline", "tidy_code", "test", "tidy_code", "test", "architecture_review",
+                                 "review", "finish"]
     assert "assert 'goodbye' == 'hello'" in fake.calls[2]["prompt"]             # told what it broke
     assert "GREETING" in git(target, "show", f"{run.branch}:hello.py")
 
@@ -416,7 +418,8 @@ def test_a_tidys_long_line_is_a_smell_too(home, tmp_path, fake_notify):
     target = commit_files(operations.init_target(tmp_path / "tidy-long"), {**EXISTING, **LIMITED})
     long = dict(TIDIED, files={"hello.py": "GREETING = 'hello'  # " + "x" * 60 + "\n\n\ndef greet(name=''):\n"
                                             "    return GREETING\n"})
-    run, _ = to_the_end(target, FakeAgent([{"envelope": PLAN}, long, REVIEW]), "Tidy up", run_kind="tidy-code")
+    run, _ = to_the_end(target, FakeAgent([{"envelope": PLAN}, long, SOUND, REVIEW]), "Tidy up",
+                    run_kind="tidy-code")
     store = open_store(home)
     assert run.outcome == "accepted", run.reason
     assert [c["name"] for c in smells(record(store, run, "tidy_code"))] == ["lines_within_length"]
@@ -464,10 +467,11 @@ def test_a_review_that_rejects_a_tidy_sends_it_back_with_its_reasons(home, tmp_p
     """Found on a real run: a precise, fixable review ended a 36-minute tidy instead of guiding a second attempt."""
     reject = {"envelope": {"verdict": "reject", "reasons": ["the empty-name rule now has no test"], "ideals_broken": []}}
     run, fake, store, _ = tidy(home, tmp_path, fake_notify, "tidy-tests",
-                               [{"envelope": PLAN}, TRIMMED, reject, TRIMMED, REVIEW])
+                               [{"envelope": PLAN}, TRIMMED, SOUND, reject, TRIMMED, SOUND, REVIEW])
     assert run.outcome == "accepted", run.reason
-    assert names(store, run) == ["plan", "baseline", "tidy_tests", "test", "review", "tidy_tests", "test", "review", "finish"]
-    assert "the empty-name rule now has no test" in fake.calls[3]["prompt"]
+    assert names(store, run) == ["plan", "baseline", "tidy_tests", "test", "architecture_review", "review",
+                                 "tidy_tests", "test", "architecture_review", "review", "finish"]
+    assert "the empty-name rule now has no test" in fake.calls[4]["prompt"]
 
 
 @pytest.mark.fr("FR-065")
@@ -598,6 +602,6 @@ def test_a_run_that_stops_records_why_and_leaves_half_done_work_out(cycle):
 
 @pytest.mark.fr("FR-079")
 def test_a_tidy_leaves_its_record_too(home, tmp_path, fake_notify):
-    run, _, _, target = tidy(home, tmp_path, fake_notify, "tidy-tests", [{"envelope": PLAN}, TRIMMED, REVIEW])
+    run, _, _, target = tidy(home, tmp_path, fake_notify, "tidy-tests", [{"envelope": PLAN}, TRIMMED, SOUND, REVIEW])
     assert run.outcome == "accepted", run.reason
     assert PLAN["plan"] in git(target, "show", f"{run.branch}:{record_name(run)}")

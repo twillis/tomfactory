@@ -175,11 +175,11 @@ def _speaker(name, persona, on_pass, inputs=(), envelope=None, checks=(), **entr
 DIALOGUE = [
     _speaker("dialogue_analyst", "analyst", "dialogue_planner", envelope={}),
     # It proposes aligned with the plan and an estimate, or asks something: its own check holds it to one (FR-122).
-    _speaker("dialogue_planner", "planner", "dialogue_architect", checks=("dialogue_moves",),
+    _speaker("dialogue_planner", "planner", "dialogue_architect", checks=("dialogue_moves", "plan_edits_allowed"),
              smells=("plan_lines_within_length",),
              inputs=("draft", "similar_runs", "test_paths", "docs_paths"),
              envelope={"aligned": ("yes", "no"), "how_much": "text", "plan": "text", "estimate": "text",
-                       "declined": "list", "ideals_addressed": "list", "conflicts": "list"}),
+                       "edits": "list", "declined": "list", "ideals_addressed": "list", "conflicts": "list"}),
     _speaker("dialogue_architect", "architect", "dialogue_check", inputs=("draft", "docs_paths")),
     _speaker("dialogue_check", "reviewer", WAIT, inputs=("draft", "test_paths", "docs_paths"),
              on_approve="baseline", on_moved="recheck_plan", revise_from="dialogue_analyst"),
@@ -206,11 +206,13 @@ SPRINT_STEPS: list[Step] = [
 
 # ---- tidying: a change that must not alter behaviour, so no failing test comes first (FR-066) ----
 # The tests must pass before (baseline) and after (test). One side is held still: tidying the
-# tests may not touch the code, and tidying the code may not touch the tests.
+# tests may not touch the code, and tidying the code may not touch the tests. The architect writes docs only,
+# which no test runs and no behaviour depends on, and closes the backlog entries the tidy answers (FR-144, FR-182).
 
 def _tidy(step: Step, planning=(_plain["plan"],)) -> list[Step]:
     return [*planning, replace(_plain["baseline"], on_pass=step.name), step,
-            replace(_plain["test"], on_pass="review", on_fail=Rework(step.name)),
+            replace(_plain["test"], on_pass="architecture_review", on_fail=Rework(step.name)),
+            replace(_plain["architecture_review"], on_pass="review"),
             replace(_plain["review"], routes={"reject": Rework(step.name)}),    # a rejection guides another try
             _plain["finish"]]
 
