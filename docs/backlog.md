@@ -30,6 +30,13 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 - **Suggestion** — `tests/test_carrier.py` `test_a_checkpoint_thread_is_kept_only_while_its_run_may_go_on_from_it`: build the thread id with `carrier._thread`, not its own f-string, so the key format has one home. (S9; coupling.)
 
+## From run 20261213-234732-factory-kinks (five kinks from a target codebase's runs 224 to 240)
+
+- **Warning** — `factory/workflows.py` (hand-built) `plan`: the plain planner of change and tidy runs has no `edits` key or `plan_edits_allowed` check, so a plan without a dialogue can still give the build a hand-built file that its guard undoes (run 240's kink). (S2; FR-184.)
+- **Suggestion** — `factory/operations.py` `answer`: have `_answer_batch` and `_resume_paused` only record, and reopen-then-carry-on once in `answer`, dropping their `ended` parameter; the FR-180 reopen is written three times, and a new answer path must remember it. (S9.)
+- **Suggestion** — `factory/engine.py` (hand-built) `next_step`: the FR-183 End reason names the CLI command `factory answer`; let the pure engine say a question waits and have the run record or notification add the command, so renaming it leaves the decision layer alone. (Layers; coupling.)
+- **Suggestion** — `factory/workflows.py` (hand-built) `dialogue_planner`: give it the `hand_built` paths as an input, so it does not learn them by spending a round sent back by `plan_edits_allowed` (mind driver.py:262's scenarios fragment). (S2.)
+
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
 - **Idea** (the operator, 2026-12-12, from a list of mental models; most were found already built in) — regression to
