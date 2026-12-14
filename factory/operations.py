@@ -482,6 +482,13 @@ def resume(run_id=None) -> dict:
     store = _open()
     _catch_up(store)
     run = _find_run(store, run_id)
+    _resumable(store, run)
+    reopened, at = _reopened(store, run)
+    return _launch_at(store, reopened, at)
+
+
+def _resumable(store, run) -> None:
+    """Refuse a run that cannot be carried on, recording nothing (FR-180)."""
     if run.outcome != "needs-me":
         raise Refused(f"run {run.id} cannot be resumed: only a run that ended as needs-me can be, "
                       f"and it is {records.described(run)}")
@@ -490,6 +497,11 @@ def resume(run_id=None) -> dict:
     other = records.open_run(store)
     if other:
         raise Refused(f"run {other.id} has not ended; let it finish, or stop or abandon it, before resuming another")
+
+
+def _reopened(store, run) -> tuple:
+    """Reopen a run that ended as needs-me, at the step it stopped at, or where a moved codebase restarts it
+    (FR-125, FR-173, FR-180). Returns the reopened run and that step; it launches nothing."""
     steps = driver.workflow_of(run)
     stopped_at = next(entry for entry in steps if entry.name == run.current_step)
     if stopped_at.kind == "agent":
@@ -502,7 +514,7 @@ def resume(run_id=None) -> dict:
     run = store.get("runs", run.id)     # a restart moved its base, and so its workflow
     reopened = records.reopen(store, run.id, _state_at(run, at), at)
     run_record.write(store, reopened, Workspace.of(reopened), run_record.resumed_message(reopened, at))    # FR-094
-    return _launch_at(store, reopened, at)
+    return reopened, at
 
 
 def answer(run_id=None, text="", by="operator") -> dict:
@@ -516,22 +528,29 @@ def answer(run_id=None, text="", by="operator") -> dict:
     _catch_up(store)
     run = _find_run(store, run_id)
     waiting = dialogue.batch(store, run.id)
-    if waiting:
-        return _answer_batch(store, run, waiting, text, by)
-    asked = records.pending_question(store, run.id)
-    if asked is None and dialogue.paused(store, run.id):
-        return _resume_paused(store, run, text, by)
-    if asked is None:
+    asked = None if waiting else records.pending_question(store, run.id)
+    paused = not waiting and asked is None and dialogue.paused(store, run.id)
+    if not (waiting or asked or paused):
         now = dialogue.waiting(store, run)
         raise Refused(f"run {run.id} has no questions waiting for an answer"
                       + (f"; it is waiting for {now['says']}: {now['next']}" if now else ""))
+    ended = run.state == "ended"
+    if ended:
+        _resumable(store, run)      # resume's refusals, before any path records an answer (FR-180)
+    if waiting:
+        return _answer_batch(store, run, waiting, text, by, ended)
+    if paused:
+        return _resume_paused(store, run, text, by, ended)
     if not text.strip():
         raise Refused(f"give an answer to: {asked.question}")
     records.answer(store, asked.id, text.strip(), by)
+    if ended:
+        reopened, at = _reopened(store, run)
+        return _launch_at(store, reopened, at)
     return _launch_at(store, run, run.current_step)
 
 
-def _answer_batch(store, run, waiting, text, by) -> dict:
+def _answer_batch(store, run, waiting, text, by, ended) -> dict:
     if any(dialogue.MARK.match(line) for line in text.splitlines()):
         try:
             answers = dialogue.parse_batch(text, waiting, by)
@@ -561,6 +580,8 @@ def _answer_batch(store, run, waiting, text, by) -> dict:
     if False in more:
         run_record.write(store, run, Workspace.of(run), run_record.paused_message(store, run))
         return store.get("runs", run.id)
+    if ended:
+        run, _ = _reopened(store, run)    # a needs-me run is reopened before it carries on (FR-180)
     return _carry_on(store, run, "revise")
 
 
@@ -582,7 +603,7 @@ def note(run_id=None, text="", by="the operator") -> dict:
     return store.get("runs", run.id)
 
 
-def _resume_paused(store, run, text, by) -> dict:
+def _resume_paused(store, run, text, by, ended) -> dict:
     """A dialogue paused at its budget goes on when the asker says yes: the next round, with a fresh allowance."""
     if engine.spend_more(text) is not True:
         raise Refused(f"run {run.id}'s dialogue is paused at its budget: answer yes to spend more, agree to its"
@@ -593,6 +614,8 @@ def _resume_paused(store, run, text, by) -> dict:
                             " yes / no", number)
         records.answer(store, asked.id, "yes", by)
         records.event(store, run.id, "answered", f"round {number}: spend more, after the pause", {"round": number})
+    if ended:
+        run, _ = _reopened(store, run)    # a needs-me run is reopened before it carries on (FR-180)
     return _carry_on(store, run, "revise")
 
 

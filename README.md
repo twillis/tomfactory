@@ -175,8 +175,10 @@ third different defect in one run's tests is for you to look at. A codebase can 
 
 No step runs more than three times in one run (you can change the number per request). What counts is the
 step's own work: a run that asked a question you answered does not count, and sending a plan back gives
-the planner its attempts again. A question the lead answered still counts, so a step that only asks still ends.
-When a step has used its attempts, the run ends as **needs-me** and tells you what failed.
+the planner its attempts again. A step that asks ends once it has asked three questions, counted the same
+way: one the lead answered still counts, so a step that only asks still ends, and its rejections do not count
+toward this (FR-183). When a step has used its attempts or its questions, the run ends as **needs-me** and tells
+you what failed; a question still waiting is named, and `factory answer` carries the run on from it (FR-180).
 
 ### How a run ends
 
@@ -539,7 +541,8 @@ factory request "Give the greeting text one home." --target ../my-app --kind tid
 
 A tidy run goes: plan, your approval, the existing tests (which must pass), the tidy step
 (`tidy_tests` or `tidy_code`),
-the tests again (which must still pass), review. One side is held still: tidying the tests
+the tests again (which must still pass), the architect (docs only; it closes the backlog entries the tidy
+answers, FR-144), review. One side is held still: tidying the tests
 may not touch the code, and tidying the code may not touch the tests. The architect's
 backlog is the natural source of tidy requests.
 
@@ -850,6 +853,9 @@ gives the check's message, shortened, as before.
 test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml"
 test_report = "test-report.xml"     # and add it to .gitignore
 ```
+
+A failed setup's whole output, standard error included, is in `.factory-logs/setup.log` in the checkout,
+which the agents read as they read the test report (FR-181).
 
 ### When an agent has a question
 

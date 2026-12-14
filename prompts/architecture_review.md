@@ -62,6 +62,7 @@ In your reply's JSON object:
 ## The tests before the build
 
 What the new tests said when they were first run, before anything was built:
+Empty on a tidy: a tidy changes no behaviour, so no test fails first, by design.
 
 ```text
 {{red_output}}
