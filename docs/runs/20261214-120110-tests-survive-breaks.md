@@ -163,500 +163,222 @@ The plan check:
 - A note for the planner: Verified by reading factory/config.py:190-197: the canary's new red_command has {paths} as a word of its own and test_report is set, so _check_red_command accepts it.
 - A note for the planner: Setting red_command on the canary also changes its red step: it now runs only the run's test files (tests/test_hello.py) instead of the default test_command; that file fails before the build (greet is not defined), so red should still pass, and the existing known-good test confirms it when it runs the canary.
 
-The planner proposed plan version 1; it was agreed, and approved.
+The planner proposed plan version 1; it was approved, then found stale against the codebase: README.md already has the two new steps: Step 1 (e4fea99, merged in f28217b) added `propose_breaks` and `try_breaks` as rows 7 and 8 of the step table (README.md:124-125) and renumbered the rest to 12. Step 2 still tells the builder to add the two rows after `test`, which would add them twice. The plan must drop that task.; README.md:112 still says a run 'goes through ten steps. Six are done by an agent … Four are done by plain code', but the table now lists 12 steps: seven by an agent and five by code. Step 1 left this sentence, and no Step 2 task fixes it, yet the plan says every document this change makes out of date is given to a step. The plan must give the builder the job of correcting this sentence in place of the README rows..
 
-## The approved plan (version 1)
+### Round 6
+
+The analyst:
+
+- nothing to raise
+
+The planner (aligned: yes; how much dialogue this needs: Little: the operator has ruled on the shape, on what a survivor means, on who builds what and (Q699, 2026-12-14) on the break-time fix. Step 1 is now on main, so this round only brings Step 2 in line with what main holds.):
+
+- nothing to raise
+
+The architect:
+
+- Blocking: tests/test_breaks.py, Step 2's prompt test: prompts/converge.md:65 already holds 'It is not unbuilt work' (the acceptance-scenarios paragraph), so the converge assertion still passes with the new sentence missing, the FR-177 weakness this run exists to catch, and the plan's 'these phrases appear only in the required wording' is false; assert 'It is not unbuilt work, and it does not change the verdict' (or another phrase found only in the new sentence) instead.
+- A note for the planner: specs/001-near-loop-factory/plan.md:35 still says 'Ten steps, six personas, twelve modules'; add correcting the step count to the builder's existing plan.md task (personas stay six, since propose_breaks uses the reviewer), or the plan's 'every document this change makes out of date is given to a step' is wrong again in the way the README sentence was.
+- A note for the planner: prompts/converge.md: its '## Smells' section runs on into 'Only unbuilt work can be sent back' and 'Then give one verdict' with no heading between, so 'at the end of its Smells section' is ambiguous; put the new sentence right after the line-71 paragraph about line length, before 'Only unbuilt work can be sent back'.
+- A note for the planner: Verified by reading README.md:112-129: the table has 12 steps, 7 by an agent and 5 by code, so the plan's corrected sentence is right and is the only stale step count in the README.
+- A note for the planner: Verified: the backlog entry the plan closes is quoted word for word (docs/backlog.md:63), and none of the new tidies is already in the backlog.
+- A note for the planner: For the architect's backlog after the build, not this run: review.md:38 and converge.md:71 hold the same Smells paragraph, and this run adds a near-copy to each again; if a third smell sentence comes, give the shared smell wording one home (a prompt fragment both include).
+
+The plan check:
+
+- Blocking: README.md:997, the 'A real run takes minutes' bullet, says 'Each agent step is a real session … Six of them', but with `propose_breaks` there are seven agent steps. The plan says every document this change makes out of date is given to a step ('Left for the operator at merge: None'), so leaving this line contradicts the plan itself, the same way README.md:112 did in version 1. Fix: in the builder's README.md task, also change 'Six of them' to 'Seven of them' at line 997.
+- A note for the planner: Verified by reading README.md:115-129: the step table has 12 rows: seven agent steps (plan, write_tests, build, propose_breaks, architecture_review, document, review) and five code steps (baseline, red, test, try_breaks, finish). So the plan's new wording 'twelve steps. Seven … Five' at lines 112-113 is right.
+- A note for the planner: Verified by reading the prompts: `{{test_output}}` is at prompts/review.md:27 and prompts/converge.md:24, and their `## Smells` sections are at review.md:36 and converge.md:69, so the planned insertions have the anchors the plan names.
+- A note for the planner: specs/001-near-loop-factory/plan.md:35 ('Scale/Scope: … Ten steps, six personas, twelve modules') counts steps too. It was already behind before this run (the sprint and dialogue steps), so the builder may update it alongside the plan's line-212 edit, or the plan can leave it.
+- A note for the planner: README.md:1015-1021 ('Adding a step') shows a new step after `test` with on_pass='document', which was already behind before this run because it skips architecture_review. It is outside what this change must fix, so it is a backlog note for the architect at most.
+
+### Round 7
+
+The analyst:
+
+- nothing to raise
+
+The planner (aligned: yes; how much dialogue this needs: Little: the operator has ruled on the shape, on what a survivor means, on who builds what and (Q699, 2026-12-14) on the break-time fix, and Step 1 is on main, so round 7 only takes round 6's points about the assertion phrase in converge.md, where its new sentence goes, and the step counts in two documents.):
+
+- nothing to raise
+
+The architect:
+
+- nothing to raise
+
+The plan check:
+
+- A note for the planner: specs/001-near-loop-factory/contracts/workflow.md: its inputs table (lines 196-204) has a row for review but none for converge, so 'add breaks_found to the inputs of review and converge in its inputs table' cannot be done as worded; tell the builder to add it to review's row (line 204) and also to define breaks_found in the input list above it (lines 178-194, after test_output), which the plan does not mention.
+- A note for the planner: contracts/workflow.md:41: adding the two rows after test also means changing test's on_pass from `architecture_review` to `propose_breaks` and renumbering rows 7-10 to 9-12; the spec kit table's '6–10' and '11–12' ranges (lines 72-73) need the same treatment. Say so in the builder's task so the table does not show test leading straight to architecture_review next to the new rows.
+- A note for the planner: Verified by reading prompts/: none of '{{breaks_found}}', 'still passes under the break the factory made', 'It is not a reason to reject' or 'It is not unbuilt work, and it does not change the verdict' occurs today (converge.md:65 holds only 'It is not unbuilt work:'), so each row of the prompt test fails before the build and passes only with its required sentence.
+- A note for the planner: Verified by reading prompts/review.md and prompts/converge.md: the test output sections end before line 30 (review) and line 27 (converge); the Smells paragraphs are at review.md:38 and converge.md:71; 'Only unbuilt work can be sent back' is at converge.md:73 and '## Acceptance scenarios' at review.md:40. So both insertion points the plan names exist and cannot be mistaken for anything else.
+- A note for the planner: Verified by search: 'ten steps' (README.md:112), 'Six of them' (README.md:997) and 'Ten steps' (plan.md:35) are the only stale step counts in the *.md files. quickstart.md:207's stage table records a past run, so it is not out of date.
+
+The planner proposed plan version 2; it was agreed, and approved.
+
+Re-checked against the codebase at f28217bff9, which had moved: stale; found: README.md already has the two new steps: Step 1 (e4fea99, merged in f28217b) added `propose_breaks` and `try_breaks` as rows 7 and 8 of the step table (README.md:124-125) and renumbered the rest to 12. Step 2 still tells the builder to add the two rows after `test`, which would add them twice. The plan must drop that task.; README.md:112 still says a run 'goes through ten steps. Six are done by an agent … Four are done by plain code', but the table now lists 12 steps: seven by an agent and five by code. Step 1 left this sentence, and no Step 2 task fixes it, yet the plan says every document this change makes out of date is given to a step. The plan must give the builder the job of correcting this sentence in place of the README rows..
+
+## The approved plan (version 2)
 
 #### FR-185: break what each new test claims, and record the tests that survive
 
 ##### Rulings applied
 
 - **The operator, 2026-12-03, after run 202** (`docs/backlog.md`, the idea "a mechanical answer to FR-177's question: after the build, the factory breaks the behaviour a new test claims to prove …"): after the build, the factory breaks what each new test claims to prove.
-- **The operator, 2026-12-14** (this run's ask; it will be in the run's record under `docs/runs/`):
-  - **"A".** A test that survives its break is recorded as a smell and does not send work back yet. This applies everywhere:
-    - the step that proposes breaks is advisory;
-    - the step that tries them has only a smell;
-    - the review is told a survivor is not a reason to reject;
-    - converge is told it is not unbuilt work.
-  - **Who builds it.** The factory builds this as a run, and the orchestrator makes its hand-built parts on main before approval (Step 1).
+- **The operator, 2026-12-14** (this run's ask, recorded in `docs/runs/20261214-120110-tests-survive-breaks.md`):
+  - **"A".** A test that survives its break is recorded as a smell and does not send work back yet. This holds everywhere: `propose_breaks` is advisory, `try_breaks` has only a smell, the review is told a survivor is not a reason to reject, and converge is told it is not unbuilt work and does not change the verdict (Step 2 below carries the last two).
+  - **Who builds it.** The factory builds this as a run, and the orchestrator made the hand-built parts on main before approval (Step 1, done).
   - **The shape.** An agent proposes the breaks and the factory verifies them, so no mutation tool is needed.
-- **The operator, 2026-12-14, answering Q699 in this dialogue (round 3):** "a: take the plan check's fix as written". `tests_caught_breaks` reads the clock once (`since = time.time_ns()`) and passes it to `_tried`. Each break's file gets the modification time `max(since, before.st_mtime_ns) + number * A_SECOND`, and the original's times are put back after `undo()`. A second pass through `test` therefore never reuses an earlier pass's break time.
+- **The operator, 2026-12-14, answering Q699 in this dialogue (round 3):** "a: take the plan check's fix as written". Each break's file gets `max(since, before.st_mtime_ns) + number * A_SECOND`, and the original's times are put back after `undo()`. This is on main in Step 1.
 - **FR-107:** a smell is measured on work that passed and is reported. It never fails the step.
 - **FR-152 and FR-176:** the run's test files are run alone with `red_command`, and the JUnit report names each test.
-- **FR-184:** no hand-built file is in `edits`. Edits to hand-built files are written below as code.
+- **FR-184:** no hand-built file is in `edits`.
 
 ##### Who it is for
 
-The operator, reading a run's final review and record. Today a test that would still pass with its behaviour broken is found only by reading (runs 202, 203, 223 and 241). After this change, the record says:
+The operator, reading a run's final review and record. Today a test that would still pass with its behaviour broken is found only by reading (runs 202, 203, 223 and 241). After this change, the record and the final review say:
 - which new tests survived a concrete break, and what the break was;
 - which new tests were given no break that proved anything.
 
 ##### How the work is split
 
-**Step 1: one commit on main before approval, made by the orchestrator for the operator's review.**
+**Step 1 is done.** The orchestrator made it by hand on main in e4fea99 ("Run 242's Step 1 by hand: break what each new test claims, and record a test that survives (FR-185)"), merged in f28217b. Approval restarts the run from main's head (FR-125), so the build starts with all of the following in place:
+- `factory/engine.py`: `BREAKS_FROM = "propose_breaks"`.
+- `factory/checks.py`:
+  - `run_files` and `_latest_step`, each the one home for a lookup that was repeated;
+  - the smell `tests_caught_breaks` (`BREAKS_CHECK`), with `_needing_breaks`, `_proposed_breaks`, `_tried`, `_unusable`, `_judged_break` and `_breaks_said`.
+- `factory/workflows.py`:
+  - `test` → `propose_breaks` (agent, reviewer persona, advisory, read-only, may not ask, envelope `{"breaks": "list"}`) → `try_breaks` (code, smell `tests_caught_breaks`) → `architecture_review`, in `STEPS`, `SPEC_KIT_STEPS` and `SPRINT_STEPS`;
+  - `breaks_found` among the inputs of `review` and `converge`;
+  - both steps in `STAGE_GROUPS["reviewing"]`;
+  - tidies and spikes unchanged.
+- `factory/inputs.py`: `_checks_named`, shared by `_failing_tests`, `_readability` and the new input `breaks_found`. With no check note, `breaks_found` returns "No break was tried …".
+- `factory/known_good.py`: the canary names a red command and a report, ignores the report, and scripts a break of `'hello'` for `test_greets`.
+- `prompts/propose_breaks.md`: the breaker's prompt.
+- `tests/test_breaks.py`: Step 1's FR-185 tests of the check, the input and the wiring.
+- `tests/conftest.py` and the scripted runs that the new agent step adds a reply to.
+- The README's step table: rows 7 (`propose_breaks`) and 8 (`try_breaks`), with the later rows renumbered up to 12.
 
-The orchestrator:
-1. writes Step 1's FR-185 tests first;
-2. runs them on main, sees them fail (S8) and quotes the failures in the commit message;
-3. runs the whole suite before committing: the 1,051 tests and the new ones must all pass.
+What Step 1 holds is on main and is not repeated here as code. The build reads it there.
 
-Approval then restarts the run from main's head (FR-125).
-
-The commit holds:
-- the hand-built edits below: `factory/engine.py`, `factory/checks.py`, `factory/workflows.py` and `factory/known_good.py`;
-- what those edits need elsewhere to keep main's factory and suite working:
-  - `factory/inputs.py`'s new input `breaks_found` (`driver.validate` refuses a step input that is not defined), and one helper it shares with two existing inputs;
-  - `prompts/propose_breaks.md` (`validate` requires a prompt for each agent step);
-  - `tests/conftest.py` and the scripted runs listed under "Suite ripple";
-- `tests/test_breaks.py`, with the tests of the check, the input and the wiring.
-
-**Step 2: the build, test-first.**
-- The prompts of the two final reviews.
-- FR-185 in the spec, and the documents that list the step order.
-- The CHANGELOG, written by the documenter.
-- The backlog, changed by the architect only.
+**Step 2, the build (test-first), is what is left:**
+- the prompts of the two final reviews;
+- FR-185 in the spec, and the documents that list the step order or count the steps;
+- the CHANGELOG, written by the documenter;
+- the backlog, changed by the architect only.
 
 No step changes a hand-built file.
 
-##### Step 1: the hand-built edits, as code
+##### Where the design differs from what it carries over (as built in Step 1)
 
-###### `factory/engine.py`
-
-After `ALREADY_TRUE_FROM`, add:
-```python
-BREAKS_FROM = "propose_breaks"   # the step whose reply proposes, in `breaks`, an edit each new test should fail under
-```
-
-###### `factory/checks.py`
-
-Take `BREAKS_FROM` from `factory.engine` in the existing import. Add `import os` and `import time` (neither is imported today).
-
-**One home for "the files the run changed".** `run_test_files` becomes:
-```python
-def run_files(checkout) -> list[str]:
-    """The files the run has added or changed, and not deleted, since it started."""
-    return sorted(name for name in checkout.touched_since_base() if (checkout.path / name).is_file())
-
-
-def run_test_files(checkout, settings) -> list[str]:
-    """The files under the test paths the run has added or changed, and not deleted, since it started."""
-    return [name for name in run_files(checkout) if under(name, settings.test_paths)]
-```
-
-**One home for "the latest step of this name in this run".** `_known_before` then uses it:
-```python
-def _latest_step(ctx, name):
-    """The latest step of this name in this run, or None."""
-    if ctx.store is None or ctx.run is None:
-        return None
-    return next(iter(ctx.store.query("steps", {"run_id": ctx.run.id, "name": name}, order="-id", limit=1)), None)
-
-
-def _known_before(ctx) -> set | None:
-    """The tests the run's baseline named, as `baseline` kept them, or None where it kept none."""
-    step = _latest_step(ctx, KNOWN_TESTS_FROM)
-    checks = step.checks if step is not None else None
-    found = next((check["known"] for check in checks or [] if check.get("known") is not None), None)
-    return set(found) if found is not None else None
-```
-
-**A new section after `tests_pass`:**
-```python
-# ---- breaks: would each new test fail if what it claims were broken? (FR-185) ----
-
-BREAKS_CHECK = "tests_caught_breaks"     # its note is what the final reviews are told (inputs.breaks_found)
-BREAK_KEYS = ("file", "find", "replace", "test")    # what a break names; `why` is for the person who reads it
-BREAK_SHOWN = 80                                    # how much of a break's text a note shows
-A_SECOND = 1_000_000_000                           # in nanoseconds
-
-
-@register(BREAKS_CHECK)
-def tests_caught_breaks(ctx) -> CheckResult:
-    """Each break the run's breaker proposed is made in turn, the run's test files run alone with the codebase's red
-    command, and the checkout put back at its last commit before the next (FR-185). A smell (FR-107): found when a
-    test held under its break, a break proved nothing, a new test was given no break that did, or none was caught.
-    The operator's "A", 2026-12-14: measured before it may send work back."""
-    settings = ctx.target_config
-    if not (settings.red_command and settings.test_report):
-        return CheckResult(True, "breaks are not tried on this codebase: it names no red_command and test_report")
-    if ctx.checkout.dirty():        # only a break left by a factory that stopped mid-way can be here: `test` committed
-        ctx.checkout.undo()
-        return CheckResult(False, "the breaks were not tried: the checkout held changes its last commit does not;"
-                                  " they were put back")
-    needing = _needing_breaks(ctx)      # read from the test step's report, before a break replaces it
-    proposed = _proposed_breaks(ctx)
-    if not proposed and needing == []:
-        return CheckResult(True, "no break was proposed, and none was needed: the test writer named every new test"
-                                 " in already_true")
-    if not proposed:
-        return CheckResult(False, "no break was proposed, so no new test was tried")
-    code = [name for name in run_files(ctx.checkout) if not under(name, settings.test_paths)]
-    since = time.time_ns()      # later than any break an earlier pass through `test` made (Q699, 2026-12-14)
-    try:
-        tried = [(entry, *_tried(ctx, entry, code, since, number))
-                 for number, entry in enumerate(proposed, start=1)]
-    except sandbox.Unavailable as refused:     # a smell is not guarded by the driver as a check is
-        return CheckResult(False, f"the breaks were not tried: the tests could not be contained: {refused}")
-    made = [entry["test"] for entry, how, _ in tried if how != "unproven"]     # a break that proved nothing tried none
-    unbroken = _unnamed(needing, made) if needing is not None else []
-    return _breaks_said(tried, unbroken, needing)
-
-
-def _needing_breaks(ctx) -> list[str] | None:
-    """The new tests that should each be given a break: those the test step's report names and the baseline did not,
-    less those the test writer named in already_true (FR-176). None where either report is missing."""
-    known, cases = _known_before(ctx), _cases(ctx)
-    if known is None or cases is None:
-        return None
-    new = [test for test, _ in cases if _short(test) not in known]
-    return _unnamed(new, _already_true(ctx))
-
-
-def _proposed_breaks(ctx) -> list:
-    """What the latest reply of the run's breaker proposed in `breaks` (FR-185); [] where it proposed no list."""
-    step = _latest_step(ctx, BREAKS_FROM)
-    said = step.produced if step is not None and isinstance(step.produced, dict) else {}
-    breaks = said.get("breaks")
-    return breaks if isinstance(breaks, list) else []
-
-
-def _tried(ctx, entry, code, since, number) -> tuple[str, str]:
-    """One break, made, judged and put back: ("caught" | "survived" | "unproven", why it proved nothing).
-
-    Each break gets a modification time of its own, later than `since` and than the file's own, and the file gets
-    its original one back. So a language that caches compiled files by time and size (Python does, to the second)
-    never runs an earlier break's code, from this pass through `test` or an earlier one."""
-    unusable = _unusable(ctx, entry, code)
-    if unusable:
-        return "unproven", unusable
-    file = ctx.checkout.path / entry["file"]
-    before = file.stat()
-    broken = file.read_bytes().replace(entry["find"].encode(), entry["replace"].encode())
-    its_time = max(since, before.st_mtime_ns) + number * A_SECOND
-    try:
-        file.write_bytes(broken)
-        os.utime(file, ns=(before.st_atime_ns, its_time))
-        return _judged_break(ctx, entry["test"])
-    finally:
-        ctx.checkout.undo()     # from the commit `test` made, not from memory: a factory that stops here loses nothing
-        os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
-
-
-def _unusable(ctx, entry, code) -> str:
-    """Why a proposed break cannot be made as given; "" when it can (FR-185). `code`: the run's changed files outside
-    its tests, as breaking a test file proves nothing about the code."""
-    named = isinstance(entry, dict) and all(isinstance(entry.get(key), str) for key in BREAK_KEYS)
-    if not named or not all(entry[key].strip() for key in ("file", "find", "test")):
-        return "it does not name a file, the text to find, its replacement and a test"
-    if entry["file"] not in code:
-        return f"{entry['file']} is not a file the run changed outside its tests"
-    found = (ctx.checkout.path / entry["file"]).read_bytes().count(entry["find"].encode())
-    if found != 1:
-        return f"the text to find is in {entry['file']} {found} times, not once"
-    if entry["find"] == entry["replace"]:
-        return "its replacement is the text it finds, so it breaks nothing"
-    return ""
-
-
-def _judged_break(ctx, test) -> tuple[str, str]:
-    """The run's test files run alone with a break made, and how the test it names went: caught when a case the
-    name covers failed, erred or was skipped; survived when every one held (FR-185).
-
-    Each run deletes and replaces the test step's report, so after `try_breaks` the report on disk is the last
-    break's, not `test`'s. Nothing after `test` reads it today; a step that does must not rely on it."""
-    paths = run_test_files(ctx.checkout, ctx.target_config)
-    ran = _tests_judged(ctx, lambda code: (True, ""), config.red_argv(ctx.target_config, paths))
-    if not ran.passed:      # its setup failed, or it did not finish in time
-        return "unproven", ran.note.splitlines()[0]
-    cases = _cases(ctx)
-    if cases is None:
-        return "unproven", "the tests wrote no report the factory can read"
-    covered = [held for case, held in cases if not _unnamed([case], [test])]
-    if not covered:
-        return "unproven", "the test report names no such test"
-    return ("survived", "") if all(covered) else ("caught", "")
-
-
-def _breaks_said(tried, unbroken, needing) -> CheckResult:
-    """What a person reads of the breaks:
-    - how many were caught;
-    - each test that survived, with the break that left it standing;
-    - each break that proved nothing, and why;
-    - each new test given no break that proved anything.
-
-    It passes when none survived, every break proved something, every new test was given one, and one was caught or
-    none was needed (FR-185)."""
-    def named(entry):
-        return f"{entry.get('test')} in {entry.get('file')}" if isinstance(entry, dict) else repr(entry)[:BREAK_SHOWN]
-
-    def broken(entry):
-        return f"{entry['find'][:BREAK_SHOWN]!r} -> {entry['replace'][:BREAK_SHOWN]!r}"
-
-    survived = [f"{named(entry)}, broken by {broken(entry)} ({entry.get('why') or 'no reason given'})"
-                for entry, how, _ in tried if how == "survived"]
-    unproven = [f"{named(entry)} ({why})" for entry, how, why in tried if how == "unproven"]
-    caught = sum(how == "caught" for _, how, _ in tried)
-    said = [f"{len(tried)} breaks tried: {caught} caught, {len(survived)} survived, {len(unproven)} proved nothing"]
-    if survived:
-        said.append("these tests still pass with what they claim broken: " + "; ".join(survived))
-    if unproven:
-        said.append("these breaks proved nothing: " + "; ".join(unproven))
-    if unbroken:
-        said.append("these new tests were given no break that proved anything: "
-                    + ", ".join(unbroken[:FAILING_KEPT]))
-    passed = not survived and not unproven and not unbroken and (caught > 0 or needing == [])
-    return CheckResult(passed, ". ".join(said))
-```
-
-The result has `contained=None` and no `output`, so `driver.produced` gives `try_breaks` an empty record. `_test_output` keeps showing the `test` step's output.
-
-###### `factory/workflows.py`
-
-In `STEPS`, `test` now leads to `on_pass="propose_breaks"`; the rest of its entry is unchanged. After it, add:
-```python
-    # Would each new test fail if what it claims were broken? A reviewer proposes one break of the run's own lines
-    # for each; the factory makes them one at a time and puts the checkout back after each (FR-185). Advice, never a
-    # gate: a test that survives its break is a smell, told to the final reviews (the operator's "A", 2026-12-14).
-    Step("propose_breaks", "agent", persona="reviewer", on_pass="try_breaks", advisory=True, may_ask=False,
-         inputs=("request", "plan", "diff", "test_files"),
-         envelope={"breaks": "list"}),
-    Step("try_breaks", "code", on_pass="architecture_review", smells=("tests_caught_breaks",)),
-```
-
-The other changes:
-- `review`'s inputs gain `"breaks_found"` after `"test_output"`. So do `converge`'s, in `SPEC_KIT_STEPS`, which the sprint takes through `_converge`.
-- In `SPEC_KIT_STEPS` and `SPRINT_STEPS`, put `_plain["propose_breaks"], _plain["try_breaks"]` right after `_plain["test"]`.
-- Tidies and spikes do not change. `_tidy` already sets `test`'s `on_pass="architecture_review"`, and spikes have no `test` step (ask, point 4). A tidy's review is told "No break was tried …".
-- In `STAGE_GROUPS["reviewing"]`, add `"propose_breaks", "try_breaks"`.
-
-###### `factory/inputs.py` (Step 1, because `validate` needs it)
-
-**One home for "each check of these names in the run's finished steps".** Three inputs read it: `_failing_tests`, `_readability` and the new `_breaks_found`. Add:
-```python
-def _checks_named(src, names):
-    """Each check of these names in the run's finished steps, oldest first, with the step that ran it."""
-    return [(s, c) for s in src.finished for c in s.checks or [] if c["name"] in names]
-```
-- `_failing_tests`: `ran = _checks_named(src, checks.TEST_RUNS)`.
-- `_readability`: `latest = {(s.name, c["name"]): c for s, c in _checks_named(src, ("readable", "shapes"))}`.
-
-What each of them returns does not change.
-
-Add this function, and add `"breaks_found": _breaks_found` to `INPUTS`:
-```python
-def _breaks_found(src):
-    """What the factory found when it broke what each new test claims (FR-185): the latest note of its check."""
-    found = _checks_named(src, (checks.BREAKS_CHECK,))
-    return found[-1][1]["note"] if found else ("No break was tried: this run added no tests, or this codebase names"
-                                                " no red_command.")
-```
-
-###### `factory/known_good.py`
-
-In `SCRIPT`, add the breaker's reply after the build's:
-```python
-    {"envelope": {"breaks": [{"file": "hello.py", "find": "'hello'", "replace": "'goodbye'", "test": "test_greets",
-                              "why": "greet would return another word"}]}},
-```
-
-In `DRIVER`, line 150's expression gains two chained `.replace` calls, and line 151's single `write_text` is kept. The canary's codebase then names a red command and a report, and ignores the report. `DRIVER` is an ordinary (not raw) triple-quoted string passed to `python -c`, so the newline is written with a doubled backslash in the source of `known_good.py`, and the driver script receives `\n`:
-```python
-settings = ((target / ".factory.toml").read_text()
-            .replace('cycle = "auto"', 'cycle = "sprint"')
-            .replace('red_command = ""',
-                     'red_command = "python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml {paths}"')
-            .replace('test_report = ""', 'test_report = "test-report.xml"'))
-(target / ".factory.toml").write_text(settings)
-with open(target / ".gitignore", "a") as ignored:
-    ignored.write("test-report.xml\\n")
-```
-The existing `commit -qam` commits both files. With this, the canary tries a real break: `'hello'` occurs once in `hello.py`, and `test_greets` fails under it. The canary's own `test_command` writes no report, so the canary never measures which tests were given no break. It only shows that a break is made and caught.
-
-###### `prompts/propose_breaks.md` (new; Step 1 creates it because `validate` requires it)
-
-Its heading is "Task: break what each new test claims". It holds sections for `{{request}}`, `{{plan}}`, `{{diff}}` and `{{test_files}}`, and says:
-- **The edit.** For each test the run added in those files, propose one small edit to a file the run changed outside its tests. The edit breaks exactly the behaviour that test claims to prove, so the test should fail. Where the behaviour lives in a prompt's required wording, break the wording.
-- **Keep it small.** Prefer the smallest edit that keeps the code loading: invert a condition, change a returned value, drop a refusal's branch, or move a bound by one. An edit that stops every test proves nothing about one.
-- **`find`** must occur exactly once in that file as it is now. Include enough of the surrounding text to make it unique. `replace` may be empty.
-- **`test`** is the test's id as the JUnit report names it. For pytest that is `tests.test_x::test_y`, or just `test_y`. A name without its parameters covers every case of a parametrised test.
-- **No break** for a test the test writer named in `already_true`: it pins behaviour the run did not change. Every other new test gets one; the factory names any that does not, and any whose break proved nothing.
-- **Change no file and run nothing.** The factory makes each break, runs the tests and puts the checkout back.
-- **The reply** is `breaks`: a list of objects, each `{"file", "find", "replace", "test", "why"}`.
-
-###### Where Step 1 differs from what it carries over
-
-- **From `_run_alone`.** It uses the same command (`config.red_argv` over `run_test_files`) and the same `_tests_judged`, with the setup run before each break as there. The differences:
-  - The exit code judges nothing, because a break is meant to make tests fail.
-  - Only the test the break names is read, not every new test.
-  - Each run replaces the `test` step's report on disk. This is said in `_judged_break`'s docstring and in FR-185.
-- **From `_holding`.** The same "new = named by the report and not by the baseline" rule. It is read from the `test` step's report instead of red's, and is not filtered to tests that held.
+- **From `_run_alone`.** It uses the same command (`config.red_argv` over `run_test_files`) and the same `_tests_judged`, with the setup run before each break. The differences:
+  - the exit code judges nothing, because a break is meant to make tests fail;
+  - only the test the break names is read;
+  - each run replaces the `test` step's report on disk. `_judged_break`'s docstring says so, and FR-185 will say so.
+- **From `_holding`.** It uses the same "new = named by the report and not by the baseline" rule, but reads the `test` step's report, not red's, and does not filter to tests that held.
 - **From `_already_true`.** Proposals are read the same way, but only from the latest attempt (`_latest_step`), because the step runs once per pass through `test`.
-- **From `_unnamed`.** Reused to match the named test as red matches `already_true`. A break is caught if any case it covers fails. It survived only if every case held. A test counts as given a break only by a break that was made (caught or survived).
-- **From `_cases`.** It counts a skipped case as not held, so a test skipped under its break counts as caught. This is left as a tidy (backlog, below).
-
-###### Suite ripple (Step 1; the orchestrator confirms it by running the whole suite)
-
-An agent step after `test` adds one reply to every scripted change, sprint and spec kit run.
-- `tests/conftest.py`:
-  - add `BREAKS = {"envelope": {"breaks": []}}`;
-  - `script()` places it after `build`;
-  - `ORDER` gains `"propose_breaks", "try_breaks"` after `"test"`.
-  - With an empty list, scripted runs start no extra pytest. Their `try_breaks` reports a smell, found or passed, and neither ends a run.
-- The hand-written lists that pass `test`:
-  - `tests/test_dialogue.py`: `BUILD_TO_THE_END`;
-  - `tests/test_model_grades.py`: two lists;
-  - `tests/test_overrides.py`: two lists;
-  - `tests/test_questions.py`: `AFTER_BUILD`;
-  - `tests/test_speckit.py`: `kit_script`, and the lists at its two rework tests;
-  - `tests/test_sprint_cycle.py`: its entries;
-  - `tests/test_cycle.py`: the list beginning `[ARCHITECT, DOCUMENT, REVIEW]`, and its own build reply's run;
-  - `tests/test_retro.py`.
-- `tests/test_workflow.py`:
-  - the `STEPS` path gains `"propose_breaks", "try_breaks"` after `"test"`;
-  - the advisory steps become `["propose_breaks", "architecture_review"]`.
-- Any other failure the whole suite shows is fixed the same way, never by weakening a test.
-
-###### Step 1's tests: `tests/test_breaks.py` (FR-185), written and seen failing first
-
-The fixture follows `tests/test_narrow_red.py`'s `red`, with a real checkout and a real pytest:
-- `NARROWED` red settings (`test_report = "red-report.xml"`);
-- committed before the run:
-  - `other.py`;
-  - a `.gitignore` holding `config.DEFAULT_GITIGNORE` plus `red-report.xml`, as the codebases the check runs on ignore their report. Without it, a report left by the fixture would make the checkout dirty.
-- the run writes `calc.py` (`def double(x):\n    return x * 2\n`) and `tests/test_calc.py`, then commits them, as `test` does. The tests are `test_doubles` (`double(2) == 4`) and `test_gives_an_int` (`isinstance(double(2), int)`);
-- a fake store, shaped like `WrittenBy`, returns a `propose_breaks` row whose `produced` is `{"breaks": [...]}`.
-  - It returns `[]` for a step name it has no rows for (`baseline` by default, `write_tests`). It does not index `self.steps[name]` as `WrittenBy` does.
-  - With no `baseline` row, `needing` is None.
-
-**1. One parametrised table, one break per row.** Each row gives what the note says and whether the smell passed. The test also asserts that `calc.py`'s bytes and modification time are as committed afterwards.
-
-| break | says |
-|---|---|
-| `x * 2` -> `x * 3`, `test_doubles` | `1 caught`; passed |
-| `x * 2` -> `x * 3`, `test_gives_an_int` | survived; names the test, `x * 2`, `x * 3` and its why; found |
-| `"break it"` (not an object) | does not name a file…; found |
-| no `replace` key | does not name a file…; found |
-| file `tests/test_calc.py` | not a file the run changed outside its tests; found |
-| file `other.py` (committed before the run) | not a file the run changed outside its tests; found |
-| find `x` (twice) | 2 times, not once; found |
-| find `triple` | 0 times, not once; found |
-| replace equal to find | breaks nothing; found |
-| test `test_no_such` | names no such test; found |
-
-**2. Two same-size breaks in one reply on `test_doubles`:** `x * 2` -> `x * 3`, then `x * 2` -> `x + 2`. The note says `1 caught, 1 survived`, and `calc.py`'s bytes and modification time are as before. This pins that each break is run on its own code, not a cached earlier one. Its docstring says the test cannot always catch a missing fix: without the `os.utime` lines it fails only when both writes land in the same second, which is likely but not certain.
-
-**3. A checkout with an uncommitted edit to `calc.py`:** found, "were not tried", and `calc.py` is as committed afterwards.
-
-**4. Tests that do not finish:** `timeout=1`, with a red command that sleeps. The break proved nothing, and the note says it did not finish.
-
-**5. Parametrised: which new tests need a break.** The fake store adds a `baseline` row with `known: []`. The fixture runs the red command once over the run's test files, as the `test` step would, to leave its report; the fixture's `.gitignore` keeps the checkout clean.
-
-| proposal | already_true | says |
-|---|---|---|
-| one break, on `test_doubles` | none | found; "given no break that proved anything: …test_gives_an_int" |
-| one break on `test_doubles`, and one on `test_gives_an_int` whose find is `triple` | none | found; "proved nothing", and "given no break that proved anything: …test_gives_an_int" |
-| one break, on `test_doubles` | `test_gives_an_int` | passed |
-| none | both tests | passed, "none was needed" |
-| none | none | found, "no break was proposed" |
-
-**6. No proposal and no baseline row** (no row, or `breaks` not a list): found, "no break was proposed".
-
-**7. A codebase with no `red_command`:** passed, "not tried".
-
-**8. `inputs.INPUTS["breaks_found"]`:** with two finished steps whose check `tests_caught_breaks` has a note, it returns the later note. With none, it returns "No break was tried".
-
-**9. Wiring, parametrised over `STEPS`, `SPEC_KIT_STEPS` and `SPRINT_STEPS`:**
-- `test` leads to `propose_breaks`, which leads to `try_breaks`, which leads to `architecture_review`;
-- `propose_breaks` is advisory and read-only (`capabilities == "read"`, `may_change == "nothing"`), may not ask, and has the envelope `{"breaks": "list"}`;
-- `try_breaks` has the smell `tests_caught_breaks`;
-- `review` and `converge` have `breaks_found` among their inputs.
-
-Tidies are covered by their existing path rows. The `_checks_named` refactor is covered by the existing tests of `failing_tests` and `readability`, which must still pass unchanged. The canary's driver is covered by the existing known-good test, which runs it: a driver that fails to load fails that test.
+- **From `_unnamed`.** It is reused to match the named test. A break is caught if any case it covers fails, and survived only if every case held. A test counts as given a break only by a break that was made.
+- **From `_cases`.** A skipped case counts as not held, so a test skipped under its break counts as caught. This is left as a tidy (backlog, below).
 
 ##### Step 2: the build
 
 ###### The prompts: the ruling applied in both final reviews (builder)
 
 **`prompts/review.md`:**
-- After its test output section, add a section headed `## What the breaks found (FR-185)` holding `{{breaks_found}}`.
-- Append to its "Smells" paragraph:
+- After its test output section (the ```text block holding `{{test_output}}`, line 27), add a section headed `## What the breaks found (FR-185)` holding `{{breaks_found}}`.
+- In its `## Smells` section, after the paragraph about line length (line 38) and before `## Acceptance scenarios`, add this paragraph:
 
 > A test that still passes under the break the factory made to what it claims (FR-185), shown under "What the breaks found", is a smell too: name it in `reasons` for the operator at merge. It is not a reason to reject.
 
 **`prompts/converge.md`:**
-- Add the same section.
-- Append to its "Smells" paragraph:
+- After its `{{test_output}}` section (line 24), add the same `## What the breaks found (FR-185)` section.
+- In its `## Smells` section, right after the paragraph about line length (line 71) and before the paragraph "Only unbuilt work can be sent back, and only to the code writer", add this paragraph:
 
 > A test that still passes under the break the factory made to what it claims (FR-185), shown under "What the breaks found", is a smell too: name it in `reasons` for the operator at merge. It is not unbuilt work, and it does not change the verdict.
 
-The run record's smells line already carries the note, through `run_record._smells_found`.
+`breaks_found` is already defined in `inputs.INPUTS` and already given to both steps, so the placeholder fills. The run record's smells line already carries the note, through `run_record._smells_found`.
 
 ###### Documents (builder)
 
+**`README.md`:**
+- **Lines 112–113.** Step 1 already added the two rows to the step table, so no row is added. Correct the sentence that counts the steps ("It goes through ten steps. Six are done by an agent, each with its own persona. Four are done by plain code.") to: "It goes through twelve steps. Seven are done by an agent, each with its own persona. Five are done by plain code." The table has seven agent steps (plan, write_tests, build, propose_breaks, architecture_review, document, review) and five code steps (baseline, red, test, try_breaks, finish).
+- **Line 997**, the bullet "A real run takes minutes": change "Six of them" to "Seven of them".
+
 **`specs/001-near-loop-factory/spec.md`:** add FR-185 after FR-184. It states:
-- the two steps, and the shape of a break;
+- the two steps, and the shape of a break (`file`, `find`, `replace`, `test`, `why`);
 - that only files the run changed outside its tests may be broken, because breaking a test file proves nothing about the code;
-- each reason a break proves nothing (the table above);
-- caught versus survived;
-- that new tests given no break that proved anything are named, with `already_true` tests excepted;
-- when the smell is found: a survivor, a break that proved nothing, a new test without a made break, or no catch;
-- that the checkout is put back from its last commit after each break, with the file's modification time. Each break is given a modification time later than any earlier break's, in this pass or an earlier one;
+- each reason a break proves nothing: it is not an object naming file, find, replacement and test; the file is not one the run changed outside its tests; the text is not found exactly once; the replacement equals the text; the report names no such test; the tests did not finish or wrote no report;
+- caught (a case the name covers failed, erred or was skipped) versus survived (every one held);
+- that new tests given no break that proved anything are named, except those in `already_true`;
+- when the smell is found: a survivor, a break that proved nothing, a new test with no break that was made, a dirty checkout, or no catch when a break was needed;
+- that the checkout is put back from its last commit after each break, with the file's modification time, and that each break is given a modification time later than any earlier break's, in this pass through `test` or an earlier one (Q699, 2026-12-14);
 - that each break's run replaces the `test` step's report on disk, so a later step must not read that report as `test`'s;
-- that the final reviews are told, and that a survivor is neither a reason to reject nor unbuilt work;
+- that the final reviews are told, and that a survivor is neither a reason to reject nor unbuilt work (the operator's "A", 2026-12-14);
 - that a codebase without `red_command` and `test_report` is not tried;
-- that it is hand-built with its check (spec 007; the operator's "A", 2026-12-03 and 2026-12-14).
+- that it is hand-built with its check (spec 007; the operator, 2026-12-03 and 2026-12-14).
 
 **`specs/001-near-loop-factory/contracts/workflow.md`:**
 - add the two rows after `test` in the plain table, and in the spec kit and sprint tables;
-- after the sentence "`architecture_review` is the one advisory step …", add: "`propose_breaks` is advisory too: a failed or malformed reply leaves `try_breaks` to say no break was proposed (FR-185)." The existing sentence is left as it is; a tidy fixes it (backlog, below).
+- after the sentence "`architecture_review` is the one advisory step …", add: "`propose_breaks` is advisory too: a failed or malformed reply leaves `try_breaks` to say no break was proposed (FR-185)." Leave the existing sentence as it is; a backlog tidy (below) covers it;
 - add `breaks_found` to the inputs of `review` and `converge` in its inputs table.
 
-**`specs/001-near-loop-factory/plan.md`** (the step list at "`factory approve` launches the driver again"): add `propose_breaks` and `try_breaks` after `test`.
+**`specs/001-near-loop-factory/plan.md`:**
+- **Line 35** ("Scale/Scope: … Ten steps, six personas, twelve modules."): change "Ten steps" to "Twelve steps". The personas stay six, because `propose_breaks` uses the reviewer. The module count is not this change's to correct.
+- **The step list** at "`factory approve` launches the driver again" (line 212): add `propose_breaks` and `try_breaks` after `test`.
 
-**`specs/001-near-loop-factory/quickstart.md`:** in the line that lists the step order, add `propose_breaks` and `try_breaks` after `test`.
-
-**`README.md`:** add the two rows to the step table after `test`.
+**`specs/001-near-loop-factory/quickstart.md`:** in the line that lists the step order (line 61), add `propose_breaks` and `try_breaks` after `test`.
 
 ###### Step 2's tests (test writer: `tests/test_breaks.py`, beside Step 1's)
 
-One parametrised prompt test:
-- `review.md` holds `{{breaks_found}}`, "still passes under the break the factory made" and "It is not a reason to reject";
-- `converge.md` holds `{{breaks_found}}`, the same first phrase and "It is not unbuilt work".
+One parametrised prompt test, named for FR-185, with one row per prompt:
 
-These are phrases only the required wording has (the lesson of run 202's retro).
+| prompt | must hold |
+|---|---|
+| `review.md` | `{{breaks_found}}`; "still passes under the break the factory made"; "It is not a reason to reject" |
+| `converge.md` | `{{breaks_found}}`; "still passes under the break the factory made"; "It is not unbuilt work, and it does not change the verdict" |
+
+Each phrase appears in its prompt only in the required wording, so a missing sentence fails the test (the lesson of run 202's retro). Checked against main:
+- review.md's existing lines say "is not, by itself, a reason to reject" and "budget, is not a reason to reject", never "It is not a reason to reject".
+- converge.md:65 holds "It is not unbuilt work:", never the full converge phrase.
+
+The documents are prose with no test. FR-185's behaviour is tested by Step 1's tests on main.
 
 ###### Documenter
 
 `CHANGELOG.md`: one entry for FR-185.
 
-###### Architect: the backlog entries this run answers (it alone closes them, naming this run)
+###### Architect: the backlog entries this run answers (the architect alone closes them, naming this run)
 
 **Close** this entry, answered by FR-185 as a smell under the operator's "A" of 2026-12-14: "a mechanical answer to FR-177's question: after the build, the factory breaks the behaviour a new test claims to prove (a mutation of the change's own lines, or of a prompt's required wording) and requires that test to fail; a test that still passes is sent back."
 
 **Add** these entries:
 - **To decide** (the operator's "A", 2026-12-14): after a few runs of FR-185, judge how fair the breaks are and whether a survivor should send work back.
 - **Tidy:** a test skipped under its break counts as caught (`_cases` treats a skip as not held).
-- **Tidy:** `try_breaks` runs the setup command before every break, and has no limit on the step as a whole. Run the setup once, and cap the breaks or the time.
+- **Tidy:** `try_breaks` runs the setup command before every break and has no limit on the step as a whole. Run the setup once, and cap the breaks or the time. Measured (Q698): about 90 s for run 241's 8 new tests, and about 760 s for 25 tests over slow files, against the 1800 s step timeout.
 - **Tidy:** give `propose_breaks` the exact JUnit ids of the new tests that need a break (what `checks._needing_breaks` knows), so it need not guess them on a codebase that is not Python. `_cases`, `_known_before` and `_already_true` read a check's context, not an input's sources, so this needs them to take the checkout, settings and store instead.
 - **Tidy:** `contracts/workflow.md` says "`architecture_review` is the one advisory step", but `retro` was advisory already.
-- **Tidy:** the architect's general fix for smells run unguarded against `sandbox.Unavailable` in `driver._smells`. FR-185's check guards itself for now.
+- **Tidy:** the architect's general fix for smells run unguarded against `sandbox.Unavailable` in `driver._smells` (`readable` and `shapes` too). FR-185's check guards itself for now.
+- **Tidy:** `prompts/review.md` and `prompts/converge.md` each hold the same Smells paragraphs (line length, and now FR-185's survivors). If a third smell sentence comes, give the shared smell wording one home, such as a prompt fragment both include.
+- **Tidy:** README.md's "Adding a step" example puts a new step after `test` with `on_pass="document"`, which skips `architecture_review` and now `propose_breaks`; point it at the step that follows `test` today.
 
 ##### Settled from the artifacts, not asked
 
 - **The persona:** the reviewer, read-only, so a different eye from the test writer's and the builder's.
-- **No proposal:** found when a new test needed a break, or when that is unknown. Passed when every new test is in `already_true`.
-- **A break that proved nothing:** counts as no break for its test, and makes the smell found, so the measurement the operator's "A" asks for is not flattered by unusable proposals.
-- **A failed proposer:** `propose_breaks` is advisory, so a failed or malformed reply never stops the run (the ruling applied whole). `try_breaks` then says no break was proposed.
+- **No proposal:** the smell is found when a new test needed a break, or when that is unknown. It passes when every new test is in `already_true`.
+- **A break that proved nothing:** counts as no break for its test and makes the smell found, so the measurement the operator's "A" asks for is not flattered by unusable proposals.
+- **A failed proposer:** `propose_breaks` is advisory, so a failed or malformed reply never stops the run. `try_breaks` then says no break was proposed.
 - **What a break may touch:** only files the run changed outside the test paths. Hand-built files are never in the run's diff.
-- **Putting the checkout back:** after `test`'s commit, and with `propose_breaks` read-only, an uncommitted change can only be a leftover break. Putting it back is safe.
 
 ##### Left for the operator at merge
 
 None: every document this change makes out of date is given to a step above.
+- The README's step table was updated in Step 1.
+- Its step count (lines 112–113) and its count of agent sessions (line 997) are given to the builder.
+- So are plan.md's step count (line 35) and its step list, and quickstart.md's step list.
 
 ### The estimate
 
-Step 1 (the orchestrator, on main): about 250 lines of hand-built code and prompt, tests/test_breaks.py with 9 tests (two of them parametrised tables), and the suite ripple across about ten scripted-run files; the whole suite (about 5 minutes) run at least twice. Step 2 (the build): a small change run of two prompt edits, five documents, one parametrised prompt test, the CHANGELOG and the backlog, plus the new propose_breaks and try_breaks steps on its own run (about 1-2 minutes for a few breaks). That is about 40-55 minutes of steps and $14-19, between runs 222 and 241, because the build itself is small and the weight is in Step 1.
+Small: the code and its tests are on main already, so Step 2 is two prompt insertions, one parametrised test with two rows, and edits to five documents, plus the changelog and the backlog. It takes about nine steps (write_tests, red, build, test, propose_breaks, try_breaks, architecture_review, document, review) and about 25–35 minutes of steps, near runs 221 and 219. Cost is about $6–10, below runs 241 and 223 because no code is written.
 
 Beside it, from the factory's own records, the last 5 runs of this kind on this codebase that were accepted:
 
@@ -670,17 +392,18 @@ Beside it, from the factory's own records, the last 5 runs of this kind on this 
 
 Notes never hold the dialogue open; the plan above is what is built. Reply with any you want taken.
 
-- the plan check: Verified by reading factory/known_good.py:143-167: DRIVER is a """-quoted string, and the planned .replace arguments ('red_command = ""', 'test_report = ""' and the two quoted values) never put three double quotes in a row, so the string still closes where it should; with the doubled backslash the driver script receives \n.
-- the plan check: Verified by reading factory/known_good.py:110 and 130: the canary's test is test_greets and the build writes hello.py with 'hello' exactly once, so the scripted break should be made and caught; the settings change is committed by line 153 before operations.request, so .factory.toml and .gitignore are not among the files the run changed, and only hello.py can be broken.
-- the plan check: Verified by reading factory/config.py:190-197: the canary's new red_command has {paths} as a word of its own and test_report is set, so _check_red_command accepts it.
-- the plan check: Setting red_command on the canary also changes its red step: it now runs only the run's test files (tests/test_hello.py) instead of the default test_command; that file fails before the build (greet is not defined), so red should still pass, and the existing known-good test confirms it when it runs the canary.
+- the plan check: specs/001-near-loop-factory/contracts/workflow.md: its inputs table (lines 196-204) has a row for review but none for converge, so 'add breaks_found to the inputs of review and converge in its inputs table' cannot be done as worded; tell the builder to add it to review's row (line 204) and also to define breaks_found in the input list above it (lines 178-194, after test_output), which the plan does not mention.
+- the plan check: contracts/workflow.md:41: adding the two rows after test also means changing test's on_pass from `architecture_review` to `propose_breaks` and renumbering rows 7-10 to 9-12; the spec kit table's '6–10' and '11–12' ranges (lines 72-73) need the same treatment. Say so in the builder's task so the table does not show test leading straight to architecture_review next to the new rows.
+- the plan check: Verified by reading prompts/: none of '{{breaks_found}}', 'still passes under the break the factory made', 'It is not a reason to reject' or 'It is not unbuilt work, and it does not change the verdict' occurs today (converge.md:65 holds only 'It is not unbuilt work:'), so each row of the prompt test fails before the build and passes only with its required sentence.
+- the plan check: Verified by reading prompts/review.md and prompts/converge.md: the test output sections end before line 30 (review) and line 27 (converge); the Smells paragraphs are at review.md:38 and converge.md:71; 'Only unbuilt work can be sent back' is at converge.md:73 and '## Acceptance scenarios' at review.md:40. So both insertion points the plan names exist and cannot be mistaken for anything else.
+- the plan check: Verified by search: 'ten steps' (README.md:112), 'Six of them' (README.md:997) and 'Ten steps' (plan.md:35) are the only stale step counts in the *.md files. quickstart.md:207's stage table records a past run, so it is not out of date.
 
 ## How it follows the ideals
 
-- Well-defined layers: the proposal (fuzzy, read-only agent) acts only through the discrete check that makes, judges and undoes each break (S2), and the final reviews read it through one named input, breaks_found.
-- Readable code: each part of the check is a small named function (_needing_breaks, _proposed_breaks, _tried, _unusable, _judged_break, _breaks_said) with named intermediate values and a docstring saying why.
-- Least code, one home (S9): run_files, _latest_step and _checks_named each give a repeated lookup one home, and the check reuses _tests_judged, red_argv, _cases and _unnamed instead of copying them.
-- Follows Python's paradigms: plain functions, tuples and list comprehensions in the codebase's existing style; the bytecode-cache hazard is handled with os.utime, as Python's own caching rule requires.
-- Parametrised tests: the outcomes of a single break, the 'which tests need a break' cases, the wiring across the three workflows and the two prompts are each one table.
-- S8: Step 1's tests are written and seen failing on main before its code, and Step 2's prompt test before the prompt edits; each names FR-185.
-- S7: a codebase opts out by leaving red_command or test_report empty, and the breaker's guidance lives in a prompt that can be changed without touching the check.
+- Well-defined layers: the check (control), the input (what the reviews read) and the prompts (fuzzy) each keep their place. Step 2 touches only the prompts and documents, through the `breaks_found` input that Step 1 already defines.
+- Readable code: Step 2 adds no code; the prompt sentences are plain and say what to do with a survivor.
+- Language paradigms: no code is added in Step 2; Step 1's Python follows the codebase's existing check and input shapes.
+- Parametrised tests: Step 2's prompt test is one parametrised test with one row per prompt.
+- Constitution S8: FR-185's behaviour is pinned by Step 1's tests on main, and Step 2's prompt wording by a test written first that names FR-185.
+- Constitution S9: Step 2 reuses the `breaks_found` input and the existing smell reporting rather than adding code, and the repeated smell wording in the two prompts goes to the backlog for one home.
+- Constitution II: the plan names the operator, reading a run's final review and record, and what they can now see that they could not before.
