@@ -10,6 +10,7 @@ import hashlib
 import pathlib
 import json
 import re
+import subprocess
 import xml.etree.ElementTree as ElementTree
 import textwrap
 from dataclasses import dataclass, field, replace
@@ -82,8 +83,7 @@ def generated_outside(ctx) -> list[str]:
     change (FR-170)."""
     settings = ctx.target_config
     return sorted(name for name in ctx.generated
-                  if not under(name, settings.generate_outputs)
-                  or under(name, settings.hand_built) or name in PROTECTED)
+                  if not under(name, settings.generate_outputs) or untouchable(name, settings))
 
 
 @register("generated_inside")
@@ -111,29 +111,46 @@ def refused_deletions(names, checkout, factory_paths) -> list[str]:
 
 @register("changes_allowed")
 def changes_allowed(ctx) -> CheckResult:
-    """Every file the step changed is within what its entry lets it change (FR-032)."""
-    offending = sorted(name for name in ctx.changed
-                       if not _allowed(ctx.step.may_change, name, ctx.target_config, ctx.checkout))
-    note = (f"this step may change {ctx.step.may_change.replace('_', ' ')} only; it changed: "
-            + ", ".join(offending)) if offending else ""
-    return CheckResult(not offending, note)
+    """Every file the step changed is within what its entry lets it change (FR-032): the note says, of each it
+    refused, why (FR-184)."""
+    scope = ctx.step.may_change
+    refused = {}
+    for name in sorted(ctx.changed):
+        why = _refused(scope, name, ctx.target_config, ctx.checkout)
+        if why:
+            refused.setdefault(why, []).append(name)
+    said = {"hand-built": "these files are hand-built, and no step may change them",
+            "protected": "these files decide how a run is judged, and no step may change them",
+            "scope": f"this step may change {scope.replace('_', ' ')} only; it changed"}
+    note = "; ".join(f"{said[why]}: {', '.join(refused[why])}" for why in said if why in refused)
+    return CheckResult(not refused, note)
 
 
 # Files no step may change, whatever its scope: what decides how a run is judged (FR-082, FR-111).
 PROTECTED = (".factory.toml", ".gitignore", config.IDEALS_FILE, speckit.CONSTITUTION_FILE)
 
 
-def _allowed(scope, name, settings, checkout) -> bool:
-    if under(name, settings.hand_built):     # the codebase's gates and guards, whatever the scope (FR-166)
-        return False
-    if scope == "checkout":     # a spike's probe: the whole checkout but what decides how a run is judged (FR-113)
-        return name not in PROTECTED
+def untouchable(name, settings) -> bool:
+    """A file no step may change, whatever its scope: hand-built (FR-166) or protected (FR-082)."""
+    return under(name, settings.hand_built) or name in PROTECTED
+
+
+def _refused(scope, name, settings, checkout) -> str:
+    """Why a step with this scope may not change this file: 'hand-built', 'protected' or 'scope'; '' if it may."""
+    if untouchable(name, settings):     # whatever the scope (FR-082, FR-166)
+        return "hand-built" if under(name, settings.hand_built) else "protected"
+    return "" if _in_scope(scope, name, settings, checkout) else "scope"
+
+
+def _in_scope(scope, name, settings, checkout) -> bool:
+    if scope == "checkout":     # a spike's probe: the whole checkout (FR-113)
+        return True
     if scope == "spec":     # spec kit's documents, and only where the target uses spec kit
         return speckit.available(checkout.path) and speckit.owns(name)
     if scope == "tests":
         return under(name, settings.test_paths)
     if scope == "not_tests":
-        return not under(name, settings.test_paths) and name not in PROTECTED
+        return not under(name, settings.test_paths)
     if scope == "docs":
         return under(name, settings.docs_paths)
     if scope == "docs_but_backlog":     # the backlog has one owner, the architect (FR-144)
@@ -183,6 +200,21 @@ def verdict(ctx) -> CheckResult:
 
 
 # ---- a planning dialogue (FR-122) ----
+
+@register("plan_edits_allowed")
+def plan_edits_allowed(ctx) -> CheckResult:
+    """No file the plan gives a later step is one no step may change (FR-184): a build given one is undone by its
+    guard. An edit to a hand-built one is written in the plan as code, for the orchestrator to make on main before
+    approval."""
+    edits = (ctx.envelope or {}).get("edits") or []
+    paths = [str(name).strip().strip("`").strip().removeprefix("./") for name in edits]    # as written in prose
+    named = sorted(path for path in paths if untouchable(path, ctx.target_config))
+    if not named:
+        return CheckResult(True)
+    return CheckResult(False, "the plan gives a later step these files, which no step may change (FR-166, FR-082):"
+                              f" {', '.join(named)}; write each edit to them in the plan as code, for the"
+                              " orchestrator to make on main before approval, and leave them out of `edits`")
+
 
 @register("dialogue_moves")
 def dialogue_moves(ctx) -> CheckResult:
@@ -281,12 +313,15 @@ def edge_cases_stated(ctx) -> CheckResult:
 
 # ---- running the target's tests ----
 
-class SetupFailed(Exception):
-    """The codebase's setup command did not finish cleanly, so its tests were not run."""
+SETUP_LOG = f"{workspace.LOGS}/setup.log"     # a setup's whole output, uncut (FR-181): Glob and Grep skip it, so named
 
-    def __init__(self, output, timed_out, contained):
-        super().__init__("the setup command failed")
-        self.output, self.timed_out, self.contained = output, timed_out, contained
+
+class SetupFailed(Exception):
+    """The codebase's setup command did not finish cleanly, so its tests were not run. `note` is set_up's."""
+
+    def __init__(self, note, output, timed_out, contained):
+        super().__init__(note)
+        self.note, self.output, self.timed_out, self.contained = note, output, timed_out, contained
 
 
 def run_tests(ctx) -> tuple[int | None, str, dict]:
@@ -323,17 +358,18 @@ def run_generator(ctx, limit=GENERATE_TIMEOUT_SECONDS) -> CheckResult:
     return CheckResult(exit_code == 0, note, output=output, timed_out=done.timed_out, contained={"network": False},
                        exit_code=exit_code, name=GENERATOR)
 
-def set_up(checkout, settings, timeout=None, on_child=None, stderr_file=None):
+def set_up(checkout, settings, timeout=None, on_child=None):
     """The codebase's setup command alone, contained as before its tests: with the network, its home writable.
-    Run before its tests, and once before a run's planning dialogue (FR-179).
+    Run before its tests, and once before a run's planning dialogue (FR-179). Its standard error joins its output,
+    and every line is kept in SETUP_LOG (FR-181).
     Returns (how it ended, its output, a note a person reads: "" if it passed)."""
     ctx = CheckContext(run=None, step=None, checkout=checkout, target_config=settings, changed=set(),
-                       envelope=None, before="", stderr_file=stderr_file, on_child=on_child, timeout=timeout)
-    done, output = _contained(ctx, config.setup_argv(settings), True, home_writable=True)
+                       envelope=None, before="", on_child=on_child, timeout=timeout)
+    done, output = _contained(ctx, config.setup_argv(settings), True, home_writable=True, log=SETUP_LOG)
     if not done.timed_out and done.exit_code == 0:
         return done, output, ""
-    how = "timed out" if done.timed_out else f"exited {done.exit_code}"
-    return done, output, _said(f"the setup command {how}", output)
+    how = _unfinished("setup command", timeout) if done.timed_out else f"the setup command exited {done.exit_code}"
+    return done, output, _said(f"{how}; its whole output is in {SETUP_LOG} in the checkout", output)
 
 
 def _set_up_then(ctx, argv) -> tuple[int | None, str, dict]:
@@ -341,20 +377,27 @@ def _set_up_then(ctx, argv) -> tuple[int | None, str, dict]:
     settings, how = ctx.target_config, {"network": ctx.target_config.test_network}
     if settings.setup_command:
         how["setup"] = {"network": True}
-        done, output, failed = set_up(ctx.checkout, settings, ctx.timeout, ctx.on_child, ctx.stderr_file)
+        done, output, failed = set_up(ctx.checkout, settings, ctx.timeout, ctx.on_child)
         if failed:
-            raise SetupFailed(output, done.timed_out, how)
+            raise SetupFailed(failed, output, done.timed_out, how)
     done, output = _contained(ctx, argv, settings.test_network)
     return (None if done.timed_out else done.exit_code), output, how
 
 
-def _contained(ctx, argv, network, home_writable=False):
-    """Run one of the codebase's commands in the checkout, contained. Returns (how it ended, its output)."""
+def _contained(ctx, argv, network, home_writable=False, log=None):
+    """Run one of the codebase's commands in the checkout, contained. Returns (how it ended, its output, cut).
+    With `log`, a path in the checkout, its standard error joins its output, and every line is kept there, uncut,
+    replacing the last (FR-181)."""
     settings, lines = ctx.target_config, []
     home = config.codebase_home(ctx.checkout.target) if settings.setup_command else None
     readable = [pathlib.Path(ctx.checkout.target) / path for path in settings.readable]    # a whole path stays whole
     wrapped = sandbox.command(argv, ctx.checkout.path, network, settings.tools, home, home_writable, readable)
-    done = proc.run(wrapped, ctx.checkout.path, ctx.timeout, lines.append, ctx.stderr_file, on_child=ctx.on_child)
+    stderr = subprocess.STDOUT if log else ctx.stderr_file
+    done = proc.run(wrapped, ctx.checkout.path, ctx.timeout, lines.append, stderr, on_child=ctx.on_child)
+    if log:
+        kept = ctx.checkout.path / log
+        workspace.keep_out_of_git(kept.parent)
+        kept.write_text("\n".join(lines) + "\n")
     return done, kept_output(lines)
 
 
@@ -434,10 +477,8 @@ def _tests_judged(ctx, judge, argv=None) -> CheckResult:
     try:
         code, output, contained = _set_up_then(ctx, argv or config.test_argv(ctx.target_config))
     except SetupFailed as failed:
-        note = (_unfinished("setup command", ctx.timeout) if failed.timed_out
-                else "the setup command failed, so the tests were not run")
-        return CheckResult(False, _said(note, failed.output), output=failed.output, timed_out=failed.timed_out,
-                           contained=failed.contained)
+        return CheckResult(False, f"the tests were not run, because {failed.note}", output=failed.output,
+                           timed_out=failed.timed_out, contained=failed.contained)
     if code is None:
         return CheckResult(False, _unfinished("test command", ctx.timeout),
                            output=output, timed_out=True, contained=contained)
@@ -748,8 +789,8 @@ def probe_ran(ctx) -> CheckResult:
     try:
         code, output, contained = _set_up_then(ctx, config.probe_argv(settings, path))
     except SetupFailed as failed:
-        return CheckResult(False, _said("the setup command failed, so the probe was not run", failed.output),
-                           output=failed.output, contained=failed.contained)
+        return CheckResult(False, f"the probe was not run, because {failed.note}", output=failed.output,
+                           contained=failed.contained)
     if code is None:
         return CheckResult(False, _unfinished(f"probe {path}", ctx.timeout), output=output,
                            contained=contained)

@@ -33,8 +33,8 @@ def asked(result_note="Tabs or spaces?"):
 @pytest.mark.fr("FR-061")
 def test_a_question_is_one_of_the_ways_a_step_can_end():
     build = engine.get("build", workflows.STEPS)
-    assert next_step(build, asked(), {"build": 1}, 3) == Ask("Tabs or spaces?")
-    ended = next_step(build, asked(), {"build": 3}, 3)                  # it cannot ask for ever
+    assert next_step(build, asked(), {"build": 1}, 3, asked={"build": 1}) == Ask("Tabs or spaces?")
+    ended = next_step(build, asked(), {"build": 3}, 3, asked={"build": 3})     # it cannot ask for ever
     assert ended.outcome == "needs-me" and "build" in ended.reason and "Tabs or spaces?" in ended.reason
     lead = workflows.LEAD
     assert (lead.capabilities, lead.may_change, lead.may_ask) == ("read", "nothing", False)   # it answers; it cannot ask
@@ -107,7 +107,7 @@ def test_a_step_that_only_ever_asks_ends_needs_me(home, target, fake_notify):
     run, fake = start(target, [{"envelope": PLAN}, WRITE_TESTS, QUESTION, LEAD_KNOWS, QUESTION, LEAD_KNOWS, QUESTION])
     drive_with(fake)
     run = operations.approve(run.id)
-    assert run.outcome == "needs-me" and "build" in run.reason and "3 times" in run.reason
+    assert run.outcome == "needs-me" and "build" in run.reason and "asked 3 questions" in run.reason
     assert len(operations.show(run.id).questions) == 3
 
 
@@ -158,9 +158,10 @@ def test_asking_for_a_measurement_is_a_question_that_the_lead_is_not_asked():
     assert engine.asks_to_measure(MEASURE["envelope"]) and not engine.asks_to_measure(QUESTION["envelope"])
     assert engine.question_in(workflows.LEAD, MEASURE["envelope"]) is None          # the lead cannot ask either way
     measure = StepResult(False, "question", CheckResult(False, "Which version?", name="measure"))
-    assert next_step(build, measure, {"build": 1}, 3) == Ask("Which version?", measure=True)
-    assert next_step(build, asked(), {"build": 1}, 3) == Ask("Tabs or spaces?", measure=False)
-    assert next_step(build, measure, {"build": 3}, 3).outcome == "needs-me"         # it cannot ask for ever
+    assert next_step(build, measure, {"build": 1}, 3, asked={"build": 1}) == Ask("Which version?", measure=True)
+    assert next_step(build, asked(), {"build": 1}, 3, asked={"build": 1}) == Ask("Tabs or spaces?", measure=False)
+    ended = next_step(build, measure, {"build": 3}, 3, asked={"build": 3})
+    assert ended.outcome == "needs-me"         # it cannot ask for ever
 
 
 @pytest.mark.fr("FR-100")
@@ -280,3 +281,43 @@ def test_a_finding_about_the_database_comes_back_as_a_measurement_not_a_comment(
     for name in ("dialogue_planner", "build", "mend_tests"):
         assert "ask for it to be measured" in (prompts / f"{name}.md").read_text(), name
     assert "measured another statement than the one the plan sends" in (prompts / "dialogue_check.md").read_text()
+
+
+# ---- a step's questions, not its rejections, count toward "still asking" (FR-183) ----
+
+@pytest.mark.fr("FR-183")
+@pytest.mark.parametrize("asked_so_far, attempts, ends", [
+    ({"review": 1}, {"review": 3}, False),     # a first question on the last attempt is answered, not refused
+    ({"review": 3}, {"review": 1}, True),      # its third question ends it, whatever its attempts
+])
+def test_only_a_steps_own_questions_end_it_as_still_asking(asked_so_far, attempts, ends):
+    review = engine.get("review", workflows.STEPS)
+    then = next_step(review, asked("Which build?"), attempts, 3, asked=asked_so_far)
+    if not ends:
+        assert then == Ask("Which build?")
+    else:
+        assert then.outcome == "needs-me" and "review" in then.reason and "Which build?" in then.reason
+        assert "waits for an answer" in then.reason and "factory answer" in then.reason
+
+
+@pytest.mark.fr("FR-183")
+@pytest.mark.parametrize("answered_by, before_a_send_back, counts", [
+    (None, False, 1),                # still waiting
+    ("lead", False, 1),              # the lead's answer counts, so a step that only asks still ends
+    ("operator", False, 0),
+    ("orchestrator", False, 0),
+    ("lead", True, 0),               # asked before the operator last sent the work back
+])
+def test_which_questions_count_toward_the_limit(home, answered_by, before_a_send_back, counts):
+    from factory import records
+    gw = open_store(home)
+    run = gw.insert("runs", {"request": "r", "target": "/t", "base_commit": "c", "state": "working",
+                             "created_at": "2026-12-13T00:00:00.000Z"})
+    asked_now = records.ask(gw, run.id, "review", "reviewer", "Which build?")
+    if answered_by:
+        records.answer(gw, asked_now.id, "this one", answered_by)
+    if before_a_send_back:
+        time.sleep(0.01)
+        batch = records.ask(gw, run.id, "dialogue_planner", "planner", "Which order?", round=1)
+        records.answer(gw, batch.id, "this order", "operator")
+    assert records.questions_counted(gw, run.id, "review") == counts

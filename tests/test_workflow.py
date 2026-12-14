@@ -50,9 +50,10 @@ def test_every_table_names_only_steps_checks_inputs_personas_and_prompts_that_ex
 @pytest.mark.parametrize("table, path", [
     (workflows.STEPS, ["plan", "baseline", "write_tests", "red", "build", "test", "architecture_review",
                       "document", "review", "finish"]),
-    (workflows.TIDY_TESTS, ["plan", "baseline", "tidy_tests", "test", "review", "finish"]),
-    (workflows.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "review", "finish"]),
+    (workflows.TIDY_TESTS, ["plan", "baseline", "tidy_tests", "test", "architecture_review", "review", "finish"]),
+    (workflows.TIDY_CODE, ["plan", "baseline", "tidy_code", "test", "architecture_review", "review", "finish"]),
 ])
+@pytest.mark.fr("FR-182")
 def test_a_run_that_passes_every_step_goes_this_way(table, path):
     assert path_through(table) == path
 
@@ -80,6 +81,7 @@ def test_the_roles_are_kept_apart():
                                                 (workflows.TIDY_CODE, "tidy_code", "not_tests")])
 def test_a_tidy_needs_no_failing_test_and_holds_one_side_still(table, tidy, scope):
     assert step(tidy, table).may_change == scope
+    assert step("architecture_review", table).may_change == "docs"          # it closes backlog entries (FR-182)
     assert step("test", table).on_fail == Rework(tidy)                       # the tests must pass after
     assert step("review", table).routes == {"reject": Rework(tidy)}          # a rejection guides another try
     assert workflows.workflow_for(True, "tidy-tests") is workflows.TIDY_TESTS     # the same on a spec kit codebase
@@ -186,7 +188,7 @@ NEXT = [
 @pytest.mark.fr("FR-171")
 @pytest.mark.parametrize("name, result, attempts, expected", NEXT)
 def test_what_follows_a_step(name, result, attempts, expected):
-    got = next_step(step(name), result, attempts, LIMIT)
+    got = next_step(step(name), result, attempts, LIMIT, asked={})
     assert follows(got, expected), got
 
 
@@ -197,7 +199,8 @@ def test_what_follows_a_step(name, result, attempts, expected):
     ("rework", {"build": 2}, Run("retro")),                   # unbuilt work goes back once, then is a deviation
 ])
 def test_a_judging_steps_verdict_chooses_its_route(verdict, attempts, expected):
-    got = next_step(step("converge", workflows.SPEC_KIT_STEPS), failed("verdict", "why", verdict), attempts, LIMIT)
+    got = next_step(step("converge", workflows.SPEC_KIT_STEPS), failed("verdict", "why", verdict), attempts, LIMIT,
+                    asked={})
     assert follows(got, expected), got
 
 
@@ -273,4 +276,4 @@ def test_the_planner_and_reviewer_are_told_what_kind_of_run_it_is(run_kind, told
 ], ids=["a measurement is asked", "a question is asked", "any other failure goes on"])
 def test_an_advisory_step_that_asks_is_asked_like_any_step(result, expected):
     """Run 184's architect asked for a measurement and was passed over: the run went on without its work."""
-    assert engine.next_step(step("architecture_review"), result, {}, 3) == expected
+    assert engine.next_step(step("architecture_review"), result, {}, 3, asked={}) == expected
