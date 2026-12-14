@@ -180,7 +180,50 @@
     tests they pin.
   - To see it: `pytest tests/test_carrier.py tests/test_queue.py tests/test_prompt_outline.py tests/test_store.py`.
 
+- **Five kinks from runs 224 to 240 (FR-180 to FR-184, FR-182).** Found on a target codebase's runs 224 to 240, all
+  answered by the operator on 2026-12-13.
+  - **An answer reopens an ended run (FR-180, built in this run).** An answer to a run that ended as needs-me, whether a
+    single question, a dialogue batch or a dialogue paused at its budget, reopens the run as `factory resume` does
+    before carrying it on. Before, the answer was kept and the run was not relaunched (run 239). Where `resume` would
+    refuse the run, the answer is refused before anything is recorded.
+  - **Asking ends a run only after the limit's questions (FR-183, hand-built).** A step ends the run as needs-me for
+    asking only once it has asked as many questions as the attempt limit. Its rejections and other attempts do not
+    count. The End reason says the last question waits and that `factory answer` carries the run on.
+  - **A plan's edit to a hand-built file is caught in the dialogue (FR-184, hand-built).** The dialogue planner's reply
+    carries `edits`. A hand-built or protected file there sends the planner back, naming the file, and the plan writes
+    that edit as code for the orchestrator to make on main. The guard now refuses a hand-built or protected file
+    whatever the step's scope, and says, of each file it refuses, why.
+  - **A failed setup's output reaches the agents (FR-181, hand-built).** The factory writes a setup's whole output,
+    standard error included and uncut, to `.factory-logs/setup.log` in the checkout, kept out of git. A failed or
+    timed-out setup's note names that path. Glob and Grep skip it, so the agents are told the exact path.
+  - **A tidy has an architect (FR-182, hand-built).** After its tests pass again and before review, a tidy runs the
+    architect, who may change docs only and closes the backlog entries the tidy answers (FR-144).
+  - Where it lives: `factory/operations.py` (`answer`, `resume`, `_resumable`, `_reopened`), `factory/engine.py`
+    (`next_step`), `factory/records.py` (`questions_counted`), `factory/carrier.py`, `factory/checks.py` (`set_up`,
+    `plan_edits_allowed`, `untouchable`, `_refused`, `_in_scope`), `factory/workspace.py` (`keep_out_of_git`, `LOGS`),
+    `factory/workflows.py` (`_tidy`, the dialogue planner), `prompts/dialogue_planner.md`, `prompts/run_kinds/tidy-tests.md`,
+    `prompts/architecture_review.md`, and FR-180 to FR-184 in `specs/001-near-loop-factory/spec.md`.
+  - To see it: `pytest tests/test_operations.py -k "ended_needs_me or resume_would_refuse"` for FR-180;
+    `pytest tests/test_questions.py tests/test_plan_edits.py tests/test_sandbox.py tests/test_workflow.py` for the rest.
+  - Not done here: `factory/engine.py`'s End reason names the command `factory answer`; `docs/backlog.md` holds it, with
+    four other ideas from this run.
+
 ### Notes for the operator
+
+- The factory's record of the tests after the build, attempt 2, passed: `981 passed, 67 skipped, 5 deselected, 1 warning
+  in 312.60s (0:05:12)`. Coverage is not measured on this codebase.
+- This run adds 101 lines of tests and removes or rewrites 1; no test file is deleted. That is within the codebase's
+  budget of 300 for lines added.
+- The plan recorded 1,014 tests passing on main at 920f7fb. The run's record above is 981 passed; this account does not
+  reconcile the two.
+- Smells the factory recorded:
+  - During the dialogue, one line of the plan's code, the FR-183 End reason at 123 characters, over the 120 limit,
+    recorded at dialogue attempts 4 to 7.
+  - At the build's first attempt, lines over 120 characters in `prompts/run_kinds/tidy-tests.md`, `specs/.../contracts/workflow.md`
+    (lines 102, 103, 149) and `specs/.../spec.md` (lines 259, 286, 413 to 417, 460). The spec lines are the spec's
+    row form. Whether they were shortened after that attempt is not in the record.
+
+### Notes for the operator (earlier runs)
 
 - The factory's record of the tests after the build: `820 passed, 63 skipped, 5 deselected, 1 warning in 228.19s`.
 - `tests/test_generate.py` adds 146 lines, within the codebase's budget of 300.

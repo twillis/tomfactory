@@ -99,8 +99,8 @@ Any step may have `on_pass=WAIT`. `after_wait("approve", …)` continues at the 
 | Kind | Table | For |
 |------|-------|-----|
 | `change` (the default) | the plain table, or the spec kit table where the codebase uses spec kit | Anything that changes behaviour. Tests are written and seen to fail first. |
-| `tidy-tests` | `plan` → *wait* → `baseline` → `tidy_tests` (test writer; may change tests only) → `test` → `review` → `finish` | Making the tests smaller or clearer. The code is held still. |
-| `tidy-code` | `plan` → *wait* → `baseline` → `tidy_code` (code writer; may change anything but tests) → `test` → `review` → `finish` | Reshaping the code. The tests are held still. |
+| `tidy-tests` | `plan` → *wait* → `baseline` → `tidy_tests` (test writer; may change tests only) → `test` → `architecture_review` (architect; may change docs only) → `review` → `finish` | Making the tests smaller or clearer. The code is held still. |
+| `tidy-code` | `plan` → *wait* → `baseline` → `tidy_code` (code writer; may change anything but tests) → `test` → `architecture_review` (architect; may change docs only) → `review` → `finish` | Reshaping the code. The tests are held still. |
 
 In a tidy run nothing is required to fail first. The tests must pass before (`baseline`; a failure ends the run) and after (`test`; a failure sends the work back to the tidy step, within the attempt limit).
 
@@ -146,7 +146,7 @@ The three checks that run the test command (`baseline`, `tests_fail_first`, `tes
 
 ## What happens next
 
-`next_step(step, result, attempts, limit) -> Next` is the whole decision logic. `attempts` maps a step name to how many times it has run in this run. It is a pure function.
+`next_step(step, result, attempts, limit, found=None, reports=(), *, asked) -> Next` is the whole decision logic. `attempts` maps a step name to how many times it has run in this run. `asked` maps each step to its questions counted toward the limit (FR-183). It is a pure function.
 
 Rules, in the order they are applied:
 

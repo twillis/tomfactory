@@ -1,1 +1,1 @@
-This run is a tidy of the tests. The code is held still: nothing outside the test paths may change, and no behaviour is added or removed. Plan only changes to the tests.
+This run is a tidy of the tests. The code is held still: nothing outside the test paths may change but the architect's docs, which close the backlog entries the tidy answers, and no behaviour is added or removed. Plan only changes to the tests.

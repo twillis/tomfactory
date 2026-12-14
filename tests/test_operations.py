@@ -5,11 +5,13 @@ import re
 
 import pytest
 
-from factory import operations, records
+from factory import driver, operations, records
 from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import drive_with, git, merged, PLAN, script, tree
 from tests.fake_agent import FakeAgent
+from tests.test_dialogue import HOW_LOUD, WHO, filled, one_question_waits, over_budget
+from tests.test_questions import LEAD_UNSURE, QUESTION
 
 
 def planned(target, fake_notify, script=None, **kw):
@@ -308,3 +310,101 @@ def test_a_home_made_by_an_earlier_version_is_refused_in_words(home, target):
         operations.status()
     with pytest.raises(Refused, match=r"cannot\s+read"):
         operations.request("Do something", target)
+
+
+# ---- FR-180: an answer to an ended run's question reopens it, as resume does ----
+
+def _a_question_waits(target):
+    """A plain run whose planner asked a question the lead could not answer: it waits at plan."""
+    return planned(target, None, script=[QUESTION, LEAD_UNSURE])[0]
+
+
+def _paused_at_its_budget(target):
+    """A dialogue run whose asker said no to spending more: paused, nothing waiting in a batch."""
+    run, _, budget = over_budget(target)
+    operations.answer(run.id, filled(run.id, {WHO: "a", HOW_LOUD: "b", budget.question: "no"}))
+    return run
+
+
+def _launches_recorded(monkeypatch):
+    """Stub the launch, as resume's tests do: record the step and where the run carries on from, start nothing."""
+    launched = []
+
+    def launch(store, run, state, step):
+        launched.append(step)
+        records.set_state(store, run.id, state, current_step=step)
+
+    monkeypatch.setattr(operations, "launch", launch)
+    return launched
+
+
+@pytest.mark.fr("FR-180")
+@pytest.mark.parametrize("waits, text", [
+    (_a_question_waits, "No exclamation mark."),
+    (one_question_waits, "a visitor"),             # a dialogue batch of one question
+    (_paused_at_its_budget, "yes"),                # the dialogue paused at its budget, told to spend more
+], ids=["a single question", "a dialogue batch", "paused at its budget"])
+def test_answering_a_run_that_ended_needs_me_reopens_it_and_carries_it_on(home, target, fake_notify, monkeypatch,
+                                                                          waits, text):
+    """A target codebase's run 239: the answer was kept, the run refused to relaunch, and needed factory resume."""
+    run = waits(target)
+    ended = driver.end_run(open_store(home), run.id, "needs-me", "the review has asked 3 questions")
+    launched = _launches_recorded(monkeypatch)
+
+    operations.answer(run.id, text, by="orchestrator")
+
+    store = open_store(home)
+    asked = store.query("questions", {"run_id": run.id})
+    assert all(q.answer is not None for q in asked)
+    assert (asked[-1].answer, asked[-1].answered_by) == (text, "orchestrator")
+    now = store.get("runs", run.id)
+    assert (now.state != "ended", now.outcome) == (True, None)
+    assert f"resumed at {ended.current_step}" in [e.summary for e in records.events_after(store, run.id)]
+    assert launched
+
+
+def _another_run_open(target, store):
+    run = _a_question_waits(target)
+    driver.end_run(store, run.id, "needs-me", "interrupted")
+    records.new_run(store, "Something else", target, "abc")       # open, as a run begun elsewhere
+    return run
+
+
+def _checkout_gone(target, store):
+    run = _a_question_waits(target)
+    driver.end_run(store, run.id, "needs-me", "interrupted")
+    operations.Workspace.of(run).remove()
+    return run
+
+
+def _ended_as(outcome):
+    def make(target, store):
+        run = _a_question_waits(target)
+        records.end(store, run.id, outcome, f"ended {outcome} with a question waiting")
+        return run
+    return make
+
+
+def _abandoned_with_a_batch(target, store):
+    run = one_question_waits(target)
+    operations.abandon(run.id)
+    return run
+
+
+@pytest.mark.fr("FR-180")
+@pytest.mark.parametrize("make, refused", [
+    (_another_run_open, "has not ended"),
+    (_checkout_gone, "checkout no longer exists"),
+    (_ended_as("accepted"), "only a run that ended as needs-me"),
+    (_ended_as("rejected"), "only a run that ended as needs-me"),
+    (_abandoned_with_a_batch, "only a run that ended as needs-me"),
+], ids=["another run open", "checkout gone", "ended accepted", "ended rejected", "abandoned with a batch"])
+def test_an_answer_to_an_ended_run_resume_would_refuse_is_refused_before_anything_is_recorded(
+        home, target, fake_notify, monkeypatch, make, refused):
+    run = make(target, open_store(home))
+    launched = _launches_recorded(monkeypatch)
+    with pytest.raises(Refused, match=refused):
+        operations.answer(run.id, "a visitor", by="orchestrator")
+    asked = open_store(home).query("questions", {"run_id": run.id})
+    assert asked and all(q.answer is None for q in asked)        # the question or batch still waits
+    assert launched == []
