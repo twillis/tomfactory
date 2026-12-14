@@ -180,7 +180,7 @@
     tests they pin.
   - To see it: `pytest tests/test_carrier.py tests/test_queue.py tests/test_prompt_outline.py tests/test_store.py`.
 
-- **Five kinks from runs 224 to 240 (FR-180 to FR-184, FR-182).** Found on a target codebase's runs 224 to 240, all
+- **Five kinks from runs 224 to 240 (FR-180 to FR-184).** Found on a target codebase's runs 224 to 240, all
   answered by the operator on 2026-12-13.
   - **An answer reopens an ended run (FR-180, built in this run).** An answer to a run that ended as needs-me, whether a
     single question, a dialogue batch or a dialogue paused at its budget, reopens the run as `factory resume` does
@@ -205,6 +205,10 @@
     `prompts/architecture_review.md`, and FR-180 to FR-184 in `specs/001-near-loop-factory/spec.md`.
   - To see it: `pytest tests/test_operations.py -k "ended_needs_me or resume_would_refuse"` for FR-180;
     `pytest tests/test_questions.py tests/test_plan_edits.py tests/test_sandbox.py tests/test_workflow.py` for the rest.
+  - **The canary scripts the agents with the judged factory's own replies (FR-169, hand-built, by the orchestrator).**
+    Found merging this run's hand-built half: the planner's reply gained `edits`, and the known-good copy fed the judged
+    factory its own older script, so the merge reverted. The tiny run now writes the judged checkout's
+    `known_good.SCRIPT`. To see it: `pytest tests/test_bootstrap.py -k judged_factorys`.
   - Not done here: `factory/engine.py`'s End reason names the command `factory answer`; `docs/backlog.md` holds it, with
     four other ideas from this run.
 

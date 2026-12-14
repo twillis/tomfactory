@@ -20,7 +20,7 @@ def planned(edits):
     ([], None),
     (["factory/operations.py"], None),
     (["factory/checks.py"], "factory/checks.py"),                   # a hand-built file
-    (["features/ref_data.feature"], "features/ref_data.feature"),   # inside a hand-built folder
+    (["features/greeting.feature"], "features/greeting.feature"),   # inside a hand-built folder
     (["`./factory/checks.py`"], "factory/checks.py"),               # as a path is written in prose
     ([".factory.toml"], ".factory.toml"),                           # protected
 ])
