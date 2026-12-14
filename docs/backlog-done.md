@@ -239,3 +239,7 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   **Declined** by the operator, 2026-12-14: steps write the retro and the backlog inside the sandbox, and the guard, undo and commits all work through git on the
   checkout; mounting a folder outside it would need its own undo. His words: "Seems more trouble than it's worth I
   think we should keep the docs where they are then". The leak it guarded against is checked at merge instead (orchestrator/playbook.md).
+- **Warning** — `factory/workflows.py` (hand-built) `plan`: the plain planner of change and tidy runs has no `edits` key or `plan_edits_allowed` check, so a plan without a dialogue can still give the build a hand-built file that its guard undoes (run 240's kink). (S2; FR-184.)
+  **Closed** by hand, 2026-12-14 (the operator's "Do b by hand"): both planners carry `edits`, are checked by `plan_edits_allowed`, and are told the `untouchable` files up front.
+- **Suggestion** — `factory/workflows.py` (hand-built) `dialogue_planner`: give it the `hand_built` paths as an input, so it does not learn them by spending a round sent back by `plan_edits_allowed` (mind driver.py:262's scenarios fragment). (S2.)
+  **Closed** by hand, 2026-12-14 (the operator's "Do b by hand"): both planners carry `edits`, are checked by `plan_edits_allowed`, and are told the `untouchable` files up front.

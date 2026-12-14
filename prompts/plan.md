@@ -42,6 +42,11 @@ may write only under: {{docs_paths}}. The builder may write anywhere except the 
 The factory itself adds the run's record under `docs/runs/`; the architect keeps a backlog and,
 on a sprint, a retro is written under the documentation paths.
 
+No step may change these files, whatever its scope; an edit to one is written in the plan as code, for the
+orchestrator to make on main before approval:
+
+{{untouchable}}
+
 Give no step a file it may not write, and none that does not exist unless the plan has the
 right step create it. A document outside those paths that the change makes out of date (a
 standing requirement, a run order) is not for any step: name it in the plan as left for the
@@ -69,5 +74,7 @@ while still being complete.
 In your reply's JSON object:
 
 - `plan`: the plan, as Markdown text
+- `edits`: every file the plan gives a later step to change or create, as a path from the codebase's root; never
+  one of the files above that no step may change
 - `ideals_addressed`: one sentence per ideal that applies, saying how the plan follows it
 - `conflicts`: one sentence for each place the request conflicts with an ideal; empty if none

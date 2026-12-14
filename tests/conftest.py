@@ -206,7 +206,7 @@ def to_the_end(target, fake, request="Add a greeting", **kw):
     return run, waits
 
 
-PLAN = {"plan": "Add hello.py that prints hello.", "ideals_addressed": ["keeps the layers apart"],
+PLAN = {"plan": "Add hello.py that prints hello.", "edits": [], "ideals_addressed": ["keeps the layers apart"],
         "conflicts": []}
 
 

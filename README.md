@@ -1068,7 +1068,9 @@ given it too), for the architect `readability` (the functions the readability sm
 test writer mending `defective_tests` (the tests the builder's reports named) and `failing_tests` (what the last
 test run's report named as failing, with messages), for each step that writes code or tests `limits` (the
 codebase's line length and test budget, to write within), for the final reviews `hand_built` (the codebase's
-hand-built files and folders, among which they find the operator's acceptance scenarios),
+hand-built files and folders, among which they find the operator's acceptance scenarios), for both planners
+`untouchable` (the hand-built and protected files, which no step may change, so a plan gives none of them to a
+later step),
 and for a spike `branch`, `probe_command`, `probe_output` and `spike_answer`. Each is one entry in `INPUTS` in
 `factory/inputs.py`; a new input is one entry there. An input placed under a heading has its own headings pushed
 below that heading, unless its placeholder is fenced or it is raw output named in `inputs.VERBATIM` (`failure`,

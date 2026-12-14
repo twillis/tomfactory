@@ -1,8 +1,10 @@
 """No step may change a hand-built or protected file, and the factory says so before a build tries (FR-184): the
 dialogue planner names the files its plan gives a later step, and the guard's note says why it refused each file."""
+from types import SimpleNamespace
+
 import pytest
 
-from factory import checks, config
+from factory import checks, config, engine, workflows
 from factory.engine import Step
 
 HAND_BUILT = ("factory/checks.py", "features/")
@@ -54,3 +56,22 @@ HAND_BUILT_NOTE = "hand-built, and no step may change them: tests/canary.py"
 def test_the_guard_says_why_it_refused_each_file(scope, changed, settings, says):
     result = refused(scope, changed, **settings)
     assert not result.passed and all(part in result.note for part in says), result.note
+
+
+@pytest.mark.fr("FR-184")
+@pytest.mark.parametrize("table, planner", [
+    (workflows.STEPS, "plan"),                          # a change or tidy run's plain planner
+    (workflows.SPRINT_STEPS, "dialogue_planner"),
+], ids=["plain", "dialogue"])
+def test_every_planner_is_told_what_no_step_may_change_and_is_checked_for_it(table, planner):
+    step = engine.get(planner, table)
+    assert "plan_edits_allowed" in step.checks and step.envelope["edits"] == "list"
+    assert "untouchable" in step.inputs                 # told up front, not by being sent back
+
+
+@pytest.mark.fr("FR-184")
+def test_the_untouchable_input_lists_the_hand_built_paths_and_the_protected_files():
+    from factory import inputs
+    settings = config.TargetConfig(hand_built=("factory/checks.py", "features/"))
+    told = inputs.INPUTS["untouchable"](SimpleNamespace(settings=settings))
+    assert all(f"`{path}`" in told for path in (*settings.hand_built, *checks.PROTECTED))

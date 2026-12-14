@@ -14,10 +14,11 @@ STEPS: list[Step] = [
     # "spec" allows spec kit's documents where the target uses spec kit, and nothing elsewhere:
     # so in this plain cycle the planner changes no file.
     Step("plan", "agent", persona="planner", capabilities="read+edit", may_change="spec", on_pass=WAIT,
-         on_approve="baseline", commit_after=True, smells=("plan_lines_within_length",), on_fail=Rework("plan"),
+         on_approve="baseline", commit_after=True, checks=("plan_edits_allowed",), smells=("plan_lines_within_length",),
+         on_fail=Rework("plan"),
          inputs=("request", "run_kind", "constitution", "ideals", "previous_plan", "comment", "failure",
-                 "test_paths", "docs_paths"),
-         envelope={"plan": "text", "ideals_addressed": "list", "conflicts": "list"}),
+                 "test_paths", "docs_paths", "untouchable"),
+         envelope={"plan": "text", "edits": "list", "ideals_addressed": "list", "conflicts": "list"}),
 
     Step("baseline", "code", on_pass="write_tests", checks=("baseline",)),
 
@@ -177,7 +178,7 @@ DIALOGUE = [
     # It proposes aligned with the plan and an estimate, or asks something: its own check holds it to one (FR-122).
     _speaker("dialogue_planner", "planner", "dialogue_architect", checks=("dialogue_moves", "plan_edits_allowed"),
              smells=("plan_lines_within_length",),
-             inputs=("draft", "similar_runs", "test_paths", "docs_paths"),
+             inputs=("draft", "similar_runs", "test_paths", "docs_paths", "untouchable"),
              envelope={"aligned": ("yes", "no"), "how_much": "text", "plan": "text", "estimate": "text",
                        "edits": "list", "declined": "list", "ideals_addressed": "list", "conflicts": "list"}),
     _speaker("dialogue_architect", "architect", "dialogue_check", inputs=("draft", "docs_paths")),

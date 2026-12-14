@@ -65,6 +65,11 @@ Each later step may change only its own part of the codebase, and the factory un
 may write only under: {{test_paths}}. The documenter and the architect may write only under: {{docs_paths}}. The
 builder may write anywhere except the test paths. The factory itself adds the run's record under `docs/runs/`.
 
+No step may change these files, whatever its scope; an edit to one is written in the plan as code, for the
+orchestrator to make on main before approval:
+
+{{untouchable}}
+
 Give no step a file it may not write, and none that does not exist unless the plan has the right step create it. A
 file the plan deletes is deleted by the step that may change it, which lists it under `delete` in its reply and the
 factory deletes it: name that step. A document outside those paths that the change makes out of date is not for any
@@ -98,8 +103,8 @@ In your reply's JSON object:
 - `plan`: the whole plan, as Markdown, when aligned; your draft so far, or empty, when not
 - `estimate`: when aligned, your judgement of the work (how many steps, how big a change, how many minutes) and the
   money it will cost, beside the similar runs above; empty when not
-- `edits`: every file the plan gives a later step to change or create, as a path from the codebase's root; never a
-  hand-built one, whose edit the plan writes as code for the orchestrator to make on main before approval
+- `edits`: every file the plan gives a later step to change or create, as a path from the codebase's root; never
+  one of the files above that no step may change
 - `declined`: each point from the last round you declined, and why, one sentence each; empty if none
 - `ideals_addressed`: one sentence per ideal that applies, saying how the plan follows it
 - `conflicts`: one sentence for each place the ask conflicts with an ideal; empty if none
