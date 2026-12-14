@@ -222,7 +222,7 @@ def test_findings_that_are_not_where_the_note_belongs_are_sent_back(home, tmp_pa
 ])
 def test_a_spike_ends_as_its_findings_say(found, ends):
     finish = engine.get("finish", workflows.SPIKE_STEPS)
-    then = engine.next_step(finish, StepResult(True), {}, 3, found, asked={})
+    then = engine.next_step(finish, StepResult(True), {}, 3, found)
     assert then == ends if isinstance(ends, End) else then.outcome == ends
 
 
@@ -331,8 +331,8 @@ def test_a_failed_retro_does_not_stop_a_spike(home, tmp_path, fake_notify):
 def test_a_capped_rework_may_end_the_run_when_it_has_had_its_tries():
     run_probe = engine.get("run_probe", workflows.SPIKE_STEPS)
     cannot = StepResult(False, "check", CheckResult(False, "no such file: x.py", name="probe_ran"))
-    assert engine.next_step(run_probe, cannot, {"probe": 1}, 3, asked={}) == Run("probe")
-    ended = engine.next_step(run_probe, cannot, {"probe": 2}, 3, asked={})
+    assert engine.next_step(run_probe, cannot, {"probe": 1}, 3) == Run("probe")
+    ended = engine.next_step(run_probe, cannot, {"probe": 2}, 3)
     assert ended.outcome == "inconclusive" and "no such file: x.py" in ended.reason
 
 

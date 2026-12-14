@@ -113,7 +113,7 @@ A check is a named function in `factory/checks.py`, registered by name, with the
 | Check | Passes when |
 |-------|-------------|
 | `factory_untouched` | the factory's package folder, `personas/`, `prompts/` and `ideals.md` have the same fingerprint as before the step |
-| `changes_allowed` | every file the step changed in the checkout is within the step's `may_change` scope, and none is hand-built or protected, whatever the scope (FR-184); its note says why it refused each file |
+| `changes_allowed` | every file the step changed in the checkout is within the step's `may_change` scope |
 | `envelope_valid` (agent steps only) | the reply ended with a JSON object carrying every required key with the right type |
 
 **Step-specific**, named in an entry's `checks`:

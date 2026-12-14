@@ -120,7 +120,7 @@ def _speaks(blocking=None):
 SCRIPT = [
     _speaks(),
     {"envelope": {"questions": [], "measure": [], "rulings_checked": [], "aligned": "yes", "how_much": "little",
-                  "plan": PLAN["plan"], "estimate": "small", "edits": [], "declined": [], "ideals_addressed": [],
+                  "plan": PLAN["plan"], "estimate": "small", "declined": [], "ideals_addressed": [],
                   "conflicts": []}},
     _speaks(blocking=()), _speaks(blocking=()),
     {"envelope": {"summary": "a greeting test", "test_files": ["tests/test_hello.py"], "edge_cases": ["no name"]},

@@ -12,7 +12,7 @@ import pytest
 from factory import cli, config, dialogue, driver, operations, records, run_record, workflows, engine
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import (ARCHITECT, SOUND, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
+from tests.conftest import (ARCHITECT, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
                             commit_files, drive_with, git, in_process, merges, planner_says, section, speaks,
                             sprint_settings, to_the_end)
 from tests.fake_agent import FakeAgent
@@ -738,7 +738,7 @@ def test_a_tidy_may_reach_aligned_in_its_first_round_with_no_questions(home, spr
     tidied = {"envelope": {"summary": "gave the greeting one home", "files_changed": ["hello.py"]},
               "files": {"hello.py": "GREETING = 'hello'\n\n\ndef greet(name=''):\n    return GREETING\n"}}
     run, waits = to_the_end(sprint, FakeAgent([speaks(), planner_says(how_much="none: a tidy with a plain aim"),
-                                               speaks(blocking=()), speaks(blocking=()), tidied, SOUND, REVIEW]),
+                                               speaks(blocking=()), speaks(blocking=()), tidied, REVIEW]),
                             run_kind="tidy-code")
     assert run.outcome == "accepted", run.reason
     assert names(home, run)[:4] == SPEAKERS and waits == 1

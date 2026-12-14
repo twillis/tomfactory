@@ -98,8 +98,6 @@ In your reply's JSON object:
 - `plan`: the whole plan, as Markdown, when aligned; your draft so far, or empty, when not
 - `estimate`: when aligned, your judgement of the work (how many steps, how big a change, how many minutes) and the
   money it will cost, beside the similar runs above; empty when not
-- `edits`: every file the plan gives a later step to change or create, as a path from the codebase's root; never a
-  hand-built one, whose edit the plan writes as code for the orchestrator to make on main before approval
 - `declined`: each point from the last round you declined, and why, one sentence each; empty if none
 - `ideals_addressed`: one sentence per ideal that applies, saying how the plan follows it
 - `conflicts`: one sentence for each place the ask conflicts with an ideal; empty if none

@@ -239,7 +239,7 @@ def planner_says(plan=PLAN["plan"], questions=(), measure=(), estimate="small: o
     return {"envelope": {"questions": list(questions), "measure": list(measure), "rulings_checked": checked(questions),
                          "aligned": "yes" if aligned else "no",
                          "how_much": how_much, "plan": plan if aligned else "", "estimate": estimate if aligned else "",
-                         "edits": [], "declined": list(declined), "ideals_addressed": PLAN["ideals_addressed"], "conflicts": []},
+                         "declined": list(declined), "ideals_addressed": PLAN["ideals_addressed"], "conflicts": []},
             "cost": cost}
 
 
@@ -272,7 +272,6 @@ BUILD = {"envelope": {"summary": "added greet", "files_changed": ["hello.py"], "
 ARCHITECT = {"envelope": {"summary": "sound, with one thing to tidy later",
                           "suggestions": ["the greeting text is repeated; give it one home"], "warnings": []},
              "files": {"docs/backlog.md": "- the greeting text is repeated; give it one home\n"}}
-SOUND = {"envelope": {"summary": "sound", "suggestions": [], "warnings": []}}    # an architect with nothing to add
 REVIEW = {"envelope": {"verdict": "accept", "reasons": ["it matches the request"], "ideals_broken": []}}
 DOCUMENT = {"envelope": {"summary": "Added a greeting.", "files_changed": ["CHANGELOG.md"]},
             "files": {"CHANGELOG.md": "- Added a greeting.\n"}}

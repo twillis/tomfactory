@@ -218,15 +218,6 @@ def attempts_climbed(gw, run_id, name) -> int:
     return sum(1 for s in earlier if s.failure not in NOT_THE_WORK)
 
 
-def questions_counted(gw, run_id, name) -> int:
-    """How many of this step's questions count toward its limit (FR-183): those asked since the operator last sent
-    the work back, but those the operator or the orchestrator answered (FR-105, FR-140). One the lead answered
-    counts, so a step that only ever asks still ends."""
-    since = sent_back_at(gw, run_id)
-    asked = gw.query("questions", {"run_id": run_id, "step": name})
-    return sum(1 for q in asked if q.asked_at >= since and q.answered_by not in ANSWERERS)
-
-
 def attempts_counted(gw, run_id, name) -> int:
     """How many of this step's runs count toward its attempt limit: its own failures and successes since the
     operator last sent the work back, leaving out a run that asked a question the operator or the orchestrator
