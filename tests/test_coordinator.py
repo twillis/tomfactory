@@ -1,7 +1,8 @@
 """`tomfactory` opens Claude Code as the coordinator; the operator's own rules live in `operator.md` (FR-186).
+`tomfactory --web` opens the operator's workbench for this clone instead (FR-188).
 
-No test starts Claude Code: `shutil.which` and `os.execvp` are patched on the launcher, and the command line it
-would run is recorded instead.
+No test starts Claude Code or the workbench: `shutil.which` and `os.execvp` are patched on the launcher, and the
+command line it would run is recorded instead.
 """
 import os
 import re
@@ -88,6 +89,57 @@ def test_it_refuses_naming_why_and_starts_nothing(launched, monkeypatch, tmp_pat
 def test_the_tomfactory_command_is_installed_from_the_project():
     project = tomllib.loads((CLONE / "pyproject.toml").read_text())
     assert project["project"].get("scripts", {}).get("tomfactory") == "factory.coordinator:main"
+
+
+# ---- the workbench ----
+
+def missing(program):
+    """A `which` that finds every program but `program`."""
+    return lambda name: None if name == program else f"/usr/bin/{name}"
+
+
+@pytest.mark.fr("FR-188")
+@pytest.mark.parametrize("after, broken", [
+    ([], False),
+    (["--token", "T"], False),
+    (["--home", "/x", "--token", "T"], False),
+    ([], True),
+], ids=["alone", "token", "order-kept", "without-claude-or-factory-md"])
+def test_web_hands_the_terminal_to_the_workbench_for_this_clone_with_the_words_after_it(launched, monkeypatch,
+                                                                                         tmp_path, after, broken):
+    coordinator, calls = launched
+    if broken:                                     # the workbench needs neither Claude Code nor the command file
+        monkeypatch.setattr(coordinator.shutil, "which", missing("claude"))
+        monkeypatch.setattr(coordinator, "COMMAND_FILE", tmp_path / "gone.md")
+    coordinator.main(["--web", *after])
+    assert calls == [("tomfactory-workbench",
+                      ["tomfactory-workbench", "serve", "--factory", str(CLONE), "--open", *after])]
+
+
+@pytest.mark.fr("FR-188")
+@pytest.mark.parametrize("words", [["status", "--web"], ["the", "--web", "page"]])
+def test_web_anywhere_but_first_is_a_word_for_the_coordinator(launched, words):
+    coordinator, calls = launched
+    coordinator.main(words)
+    assert calls == [("claude", ["claude", "--", coordinator.first_prompt(words)])]
+
+
+@pytest.mark.fr("FR-188")
+def test_web_refuses_when_the_workbench_is_not_installed_and_starts_nothing(launched, monkeypatch, capsys):
+    coordinator, calls = launched
+    monkeypatch.setattr(coordinator.shutil, "which", missing("tomfactory-workbench"))
+    assert coordinator.main(["--web"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("tomfactory: "), err
+    for word in ("tomfactory-workbench", "the workbench's own clone", "uv tool install --editable ."):
+        assert word in err, word
+    assert calls == []
+
+
+@pytest.mark.fr("FR-188")
+@pytest.mark.parametrize("says", ["tomfactory --web", "tomfactory-workbench", "the workbench's own clone"])
+def test_the_readme_says_how_to_open_the_workbench_and_install_it_from_its_own_clone(says):
+    assert says in flat(section(read("README.md"), "### The quickest way: `tomfactory`"))
 
 
 # ---- the playbook and the README ----
