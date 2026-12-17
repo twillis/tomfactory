@@ -4,6 +4,18 @@
 
 ### Added
 
+- **`tomfactory --web` opens the workbench (FR-188).** Typing `tomfactory --web` starts the operator's workbench for
+  this factory and opens its page in the browser, instead of opening Claude Code. Words after `--web` are passed on
+  unchanged, so `tomfactory --web --token T` works.
+  - It refuses, exit 1, when `tomfactory-workbench` is not on the PATH. Install the workbench once, from the workbench's
+    own clone, with `uv tool install --editable .`. The factory installs nothing and imports none of the workbench's code.
+  - It does not need `claude` or `orchestrator/factory.md`. Without `--web`, `tomfactory` is as before (FR-186); `--web`
+    anywhere but first is a word for the coordinator.
+  - Where it lives: `open_workbench` and `main` in `factory/coordinator.py`, `CLONE` in `factory/config.py`, and FR-188
+    in `specs/001-near-loop-factory/spec.md`.
+  - To see it: `pytest tests/test_coordinator.py -k "web or workbench"`. No test starts the workbench.
+  - Not done here: the workbench's own page is its codebase's to build. The backlog entry for `tomfactory --web` stays open.
+
 - **A codebase may name its test files (FR-187).** `test_files = ["test_*.py"]` in `.factory.toml`: only the run's
   files whose names match are given to `red_command`, by red and by the breaks. A helper written beside the tests (a
   script a test starts) was given too, failed on its own, and so settled red and left every break proving nothing.
