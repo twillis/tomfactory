@@ -1,6 +1,6 @@
-# Run 244
+# Run 244: accepted
 
-*A change run, started 2026-12-17 00:49 UTC.*
+*A change run, started 2026-12-17 00:49 UTC, took 74m 16s, an estimated $6.17 of agent time.*
 
 ## The request
 
@@ -323,3 +323,381 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - S8: FR-186 gets tests written first, covering the prompt, the handover, every refusal, the entry point and the playbook's text.
 - S9: the plan reuses `agent.without_front_matter`, `agent.PROGRAM` and `config.PACKAGE_DIR`, and drops the privacy test that could not fail. The one remaining duplicate, the substitution in `install.sh`, is a named tidy.
 - Constitution I: the operator's own file stays theirs. No code reads it, and the playbook tells the coordinator never to copy it anywhere.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| merge_questions | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- Everything in the plan's parts 1 to 6 is present: the launcher, agent.interactive, config.ORCHESTRATOR_DIR, the [project.scripts] entry, the playbook's operator.md item and pointer, the full pronoun pass, the README, spec and plan entries, the closed backlog entry and the tests. Nothing is missing.
+- The playbook's path for operator.md ($TOMFACTORY_HOME, else ~/.tomfactory) matches config.home(). The FR-186 text in spec.md is the plan's wording, unchanged.
+- All 9 breaks were caught and none survived, so there is no smell to report from FR-185.
+- tests/test_coordinator.py defines its own `between` and `flat` helpers although tests/conftest.py already has `section(text, heading)`, which would serve both the playbook and README sections. That breaks constitution S9's one-home rule, which covers tests. The architect logged it in the backlog; decide at merge whether to fix it first.
+- My standing rule is to reject work that breaks an ideal, but this step only allows accept or rework and says a broken ideal does not stop the run. I followed the step and report the break here and in ideals_broken.
+- The changelog says it does not reconcile 1,030 passed with the plan's 1,083. With 67 skipped and 5 deselected the total is 1,102, which fits 1,083 plus this run's new tests, so the changelog could simply say they agree.
+- No hand-built file is a feature file, so there are no Then steps to judge.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- Constitution S9 (a change MUST NOT add code that repeats what existing code already does, tests included): tests/test_coordinator.py adds `between`/`flat` section helpers that repeat tests/conftest.py `section`.
+
+### Implementation details
+
+- The refusal for a missing `claude` says "the agent program `claude` is not on the PATH" where the plan wrote "Claude Code's `claude` is not on the PATH"; it still names claude and the PATH, as the spec and test require.
+- `main` ends with `return 0` after `os.execvp`, which the plan's code did not have. This settles the plan check's declined note about the `-> int` annotation without changing behaviour.
+- The note not taken (plan check) about factory/agent.py's module docstring was applied anyway: the docstring now says only the tomfactory command opens the program interactively.
+- The notes not taken (architect and plan check) about renaming the FR-139 test were applied anyway: it is now ..._the_operators_answers_as_theirs.
+- The note not taken (plan check) about widening the pronoun test was applied anyway: the test checks \b(he|him|his)\b case-insensitively instead of only \bhim\b.
+- Test 2 is parametrised with an extra case, main() reading sys.argv as the installed script does.
+- A README test was added that checks the section names `uv tool install --editable .`, `tomfactory status` and `operator.md`; the plan relied only on the existing module-map test.
+- The README gains a second subheading, "`/factory` inside a session you already have", over the existing install.sh steps.
+- The plan's part 6 asked the architect for one backlog tidy; three were added (install.sh's substitution, where the home rule is stated, and the test helpers).
+- The coordinator's module docstring says "the agent program" where the plan said "Claude Code"; this is wording only.
+
+### Architect's warnings
+
+- none
+
+### Architect's suggestions
+
+- orchestrator/install.sh: fill in @TOMFACTORY@ through factory.coordinator instead of its own sed, so the placeholder has one home; the two copies already resolve the clone's path differently (pwd vs symlinks resolved).
+- orchestrator/playbook.md 'Start of a session' item 1 and README.md: take operator.md's location from config.home() (for example a @TOMFACTORY_HOME@ filled in beside @TOMFACTORY@) instead of restating '$TOMFACTORY_HOME, else ~/.tomfactory' in prose, so a change to config.home cannot quietly send the coordinator to the wrong file.
+- tests/test_coordinator.py: drop the local flat/between helpers and use tests/conftest.py section(text, heading), as the 2026-12-11 tidy did elsewhere, so reordering the playbook does not change what the tests read.
+
+## What changed
+
+Added FR-186 to CHANGELOG.md under Unreleased: `tomfactory` now opens Claude Code as the coordinator. Typing `tomfactory` (or `tomfactory status`) in a codebase starts an interactive session whose first prompt is the `/factory` command's text, with the clone's path filled in and nothing installed into Claude Code. It runs on the subscription with no API key. It refuses with exit 1, naming why, when `claude` is not on the PATH or `orchestrator/factory.md` is not beside the factory. The install step is `uv tool install --editable .`, and `install.sh` stays. The operator's own rules go in `~/.tomfactory/operator.md`; the playbook reads that file first and says it wins, and the file is never copied into the repository. Under Changed, the playbook now speaks of "the operator" (they/them) and its "How to talk to him" section is a pointer. The notes record the factory's test result for attempt 1 (1030 passed, 67 skipped, 5 deselected, 1 warning), 120 lines of tests added, 2 lines rewritten, no test file deleted, and two over-length lines the factory recorded (coordinator.py's refusal line and spec.md:419). The notes also list what the operator still has to do: install the command, and add names to their own `operator.md`. No code or tests were changed.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- dialogue_planner (attempt 1), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 149: return refuse(f"no orchestrator/factory.md beside the factor
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:419 (910)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `1030 passed, 67 skipped, 5 deselected, 1 warning in 328.21s (0:05:28)`
+- Lines of tests this run added: 120; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 2; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: dialogue_planner (attempt 1), plan_lines_within_length: 1 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 149: return refuse(f"no orchestrator/factory.md beside the factor; build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:419 (910)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+FFFEEEEFFFFFFF.........F.......................                          [100%]
+==================================== ERRORS ====================================
+_ ERROR at setup of test_it_hands_the_terminal_to_claude_code_with_the_prompt_after_a_double_dash[argv0-None] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x72e1c808f680>
+
+    @pytest.fixture
+    def launched(monkeypatch):
+>       from factory import coordinator
+E       ImportError: cannot import name 'coordinator' from 'factory' (/home/twillis/.tomfactory/workspaces/244/factory/__init__.py)
+
+tests/test_coordinator.py:28: ImportError
+_ ERROR at setup of test_it_hands_the_terminal_to_claude_code_with_the_prompt_after_a_double_dash[None-command_line1] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x72e1c808fce0>
+
+    @pytest.fixture
+    def launched(monkeypatch):
+>       from factory import coordinator
+E       ImportError: cannot import name 'coordinator' from 'factory' (/home/twillis/.tomfactory/workspaces/244/factory/__init__.py)
+
+tests/test_coordinator.py:28: ImportError
+_ ERROR at setup of test_it_refuses_naming_why_and_starts_nothing[no claude-named0] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x72e1c8760c50>
+
+    @pytest.fixture
+    def launched(monkeypatch):
+>       from factory import coordinator
+E       ImportError: cannot import name 'coordinator' from 'factory' (/home/twillis/.tomfactory/workspaces/244/factory/__init__.py)
+
+tests/test_coordinator.py:28: ImportError
+_ ERROR at setup of test_it_refuses_naming_why_and_starts_nothing[no command file-named1] _
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x72e1c8761c50>
+
+    @pytest.fixture
+    def launched(monkeypatch):
+>       from factory import coordinator
+E       ImportError: cannot import name 'coordinator' from 'factory' (/home/twillis/.tomfactory/workspaces/244/factory/__init__.py)
+
+tests/test_coordinator.py:28: ImportError
+=================================== FAILURES ===================================
+_ test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words[words0-What I want: ] _
+
+words = [], last_line = 'What I want: '
+
+    @pytest.mark.fr("FR-186")
+    @pytest.mark.parametrize("words, last_line", [
+        ([], "What I want: "),
+        (["status"], "What I want: status"),
+        (["the", "next", "capability"], "What I want: the next capability"),
+    ])
+    def test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words(words, last_line):
+>       from factory.coordinator import first_prompt
+E       ModuleNotFoundError: No module named 'factory.coordinator'
+
+tests/test_coordinator.py:44: ModuleNotFoundError
+_ test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words[words1-What I want: status] _
+
+words = ['status'], last_line = 'What I want: status'
+
+    @pytest.mark.fr("FR-186")
+    @pytest.mark.parametrize("words, last_line", [
+        ([], "What I want: "),
+        (["status"], "What I want: status"),
+        (["the", "next", "capability"], "What I want: the next capability"),
+    ])
+    def test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words(words, last_line):
+>       from factory.coordinator import first_prompt
+E       ModuleNotFoundError: No module named 'factory.coordinator'
+
+tests/test_coordinator.py:44: ModuleNotFoundError
+_ test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words[words2-What I want: the next capability] _
+
+words = ['the', 'next', 'capability']
+last_line = 'What I want: the next capability'
+
+    @pytest.mark.fr("FR-186")
+    @pytest.mark.parametrize("words, last_line", [
+        ([], "What I want: "),
+        (["status"], "What I want: status"),
+        (["the", "next", "capability"], "What I want: the next capability"),
+    ])
+    def test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words(words, last_line):
+>       from factory.coordinator import first_prompt
+E       ModuleNotFoundError: No module named 'factory.coordinator'
+
+tests/test_coordinator.py:44: ModuleNotFoundError
+__________ test_the_tomfactory_command_is_installed_from_the_project ___________
+
+    @pytest.mark.fr("FR-186")
+    def test_the_tomfactory_command_is_installed_from_the_project():
+        project = tomllib.loads((CLONE / "pyproject.toml").read_text())
+>       assert project["project"].get("scripts", {}).get("tomfactory") == "factory.coordinator:main"
+E       AssertionError: assert None == 'factory.coordinator:main'
+E        +  where None = <built-in method get of dict object at 0x72e1c797f140>('tomfactory')
+E        +    where <built-in method get of dict object at 0x72e1c797f140> = {}.get
+E        +      where {} = <built-in method get of dict object at 0x72e1c797fa40>('scripts', {})
+E        +        where <built-in method get of dict object at 0x72e1c797fa40> = {'name': 'tomfactory', 'version': '0.1.0', 'description': 'A small near-loop software factory (proof of concept).', 'requires-python': '>=3.13', ...}.get
+
+tests/test_coordinator.py:88: AssertionError
+_____ test_the_playbook_starts_a_session_by_reading_operator_md_which_wins _____
+
+    @pytest.mark.fr("FR-186")
+    def test_the_playbook_starts_a_session_by_reading_operator_md_which_wins():
+        start = between(flat("orchestrator/playbook.md"), "## Start of a session", "## Writing a request")
+        first = between(start, "1. ", "2. ")
+>       assert "operator.md" in first and "wins" in first, first
+E       AssertionError: 1. Read the target's standing documents, newest first: `requirements/` (the specification and the run order), the last run's record in `docs/runs/` and retro in `docs/retros/`, `docs/backlog.md`. 
+E       assert ('operator.md' in "1. Read the target's standing documents, newest first: `requirements/` (the specification and the run order), the last run's record in `docs/runs/` and retro in `docs/retros/`, `docs/backlog.md`. ")
+
+tests/test_coordinator.py:97: AssertionError
+_ test_the_playbook_points_to_operator_md_for_how_to_talk_to_the_operator_and_keeps_no_rules_of_its_own _
+
+    @pytest.mark.fr("FR-186")
+    def test_the_playbook_points_to_operator_md_for_how_to_talk_to_the_operator_and_keeps_no_rules_of_its_own():
+        playbook = flat("orchestrator/playbook.md")
+>       assert "## How to talk to him" not in playbook
+E       AssertionError: assert '## How to talk to him' not in '--- kind: p... all are in.'
+E         
+E         '## How to talk to him' is contained here:
+E         ?                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          ...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_coordinator.py:103: AssertionError
+__________ test_the_playbook_speaks_of_the_operator_not_he_him_or_his __________
+
+    @pytest.mark.fr("FR-186")
+    def test_the_playbook_speaks_of_the_operator_not_he_him_or_his():
+        said = re.findall(r"\b(?:he|him|his)\b", (CLONE / "orchestrator" / "playbook.md").read_text(), re.IGNORECASE)
+>       assert said == []
+E       AssertionError: assert ['him', 'his'...', 'his', ...] == []
+E         
+E         Left contains 76 more items, first extra item: 'him'
+E         Use -v to get more diff
+
+tests/test_coordinator.py:112: AssertionError
+_ test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live[uv tool install --editable .] _
+
+says = 'uv tool install --editable .'
+
+    @pytest.mark.fr("FR-186")
+    @pytest.mark.parametrize("says", ["uv tool install --editable .", "tomfactory status", "operator.md"])
+    def test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
+>       assert says in between(flat("README.md"), "## Driving it from Claude Code", "## How a run flows")
+E       AssertionError: assert 'uv tool install --editable .' in '## Driving it from Claude Code: `/factory` You can run the factory by hand with the commands below. Or let Claude Cod...ing and merges nothing without your word. When you change how you want it to work, change `orchestrator/playbook.md`. '
+E        +  where '## Driving it from Claude Code: `/factory` You can run the factory by hand with the commands below. Or let Claude Cod...ing and merges nothing without your word. When you change how you want it to work, change `orchestrator/playbook.md`. ' = between('# tomfactory A small software factory you run on your own machine, so you can work *near* the loop instead of *in* it...test names (constitution S8). The full specification, plan and design decisions are in `specs/001-near-loop-factory/`.', '## Driving it from Claude Code', '## How a run flows')
+E        +    where '# tomfactory A small software factory you run on your own machine, so you can work *near* the loop instead of *in* it...test names (constitution S8). The full specification, plan and design decisions are in `specs/001-near-loop-factory/`.' = flat('README.md')
+
+tests/test_coordinator.py:118: AssertionError
+_ test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live[tomfactory status] _
+
+says = 'tomfactory status'
+
+    @pytest.mark.fr("FR-186")
+    @pytest.mark.parametrize("says", ["uv tool install --editable .", "tomfactory status", "operator.md"])
+    def test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
+>       assert says in between(flat("README.md"), "## Driving it from Claude Code", "## How a run flows")
+E       AssertionError: assert 'tomfactory status' in '## Driving it from Claude Code: `/factory` You can run the factory by hand with the commands below. Or let Claude Cod...ing and merges nothing without your word. When you change how you want it to work, change `orchestrator/playbook.md`. '
+E        +  where '## Driving it from Claude Code: `/factory` You can run the factory by hand with the commands below. Or let Claude Cod...ing and merges nothing without your word. When you change how you want it to work, change `orchestrator/playbook.md`. ' = between('# tomfactory A small software factory you run on your own machine, so you can work *near* the loop instead of *in* it...test names (constitution S8). The full specification, plan and design decisions are in `specs/001-near-loop-factory/`.', '## Driving it from Claude Code', '## How a run flows')
+E        +    where '# tomfactory A small software factory you run on your own machine, so you can work *near* the loop instead of *in* it...test names (constitution S8). The full specification, plan and design decisions are in `specs/001-near-loop-factory/`.' = flat('README.md')
+
+tests/test_coordinator.py:118: AssertionError
+_ test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live[operator.md] _
+
+says = 'operator.md'
+
+    @pytest.mark.fr("FR-186")
+    @pytest.mark.parametrize("says", ["uv tool install --editable .", "tomfactory status", "operator.md"])
+    def test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
+>       assert says in between(flat("README.md"), "## Driving it from Claude Code", "## How a run flows")
+E       AssertionError: assert 'operator.md' in '## Driving it from Claude Code: `/factory` You can run the factory by hand with the commands below. Or let Claude Cod...ing and merges nothing without your word. When you change how you want it to work, change `orchestrator/playbook.md`. '
+E        +  where '## Driving it from Claude Code: `/factory` You can run the factory by hand with the commands below. Or let Claude Cod...ing and merges nothing without your word. When you change how you want it to work, change `orchestrator/playbook.md`. ' = between('# tomfactory A small software factory you run on your own machine, so you can work *near* the loop instead of *in* it...test names (constitution S8). The full specification, plan and design decisions are in `specs/001-near-loop-factory/`.', '## Driving it from Claude Code', '## How a run flows')
+E        +    where '# tomfactory A small software factory you run on your own machine, so you can work *near* the loop instead of *in* it...test names (constitution S8). The full specification, plan and design decisions are in `specs/001-near-loop-factory/`.' = flat('README.md')
+
+tests/test_coordinator.py:118: AssertionError
+_ test_the_playbook_says_to_answer_measurements_as_the_orchestrator_and_the_operators_answers_as_theirs _
+
+    @pytest.mark.fr("FR-139")
+    def test_the_playbook_says_to_answer_measurements_as_the_orchestrator_and_the_operators_answers_as_theirs():
+        playbook = " ".join((config.PACKAGE_DIR.parent / "orchestrator" / "playbook.md").read_text().split())
+        for section, ends in (("## While a run is open", "## In a dialogue"), ("## In a dialogue", "## At the approval")):
+            said = playbook[playbook.index(section):playbook.index(ends)]
+            assert "--by orchestrator" in said, section
+        in_a_dialogue = playbook[playbook.index("## In a dialogue"):playbook.index("## At the approval")]
+>       assert "answer (orchestrator):" in in_a_dialogue and "as theirs" in in_a_dialogue
+E       assert ('answer (orchestrator):' in '## In a dialogue A dialogue run waits for one of three things, and `factory status` or the end of `factory watch` say...king points the agents could not settle among themselves (his ruling, or "take the plan check\'s points as written"). ' and 'as theirs' in '## In a dialogue A dialogue run waits for one of three things, and `factory status` or the end of `factory watch` say...king points the agents could not settle among themselves (his ruling, or "take the plan check\'s points as written"). ')
+
+tests/test_who_answered.py:126: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_coordinator.py::test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words[words0-What I want: ]
+FAILED tests/test_coordinator.py::test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words[words1-What I want: status]
+FAILED tests/test_coordinator.py::test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words[words2-What I want: the next capability]
+FAILED tests/test_coordinator.py::test_the_tomfactory_command_is_installed_from_the_project
+FAILED tests/test_coordinator.py::test_the_playbook_starts_a_session_by_reading_operator_md_which_wins
+FAILED tests/test_coordinator.py::test_the_playbook_points_to_operator_md_for_how_to_talk_to_the_operator_and_keeps_no_rules_of_its_own
+FAILED tests/test_coordinator.py::test_the_playbook_speaks_of_the_operator_not_he_him_or_his
+FAILED tests/test_coordinator.py::test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live[uv tool install --editable .]
+FAILED tests/test_coordinator.py::test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live[tomfactory status]
+FAILED tests/test_coordinator.py::test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live[operator.md]
+FAILED tests/test_who_answered.py::test_the_playbook_says_to_answer_measurements_as_the_orchestrator_and_the_operators_answers_as_theirs
+ERROR tests/test_coordinator.py::test_it_hands_the_terminal_to_claude_code_with_the_prompt_after_a_double_dash[argv0-None]
+ERROR tests/test_coordinator.py::test_it_hands_the_terminal_to_claude_code_with_the_prompt_after_a_double_dash[None-command_line1]
+ERROR tests/test_coordinator.py::test_it_refuses_naming_why_and_starts_nothing[no claude-named0]
+ERROR tests/test_coordinator.py::test_it_refuses_naming_why_and_starts_nothing[no command file-named1]
+11 failed, 32 passed, 4 errors in 19.50s
+```
+
+### After the build
+
+```text
+........................................................................ [  6%]
+........................................................................ [ 13%]
+........................................................................ [ 19%]
+........................................................................ [ 26%]
+........................................................................ [ 32%]
+........................................................................ [ 39%]
+........................................................................ [ 45%]
+........................................................................ [ 52%]
+...............................ssss....................................s [ 59%]
+ssssssssssssssssssssssssssssssssssssss..........ssssssssssssssssssssssss [ 65%]
+........................................................................ [ 72%]
+........................................................................ [ 78%]
+........................................................................ [ 85%]
+........................................................................ [ 91%]
+........................................................................ [ 98%]
+.................                                                        [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/244/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 6192 non-blank lines; 11 of its 548 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (36), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18), factory/dialogue.py:close_round (17)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1030 passed, 67 skipped, 5 deselected, 1 warning in 328.21s (0:05:28)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.7 | $0.27 |
+| dialogue_planner | 1 | standard | passed | 2.2 | $0.75 |
+| dialogue_architect | 1 | standard | passed | 0.8 | $0.34 |
+| dialogue_check | 1 | standard | passed | 1.3 | $0.45 |
+| merge_questions | 1 | middle | passed | 0.0 | $0.02 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.13 |
+| dialogue_planner | 2 | standard | passed | 1.9 | $0.54 |
+| dialogue_architect | 2 | standard | passed | 0.4 | $0.29 |
+| dialogue_check | 2 | standard | passed | 0.7 | $0.34 |
+| baseline | 1 | - | passed | 5.5 | $0.00 |
+| write_tests | 1 | standard | passed | 1.2 | $0.48 |
+| red | 1 | - | passed | 0.4 | $0.00 |
+| build | 1 | standard | passed | 2.1 | $1.00 |
+| test | 1 | - | passed | 5.5 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.5 | $0.30 |
+| try_breaks | 1 | - | passed | 3.2 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.0 | $0.68 |
+| document | 1 | light | passed | 0.4 | $0.01 |
+| converge | 1 | standard | passed | 0.8 | $0.53 |
+| retro | 1 | light | passed | 1.6 | $0.02 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 30.4 minutes of steps, $6.17.
+Waiting for the operator, and between steps: 43.9 minutes.
+The dialogue's speakers: $3.12 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `957751d Plan: FR-186: `tomfactory` opens Claude Code as the coordinator; the…`
+- `5f217e2 Tests: tests/test_coordinator.py (FR-186) checks that the launcher's…`
+- `1a08c9e Build: Added factory/coordinator.py (the `tomfactory` command: fills…`
+- `ef1ed67 Backlog: A small, well-bounded change: the CLI shape has one home in…`
+- `9ce0324 Docs: Added FR-186 to CHANGELOG.md under Unreleased: `tomfactory` now…`
+- `d68496a Retro: tomfactory's coordinator command (FR-186) passed every step and…`
