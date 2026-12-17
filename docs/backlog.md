@@ -35,6 +35,12 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Suggestion** — `factory/operations.py` `answer`: have `_answer_batch` and `_resume_paused` only record, and reopen-then-carry-on once in `answer`, dropping their `ended` parameter; the FR-180 reopen is written three times, and a new answer path must remember it. (S9.)
 - **Suggestion** — `factory/engine.py` (hand-built) `next_step`: the FR-183 End reason names the CLI command `factory answer`; let the pure engine say a question waits and have the run record or notification add the command, so renaming it leaves the decision layer alone. (Layers; coupling.)
 
+## From run 20261217-004935-coordinator-command (FR-186: the `tomfactory` command and `operator.md`)
+
+- **Suggestion** — `orchestrator/install.sh`: fill in `@TOMFACTORY@` by calling `factory.coordinator` (a small "print the command file filled in" entry) instead of its own `sed`, so the placeholder has one home; today `install.sh` and `coordinator.first_prompt` both substitute it and already resolve the clone's path differently (`pwd` vs symlinks resolved). (S9: one home; the plan's tidy.)
+- **Suggestion** — `orchestrator/playbook.md` "Start of a session" item 1 and `README.md`: say where `operator.md` is from the code's own rule (`config.home()`, for example a `@TOMFACTORY_HOME@` filled in beside `@TOMFACTORY@`), not by restating "`$TOMFACTORY_HOME`, else `~/.tomfactory`" in prose; the home rule now lives in three places and a change to `config.home` would silently send the coordinator to the wrong file. (Coupling; S9.)
+- **Suggestion** — `tests/test_coordinator.py`: drop its own `flat`/`between` and use `tests/conftest.py` `section(text, heading)` for the playbook and README sections, as the 2026-12-11 tidy did for the other tests; `between` names the heading that follows, so reordering the playbook changes what the test reads. (S9: one home; the 2026-12-11 tidy.)
+
 ## Found by hand, 2026-12-14
 
 - **Idea** — `factory/checks.py` (hand-built) `_judged_break`: a break counts as caught when any case its test
@@ -53,12 +59,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## From the operator, 2026-12-16 (ideas, not yet asked for)
 
-- **Idea** — `tomfactory` with no arguments opens Claude Code as the coordinator, with `/factory` and the playbook
-  loaded (`claude --plugin-dir orchestrator --agent coordinator`, or `--append-system-prompt-file`), on the
-  subscription, no API key. The playbook keeps only what holds for any operator and says: if
-  `~/.tomfactory/operator.md` exists, read it too, and it wins. An operator's own rules (how to talk to them, names
-  that must never reach a public repo) live there, outside the repository; the "How to talk to him" section moves
-  out of the playbook into it. Fits several operators sharing one factory.
 - **Idea** — `tomfactory --web` opens one page for the whole review loop, in his words: "a url for the viewer on
   screen where i can chat with the coordinator, a place to go see the artifacts, and a place to see the files and the
   changes for a run. and also a folder tree view so I can read the code base in question so I can chat with the

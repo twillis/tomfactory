@@ -245,3 +245,10 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   **Closed** by hand, 2026-12-14 (the operator's "Do b by hand"): both planners carry `edits`, are checked by `plan_edits_allowed`, and are told the `untouchable` files up front.
 - **Idea** (the operator's "A", 2026-12-03, after run 202) — a mechanical answer to FR-177's question: after the build, the factory breaks the behaviour a new test claims to prove (a mutation of the change's own lines, or of a prompt's required wording) and requires that test to fail; a test that still passes is sent back. FR-177's prompts alone did not make the writer or the review apply the question (run 202's retro). Design after run 203, on real work.
   **Closed** by run `20261214-120110-tests-survive-breaks` (FR-185), as a smell under the operator's "A" of 2026-12-14: a survivor is recorded, not sent back; whether it should is a new "To decide" entry.
+- **Idea** — `tomfactory` with no arguments opens Claude Code as the coordinator, with `/factory` and the playbook
+  loaded (`claude --plugin-dir orchestrator --agent coordinator`, or `--append-system-prompt-file`), on the
+  subscription, no API key. The playbook keeps only what holds for any operator and says: if
+  `~/.tomfactory/operator.md` exists, read it too, and it wins. An operator's own rules (how to talk to them, names
+  that must never reach a public repo) live there, outside the repository; the "How to talk to him" section moves
+  out of the playbook into it. Fits several operators sharing one factory.
+  **Closed** by run `20261217-004935-coordinator-command` (FR-186): a first prompt (`claude -- <prompt>`), not a plugin or system prompt, per the ask.
