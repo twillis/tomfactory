@@ -51,6 +51,39 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   writing. A crash where a revert was due would leave a bad merge on main unjudged: wait for the run's processes
   before cleanup, or retry the removal, and report a cleanup failure without losing the verdict.
 
+## From the operator, 2026-12-16 (ideas, not yet asked for)
+
+- **Idea** — `tomfactory` with no arguments opens Claude Code as the coordinator, with `/factory` and the playbook
+  loaded (`claude --plugin-dir orchestrator --agent coordinator`, or `--append-system-prompt-file`), on the
+  subscription, no API key. The playbook keeps only what holds for any operator and says: if
+  `~/.tomfactory/operator.md` exists, read it too, and it wins. An operator's own rules (how to talk to them, names
+  that must never reach a public repo) live there, outside the repository; the "How to talk to him" section moves
+  out of the playbook into it. Fits several operators sharing one factory.
+- **Idea** — `tomfactory --web` opens one page for the whole review loop, in his words: "a url for the viewer on
+  screen where i can chat with the coordinator, a place to go see the artifacts, and a place to see the files and the
+  changes for a run. and also a folder tree view so I can read the code base in question so I can chat with the
+  coordinator about the code as im reviewing it and the coordinator can answer questions and schedule changes."
+  Notes from the conversation that raised it:
+  - The coordinator sits behind a small protocol of its own (messages in and out, runs and their state, the actions
+    an operator may take), so the page is one client among several: the terminal, a phone app later. "Since we would
+    own the protocol, you really cant say something is impossible."
+  - The coordinator is a continuing Claude Code session the server keeps (`claude -p --resume <session>`, streamed
+    with `--output-format stream-json`), not a reply per message.
+  - The conversation offers actions (approve, agree, merge, an answer) as buttons the operator presses; nothing acts
+    on its own.
+  - Files and diffs in Monaco (diff editor; view zones, widgets and decorations for comments anchored to lines and
+    marks for what a run touched), or CodeMirror 6 with its merge view if Monaco proves heavy.
+  - Desk first, served on localhost. Away from the desk, Claude Code's Remote Control already reaches the same
+    session from a phone, so no route into the laptop is needed for now.
+  - Wrapping it (an installable web app, Electron or Tauri) is decided last, once the page exists; for Tauri, test
+    Monaco under Linux's WebKitGTK first.
+  - It grows as its own package, launched by `tomfactory --web`, not inside `factory/` (its size limit) or the
+    viewer's single module (already past 2,500 lines). A hand-built reader with a conversation beside it (2026-12-10)
+    is prior art for the file and conversation panes.
+  - A small-to-big order: the coordinator command and `operator.md`; a read-only diff of a run's branch against main;
+    the coordinator's conversation in the page; the viewer, files and conversation as one page; a phone client only
+    if Remote Control stops being enough.
+
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
 - **Idea** (the operator, 2026-12-12, from a list of mental models; most were found already built in) — regression to
