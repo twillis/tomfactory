@@ -297,9 +297,12 @@ CYCLES = ("auto", "sprint")
 # ---- for showing a run's progress: which part of the cycle each step is in (FR-145) ----
 # The operator's waits are the fourth group, "waiting"; they are stages, not steps, so they are not listed here.
 
+# answer_question and merge_questions (the lead and the facilitator) and check_plan and amend_plan (older names, from
+# before the dialogue, that no table still has) are planning work too: `factory costs` counts them as design (FR-189).
 STAGE_GROUPS = {
     "planning": ("plan", "specify", "clarify", "tasks", "analyze", "dialogue_analyst", "dialogue_planner",
-                 "dialogue_architect", "dialogue_check", "recheck_plan", "spike_plan"),
+                 "dialogue_architect", "dialogue_check", "recheck_plan", "spike_plan",
+                 "answer_question", "merge_questions", "check_plan", "amend_plan"),
     "building": ("baseline", "write_tests", "red", "build", "mend_tests", "test", "tidy_tests", "tidy_code", "probe",
                  "run_probe"),
     "reviewing": ("propose_breaks", "try_breaks", "architecture_review", "document", "review", "converge", "retro",
@@ -307,9 +310,18 @@ STAGE_GROUPS = {
 }
 
 
-def group_of(name) -> str:
-    """The group a step's stage is shown in (FR-145)."""
-    return next(group for group, names in STAGE_GROUPS.items() if name in names)
+_NO_DEFAULT = object()
+
+
+def group_of(name, default=_NO_DEFAULT):
+    """The group a step's stage is shown in (FR-145). A name no group places is refused, unless a default is given,
+    which is then returned (FR-189)."""
+    for group, names in STAGE_GROUPS.items():
+        if name in names:
+            return group
+    if default is _NO_DEFAULT:
+        raise KeyError(f"no stage group places the step {name!r}")
+    return default
 
 
 # What a project's [steps.<name>] may set (FR-112). Nothing here changes what passing means: not the checks, the
