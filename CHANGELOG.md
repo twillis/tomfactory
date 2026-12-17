@@ -4,6 +4,21 @@
 
 ### Added
 
+- **`tomfactory` opens Claude Code as the coordinator (FR-186).** Typing `tomfactory` in a codebase starts an
+  interactive Claude Code session whose first prompt is the `/factory` command's text, with this clone's path filled
+  in and nothing installed into Claude Code. Words after it become "What I want": `tomfactory status` works as
+  `/factory status` does. It runs on your Claude Code subscription, with no API key.
+  - It refuses, exit 1, naming why, when `claude` is not on the PATH or `orchestrator/factory.md` is not beside the
+    factory. It does not change directory: Claude Code starts where it was run.
+  - Install it once from the clone with `uv tool install --editable .`; the editable install is what finds
+    `orchestrator/`. `orchestrator/install.sh` stays, for `/factory` inside a session already open.
+  - Your own rules go in `~/.tomfactory/operator.md` (or `$TOMFACTORY_HOME/operator.md`). The playbook's start of a
+    session reads that file first and says it wins where it disagrees. It is never copied into the repository, a run's
+    inputs or a test, and no code reads it.
+  - Where it lives: `factory/coordinator.py` (new; presentation, no rules), `config.ORCHESTRATOR_DIR`,
+    `agent.interactive` (the command line `claude -- <prompt>`, with `--` so a prompt is never read as an option), the
+    `[project.scripts]` entry in `pyproject.toml`, and the README's "Driving it from Claude Code" section.
+  - To see it: `pytest tests/test_coordinator.py`. No test starts Claude Code; they check the command line it would run.
 - **Reference docs for a codebase's dependencies (FR-179).** A codebase may name, in its committed `.factory.toml`,
   `reference_docs` (its own files or folders documenting its dependencies) and `installed_path` (where its setup
   command installs them, e.g. `.venv/lib`). Each agent step given FR-164's docs is also told where both are, the named
@@ -59,6 +74,11 @@
 
 ### Changed
 
+- **The playbook speaks of "the operator" (FR-186).** Its "How to talk to him" section is now a pointer to
+  `operator.md`, and each he/him/his that meant the operator is now "the operator" or they/them/their, so the playbook
+  holds for several operators sharing one factory. The short-messages-from-a-phone habit moved out with the section.
+  - Where it lives: `orchestrator/playbook.md`. `tests/test_coordinator.py` pins the pointer and the absence of a whole
+    word "him"; `tests/test_who_answered.py` now pins "as theirs" in place of "as his".
 - **The `built_on` prompt input also carries the codebase's own dependency docs (FR-179).** Its name no longer says all
   it holds. Renaming it is a hand edit to `factory/workflows.py` (hand-built), not yet done.
 - **LangGraph carries a run (FR-178).** The loop that moved a run from step to step is now a graph, compiled from the
@@ -240,6 +260,23 @@
     four other ideas from this run.
 
 ### Notes for the operator
+
+- For FR-186, the factory's record of the tests after the build, attempt 1, passed: `1030 passed, 67 skipped, 5 deselected,
+  1 warning in 328.21s (0:05:28)`. Coverage is not measured on this codebase. The plan recorded 1,083 tests passing on
+  main at c7954c0; this account does not reconcile the two.
+- This run adds 120 lines of tests and rewrites 2, one test's name and its assertion in `tests/test_who_answered.py`;
+  no test file is deleted. That is within the codebase's budget of 300 for lines added.
+- Smells the factory recorded, not fixed in this change:
+  - Over 120 characters: one line of the plan's code, the refusal for a missing command file in
+    `factory/coordinator.py`, which the record gives as 149; and `specs/001-near-loop-factory/spec.md:419`, the FR-186
+    line, 910 characters.
+  - At the dialogue planner's attempt 1, a smell is recorded; the record gives nothing beyond its name.
+- Left for you:
+  - Run `uv tool install --editable .` in the clone to put `tomfactory` on your PATH. The run did not do this.
+  - `~/.tomfactory/operator.md` already exists (your answer, Q704). Add any names that must never reach the repository
+    there. Never commit it.
+  - Three architect's suggestions for `install.sh`, the home rule, and `tests/test_coordinator.py` are in `docs/backlog.md`,
+    not done.
 
 - The factory's record of the tests after the build, attempt 2, passed: `981 passed, 67 skipped, 5 deselected, 1 warning
   in 312.60s (0:05:12)`. Coverage is not measured on this codebase.
