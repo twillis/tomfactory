@@ -80,11 +80,37 @@ the target_a runs (18 to 30) were done.
 It is two files in `orchestrator/`:
 
 - `playbook.md` is what the orchestrator does: starting a session, writing a request, what to
-  do at the approval and when a run ends, improving the factory between runs, recording your
-  rulings, and how to talk to you. It is the lessons of those thirteen runs, written down.
+  do at the approval and when a run ends, improving the factory between runs and recording your
+  rulings. It is the lessons of those thirteen runs, written down.
 - `factory.md` is the command itself, which loads the playbook.
 
-To install it on a machine, after the steps under "What it needs" below:
+Your own rules (how you want to be asked, and names that must never reach this repository) go in
+`~/.tomfactory/operator.md` (or `$TOMFACTORY_HOME/operator.md`). The orchestrator reads it first at
+the start of a session, and where it disagrees with the playbook, it wins. It is yours: never commit it.
+
+### The quickest way: `tomfactory`
+
+In the clone, after `uv sync`, put the command on your PATH:
+
+```bash
+uv tool install --editable .
+```
+
+Then, in the codebase you want built:
+
+```bash
+tomfactory                                          # what /factory does with no words
+tomfactory status
+tomfactory the next capability in the run order
+```
+
+It opens Claude Code with the `/factory` command's text as its first prompt and the words you give as
+what you want. It runs on your Claude Code subscription, with no API key, and installs nothing into
+Claude Code. It needs the editable install to find `orchestrator/` beside the factory.
+
+### `/factory` inside a session you already have
+
+To install the command into Claude Code, after the steps under "What it needs" below:
 
 ```bash
 git clone https://github.com/twillis/tomfactory.git
@@ -105,7 +131,8 @@ clone. Then, in Claude Code, in the codebase you want built:
 ```
 
 The orchestrator approves nothing and merges nothing without your word. When you change how you
-want it to work, change `orchestrator/playbook.md`.
+want it to work, what holds for any operator goes in `orchestrator/playbook.md`; what is yours goes
+in your `operator.md`.
 
 ## How a run flows
 
@@ -1121,6 +1148,7 @@ The rest of the code carries those decisions out and decides nothing:
 | File | Layer | What it is for |
 |------|-------|----------------|
 | `cli.py` | presentation | Parses commands and prints results. No rules. |
+| `coordinator.py` | presentation | The `tomfactory` command: opens Claude Code as the coordinator. No rules. |
 | `operations.py` | control | What you can do to a run, and when it is refused |
 | `engine.py` | control | **The rules** |
 | `workflows.py` | control | **The workflows**: the steps of each kind of run, and where each leads |

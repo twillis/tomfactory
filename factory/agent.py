@@ -6,7 +6,8 @@ What program does it, what its tools are called, how it is paid for and which mo
 are all decided here and nowhere else (FR-041).
 
 Today the program is the `claude` command, run non-interactively on the operator's
-subscription login. What it prints, and the flags below, were established by a spike and
+subscription login; only the `tomfactory` command opens it interactively (`interactive`,
+FR-186). What it prints, and the flags below, were established by a spike and
 are recorded in specs/001-near-loop-factory/research.md, "Spike results".
 """
 import importlib
@@ -36,6 +37,11 @@ MODELS = {"light": "claude-haiku-5-5", "middle": "claude-sonnet-5-5", "standard"
 
 # Keep the operator's own settings, hooks and connected tools out of factory runs.
 ISOLATION = ["--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]
+
+
+def interactive(prompt) -> list[str]:
+    """The command line that opens an interactive session whose first prompt is `prompt` (FR-186)."""
+    return [PROGRAM, "--", prompt]        # `--`: a prompt is never read as an option (measured 2026-12-16)
 
 
 @dataclass

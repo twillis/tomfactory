@@ -67,6 +67,7 @@ The constitution is version 1.3.0: copied from another repository (1.2.1) on 202
 | Layer | Module | Responsible for |
 |-------|--------|-----------------|
 | Presentation | `cli.py` | Parsing commands; rendering the rows it is handed as text or JSON |
+| Presentation | `coordinator.py` | The `tomfactory` command: opens Claude Code as the coordinator (FR-186) |
 | Control: operations | `operations.py` | What the operator can do to a run, and when it is refused |
 | Control: rules | `workflow.py` | The step table, and what happens after each step |
 | Control: execution | `driver.py` | Carrying one run forward; the single end-of-run routine |
@@ -131,6 +132,7 @@ README.md                # How a run flows, how to use it, how to add a step or 
 factory/
 ├── __main__.py          # Lets "python -m factory" run the commands
 ├── cli.py               # Presentation
+├── coordinator.py       # Presentation: the `tomfactory` command (FR-186)
 ├── operations.py        # Control: what the operator can do to a run
 ├── workflow.py          # Control: the step table, next_step, after_wait
 ├── driver.py            # Control: carries one run forward; end_run
