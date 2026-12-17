@@ -1,9 +1,9 @@
 """Reading without side effects, and a brief status for a board (FR-146, FR-147).
 
-`factory show`, `factory status` and `factory costs` (FR-189) take `--read-only`: the home's database is opened read-only, nothing is
-reconciled or migrated, and a home this version would have to change is refused, saying why. `factory status
---brief` gives each recent run as a board needs it, without the steps' prompts or bodies, so it does not grow with
-them.
+`factory show`, `factory status` and `factory costs` (FR-189) take `--read-only`: the home's database is opened
+read-only, nothing is reconciled or migrated, and a home this version would have to change is refused, saying why.
+`factory status --brief` gives each recent run as a board needs it, without the steps' prompts or bodies, so it does
+not grow with them.
 """
 import json
 import sqlite3
