@@ -117,13 +117,13 @@ def test_a_home_made_before_keeps_its_answers_and_may_record_the_orchestrators(h
 
 
 @pytest.mark.fr("FR-139")
-def test_the_playbook_says_to_answer_measurements_as_the_orchestrator_and_his_answers_as_his():
+def test_the_playbook_says_to_answer_measurements_as_the_orchestrator_and_the_operators_answers_as_theirs():
     playbook = " ".join((config.PACKAGE_DIR.parent / "orchestrator" / "playbook.md").read_text().split())
     for section, ends in (("## While a run is open", "## In a dialogue"), ("## In a dialogue", "## At the approval")):
         said = playbook[playbook.index(section):playbook.index(ends)]
         assert "--by orchestrator" in said, section
     in_a_dialogue = playbook[playbook.index("## In a dialogue"):playbook.index("## At the approval")]
-    assert "answer (orchestrator):" in in_a_dialogue and "as his" in in_a_dialogue
+    assert "answer (orchestrator):" in in_a_dialogue and "as theirs" in in_a_dialogue
 
 
 # ---- FR-140: every text made from an answer says who really answered; only his own words count as his ----
