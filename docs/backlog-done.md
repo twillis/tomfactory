@@ -252,3 +252,9 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   that must never reach a public repo) live there, outside the repository; the "How to talk to him" section moves
   out of the playbook into it. Fits several operators sharing one factory.
   **Closed** by run `20261217-004935-coordinator-command` (FR-186): a first prompt (`claude -- <prompt>`), not a plugin or system prompt, per the ask.
+
+## Closed by hand, 2026-12-17
+
+- **Suggestion** — `tests/test_coordinator.py`: drop its own `flat`/`between` and use `tests/conftest.py` `section(text, heading)` for the playbook and README sections, as the 2026-12-11 tidy did for the other tests; `between` names the heading that follows, so reordering the playbook changes what the test reads. (S9: one home; the 2026-12-11 tidy.)
+  **Closed** by hand on `hand/one-section-helper`, after run 244's merge: the playbook and README checks use
+  `section`, and `flat` only evens out whitespace. Each still fails on the text before run 244.

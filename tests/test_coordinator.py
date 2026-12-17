@@ -11,16 +11,18 @@ import tomllib
 import pytest
 
 from factory import config
+from tests.conftest import section
 
 CLONE = config.PACKAGE_DIR.parent
 
 
-def flat(path):
-    return " ".join((CLONE / path).read_text().split())
+def read(path):
+    return (CLONE / path).read_text()
 
 
-def between(text, start, end):
-    return text[text.index(start):text.index(end)]
+def flat(text):
+    """`text` with every run of whitespace made one space, so a check does not depend on where lines wrap."""
+    return " ".join(text.split())
 
 
 @pytest.fixture
@@ -92,18 +94,18 @@ def test_the_tomfactory_command_is_installed_from_the_project():
 
 @pytest.mark.fr("FR-186")
 def test_the_playbook_starts_a_session_by_reading_operator_md_which_wins():
-    start = between(flat("orchestrator/playbook.md"), "## Start of a session", "## Writing a request")
-    first = between(start, "1. ", "2. ")
+    start = flat(section(read("orchestrator/playbook.md"), "## Start of a session"))
+    first = start[start.index("1. "):start.index("2. ")]
     assert "operator.md" in first and "wins" in first, first
 
 
 @pytest.mark.fr("FR-186")
 def test_the_playbook_points_to_operator_md_for_how_to_talk_to_the_operator_and_keeps_no_rules_of_its_own():
-    playbook = flat("orchestrator/playbook.md")
+    playbook = read("orchestrator/playbook.md")
     assert "## How to talk to him" not in playbook
-    assert "present them one at a time" not in playbook
-    pointer = playbook[playbook.index("## How to talk to the operator"):]
-    assert "operator.md" in pointer.split("## ")[1], pointer
+    assert "present them one at a time" not in flat(playbook)
+    pointer = section(playbook, "## How to talk to the operator")
+    assert "operator.md" in pointer, pointer
 
 
 @pytest.mark.fr("FR-186")
@@ -115,4 +117,4 @@ def test_the_playbook_speaks_of_the_operator_not_he_him_or_his():
 @pytest.mark.fr("FR-186")
 @pytest.mark.parametrize("says", ["uv tool install --editable .", "tomfactory status", "operator.md"])
 def test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
-    assert says in between(flat("README.md"), "## Driving it from Claude Code", "## How a run flows")
+    assert says in flat(section(read("README.md"), "## Driving it from Claude Code"))

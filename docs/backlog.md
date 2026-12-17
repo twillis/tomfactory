@@ -39,7 +39,6 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 - **Suggestion** — `orchestrator/install.sh`: fill in `@TOMFACTORY@` by calling `factory.coordinator` (a small "print the command file filled in" entry) instead of its own `sed`, so the placeholder has one home; today `install.sh` and `coordinator.first_prompt` both substitute it and already resolve the clone's path differently (`pwd` vs symlinks resolved). (S9: one home; the plan's tidy.)
 - **Suggestion** — `orchestrator/playbook.md` "Start of a session" item 1 and `README.md`: say where `operator.md` is from the code's own rule (`config.home()`, for example a `@TOMFACTORY_HOME@` filled in beside `@TOMFACTORY@`), not by restating "`$TOMFACTORY_HOME`, else `~/.tomfactory`" in prose; the home rule now lives in three places and a change to `config.home` would silently send the coordinator to the wrong file. (Coupling; S9.)
-- **Suggestion** — `tests/test_coordinator.py`: drop its own `flat`/`between` and use `tests/conftest.py` `section(text, heading)` for the playbook and README sections, as the 2026-12-11 tidy did for the other tests; `between` names the heading that follows, so reordering the playbook changes what the test reads. (S9: one home; the 2026-12-11 tidy.)
 
 ## Found by hand, 2026-12-14
 
