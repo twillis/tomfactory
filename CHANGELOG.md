@@ -4,6 +4,10 @@
 
 ### Added
 
+- **A codebase may name its test files (FR-187).** `test_files = ["test_*.py"]` in `.factory.toml`: only the run's
+  files whose names match are given to `red_command`, by red and by the breaks. A helper written beside the tests (a
+  script a test starts) was given too, failed on its own, and so settled red and left every break proving nothing.
+
 - **`tomfactory` opens Claude Code as the coordinator (FR-186).** Typing `tomfactory` in a codebase starts an
   interactive Claude Code session whose first prompt is the `/factory` command's text, with this clone's path filled
   in and nothing installed into Claude Code. Words after it become "What I want": `tomfactory status` works as

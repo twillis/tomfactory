@@ -255,6 +255,15 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
 
 ## Closed by hand, 2026-12-17
 
+- **Warning** — closed by FR-187 (`test_files`): the cause was a helper the run's tests start, given to the red
+  command by name. `factory/checks.py` (hand-built) `try_breaks`: on run 246 (a target's second slice; its tests are
+  pytest-bdd scenarios and plain parametrised tests, its report JUnit XML) all 16 breaks "proved nothing", each "the
+  test report names no such test", including plain functions such as a parametrised table test; the step took 0.2
+  minutes. On the same target's run 245 the same kind of tests were named and 13 of 13 breaks were caught. So the
+  report was read but held none of the tests asked for: find which (the red command's `{paths}`, the report's path
+  or its test names), make a report that names none of the asked tests a failure of the step rather than a smell
+  of "proved nothing", and add the case to its tests.
+
 - **Suggestion** — `tests/test_coordinator.py`: drop its own `flat`/`between` and use `tests/conftest.py` `section(text, heading)` for the playbook and README sections, as the 2026-12-11 tidy did for the other tests; `between` names the heading that follows, so reordering the playbook changes what the test reads. (S9: one home; the 2026-12-11 tidy.)
   **Closed** by hand on `hand/one-section-helper`, after run 244's merge: the playbook and README checks use
   `section`, and `flat` only evens out whitespace. Each still fails on the text before run 244.

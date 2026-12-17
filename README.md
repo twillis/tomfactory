@@ -765,6 +765,15 @@ decides is what it decided before; it is quicker only when the new tests fail, w
 `red_command` without `{paths}` or without a `test_report` is refused. Baseline and the test step after the build
 always run the whole suite. Without the setting, red runs the whole suite too.
 
+A test runner given a file by name may run it whatever it is called, so a helper the run wrote beside its tests (a
+script a test starts, which fails on its own) can stop the run before any test has run. Red then sees a failure that is
+no test of the run's, and every break proves nothing (run 246, 2026-12-17). Name the files that hold tests, by their
+own names, and only those go to `{paths}` (FR-187):
+
+```toml
+test_files = ["test_*.py", "*_test.py"]     # pytest's own default; () (the default) sends every file
+```
+
 ### Keeping tests proportionate
 
 Left alone, a test writer told to cover edge cases will keep finding more. Two things hold
