@@ -60,6 +60,24 @@ def test_every_step_of_every_table_is_in_one_group(step):
     assert workflows.group_of(step) in engine.GROUPS
 
 
+@pytest.mark.fr("FR-189")
+@pytest.mark.parametrize(("name", "group"), [
+    ("answer_question", "planning"),  # the lead and the facilitator are in no table, but their work is planning
+    ("merge_questions", "planning"),
+    ("check_plan", "planning"),  # older names for planning steps, from before the dialogue, still in the records
+    ("amend_plan", "planning"),
+])
+def test_steps_outside_every_table_are_placed_in_the_group_their_work_belongs_to(name, group):
+    assert workflows.group_of(name) == group
+
+
+@pytest.mark.fr("FR-189")
+def test_a_step_no_group_places_is_refused_by_name_unless_a_default_is_given():
+    with pytest.raises(KeyError, match="no_such_step"):
+        workflows.group_of("no_such_step")
+    assert workflows.group_of("no_such_step", default=None) is None
+
+
 # ---- what each stage's state is, from the steps the run took ----
 
 @pytest.mark.fr("FR-145")
