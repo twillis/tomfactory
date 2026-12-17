@@ -5,6 +5,7 @@ whether it passed and why not. Checks are how code, not an agent, decides whethe
 acceptable. A new check is a function with `@register("name")` above it; the registry
 stamps the name on what it returns. Which checks a step gets is a rule: engine.checks_for.
 """
+import fnmatch
 import functools
 import hashlib
 import os
@@ -663,8 +664,19 @@ def run_files(checkout) -> list[str]:
 
 
 def run_test_files(checkout, settings) -> list[str]:
-    """The files under the test paths the run has added or changed, and not deleted, since it started."""
-    return [name for name in run_files(checkout) if under(name, settings.test_paths)]
+    """The files under the test paths the run has added or changed, and not deleted, since it started; where the
+    codebase names its `test_files`, only those whose names match one (FR-187). A helper, such as a script a test
+    starts, is no test file: a runner given it by name may run it, and fail before any test has run."""
+    tests = [name for name in run_files(checkout) if under(name, settings.test_paths)]
+    if not settings.test_files:
+        return tests
+    return [name for name in tests if _is_test_file(name, settings.test_files)]
+
+
+def _is_test_file(name, patterns) -> bool:
+    """Whether a file's own name, without its folders, matches one of the codebase's `test_files` patterns."""
+    own_name = pathlib.PurePosixPath(name).name
+    return any(fnmatch.fnmatchcase(own_name, pattern) for pattern in patterns)
 
 
 @register("tests_pass")
@@ -784,7 +796,8 @@ def _judged_break(ctx, test) -> tuple[str, str]:
         return "unproven", "the tests wrote no report the factory can read"
     covered = [held for case, held in cases if not _unnamed([case], [test])]
     if not covered:
-        return "unproven", "the test report names no such test"
+        return "unproven", ("the test report names no such test (if a helper among the run's test files fails when"
+                            " run alone, name the test files in test_files)")
     return ("survived", "") if all(covered) else ("caught", "")
 
 

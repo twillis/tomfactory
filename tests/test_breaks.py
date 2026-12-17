@@ -51,12 +51,12 @@ class Records:
 def breaks(tmp_path):
     """The check over a checkout whose run wrote calc.py and its tests and committed them; returns (result, checkout).
     `reported` runs the red command once first, as the test step leaves its report."""
-    def run(records, settings=NARROWED, timeout=60, reported=False, before=None):
+    def run(records, settings=NARROWED, timeout=60, reported=False, before=None, helpers=None):
         ignored = config.DEFAULT_GITIGNORE + "red-report.xml\n"
         target = commit_files(operations.init_target(tmp_path / "target"),
                               {"other.py": "VALUE = 1\n", ".gitignore": ignored})
         checkout = Workspace.create(target, tmp_path / "ws", "factory/1-breaks", git(target, "rev-parse", "HEAD"))
-        commit_files(checkout.path, {"calc.py": CALC, "tests/test_calc.py": TESTS})
+        commit_files(checkout.path, {"calc.py": CALC, "tests/test_calc.py": TESTS, **(helpers or {})})
         target_config = dataclasses.replace(config.read_target_config(target, checkout.base_commit), **settings)
         context = CheckContext(run=records.run, step=Step("try_breaks", "code", on_pass="architecture_review"),
                                checkout=checkout, target_config=target_config, changed=set(), envelope=None,
@@ -96,6 +96,18 @@ def test_each_break_is_made_judged_and_put_back(breaks, proposed, says, passed):
                               before=lambda c: stamps.update(calc=(c.path / "calc.py").stat().st_mtime_ns))
     assert result.passed is passed and all(part in result.note for part in says), result.note
     assert as_committed(checkout, stamps["calc"])
+
+
+@pytest.mark.fr("FR-187")
+@pytest.mark.parametrize("test_files, says, passed", [
+    ((), ["names no such test", "test_files"], False),
+    (("test_*.py",), ["1 caught"], True),
+], ids=["every file", "the codebase's test files"])
+def test_a_helper_beside_the_tests_is_not_run_as_one_where_the_codebase_names_its_test_files(
+        breaks, test_files, says, passed):
+    helper = {"tests/fake_tool.py": "import os\nFOLDER = os.environ['ONLY_SET_BY_THE_TEST_THAT_STARTS_ME']\n"}
+    result, _ = breaks(Records([a_break()]), settings={**NARROWED, "test_files": test_files}, helpers=helper)
+    assert result.passed is passed and all(part in result.note for part in says), result.note
 
 
 @pytest.mark.fr("FR-185")

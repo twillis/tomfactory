@@ -67,6 +67,8 @@ class TargetConfig:
                                            "fails if new tests cannot even be read as code; \"\" for none")
     red_command: str = _setting("", "how to run only the run's test files, {paths} where they go, writing test_report;"
                                 " \"\" runs the whole suite")
+    test_files: tuple = _setting((), "the names of the files under test_paths that hold tests, as patterns"
+                                 " (\"test_*.py\"); only these go to {paths}; () for every file (FR-187)")
     line_length: int = _setting(0, "the longest line a step may add to code or tests; 0 means no limit")
     coverage_report: str = _setting("", "the coverage.py JSON report its test command writes; \"\" if not measured")
     test_report: str = _setting("", "the JUnit XML report its test command writes (pytest: --junitxml=<path>);"
