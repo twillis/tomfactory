@@ -1,6 +1,6 @@
 """Reading without side effects, and a brief status for a board (FR-146, FR-147).
 
-`factory show` and `factory status` take `--read-only`: the home's database is opened read-only, nothing is
+`factory show`, `factory status` and `factory costs` (FR-189) take `--read-only`: the home's database is opened read-only, nothing is
 reconciled or migrated, and a home this version would have to change is refused, saying why. `factory status
 --brief` gives each recent run as a board needs it, without the steps' prompts or bodies, so it does not grow with
 them.
@@ -42,7 +42,8 @@ def orphaned(home, target, fake_notify, monkeypatch):
 @pytest.mark.fr("FR-146")
 @pytest.mark.parametrize("command", [["show", "--json", "--read-only"], ["status", "--json", "--read-only"],
                                      ["status", "--brief", "--read-only"], ["show", "--read-only"],
-                                     ["status", "--read-only"]])
+                                     ["status", "--read-only"], ["costs", "--json", "--read-only"],
+                                     ["costs", "--read-only"]])
 def test_a_read_only_read_leaves_a_run_whose_driver_died_as_it_was_and_the_database_unchanged(
         home, orphaned, capsys, monkeypatch, command):
     monkeypatch.setattr(driver, "end_run", lambda *args: pytest.fail("a run was ended, its processes stopped"))
@@ -58,23 +59,34 @@ def test_without_read_only_the_same_read_ends_that_run_as_before(home, orphaned)
     assert operations.show(orphaned.id).run.reason == "interrupted"
 
 
+def read_only(reader, run_id=None):
+    """`factory <reader> --read-only`, as an operation."""
+    if reader == "show":
+        return operations.show(run_id, read_only=True)
+    return getattr(operations, reader)(read_only=True)
+
+
 @pytest.mark.fr("FR-146")
-def test_a_home_older_than_this_factory_is_refused_read_only_and_not_migrated(home, target, fake_notify):
+@pytest.mark.fr("FR-189")
+@pytest.mark.parametrize("reader", ["show", "status", "costs"])
+def test_a_home_older_than_this_factory_is_refused_read_only_and_not_migrated(home, target, fake_notify, reader):
     run = a_run(target)
     operations.abandon(run.id)
     with sqlite3.connect(home / "factory.db") as db:
         db.execute(f"PRAGMA user_version = {VERSION - 1}")
     before = database(home)
     with pytest.raises(operations.Refused, match=f"version {VERSION - 1}.*this factory reads version {VERSION}"):
-        operations.show(run.id, read_only=True)
+        read_only(reader, run.id)
     assert database(home) == before
 
 
 @pytest.mark.fr("FR-146")
-def test_a_home_with_no_database_is_refused_read_only_and_nothing_is_made(tmp_path, monkeypatch):
+@pytest.mark.fr("FR-189")
+@pytest.mark.parametrize("reader", ["show", "status", "costs"])
+def test_a_home_with_no_database_is_refused_read_only_and_nothing_is_made(tmp_path, monkeypatch, reader):
     monkeypatch.setenv("TOMFACTORY_HOME", str(tmp_path / "nowhere"))
     with pytest.raises(operations.Refused, match="no factory database"):
-        operations.status(read_only=True)
+        read_only(reader)
     assert not (tmp_path / "nowhere").exists()
 
 
