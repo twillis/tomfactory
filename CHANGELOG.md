@@ -4,6 +4,29 @@
 
 ### Added
 
+- **`factory costs`: what every run cost, for other programs (FR-189).** One line per run that has at least one priced
+  step, newest first: its id, target, kind, state, outcome and times; its cost by phase (design, tests and build,
+  review and docs) and in total; its newest `change_size` (code, tests, docs and other, each with lines added, lines
+  removed and files), or null; and how many of its questions the operator answered. `--json` gives the same for
+  programs, and `--read-only` changes nothing. A step is placed by its stage group (FR-145); a step no group places
+  counts as review and docs. There are no medians or trends: a reader computes those.
+  - It reads four tables in one snapshot and only the columns it needs. Its speed test asserts under a second over 250
+    runs (Q708). A new stage group must get a line in `PHASE_OF_GROUP` (`factory/operations.py`), or `costs` raises a
+    KeyError, by design.
+  - The store gains `query(..., columns=...)` and `snapshot()`, both general: `columns` refuses an unknown name, and
+    `snapshot()` is a deferred read that works on a read-only store. `_reading(read_only)` now holds the "catch up
+    unless read-only" step for `brief`, `status`, `show` and `costs`.
+  - Where it lives: `costs`, `Cost` and `PHASE_OF_GROUP` in `factory/operations.py`, `print_costs` in `factory/cli.py`,
+    FR-189 in `specs/001-near-loop-factory/spec.md`, and the README's command list.
+  - To see it: `pytest tests/test_costs.py`, and `factory costs --json --read-only` on a home with runs. The read-only
+    refusals are in `tests/test_read_only.py`; the store's new behaviour is in `tests/test_store.py`.
+  - Measured by the run's tests: 1073 passed, 67 skipped, 5 deselected, 1 warning. The new tests add 228 lines, within
+    the run's 300-line budget.
+  - Left open by the run's own checks: one break survived. Changing `snapshot()`'s `BEGIN` to `BEGIN IMMEDIATE` was
+    not caught by the store test. Five added lines are longer than the codebase's 120 characters and were not wrapped:
+    `tests/test_read_only.py:3`, `README.md:360`, and `specs/001-near-loop-factory/spec.md` at lines 326, 327 and 422.
+  - Not done here: the workbench's costs page is its codebase's to build.
+
 - **`tomfactory --web` opens the workbench (FR-188).** Typing `tomfactory --web` starts the operator's workbench for
   this factory and opens its page in the browser, instead of opening Claude Code. Words after `--web` are passed on
   unchanged, so `tomfactory --web --token T` works.

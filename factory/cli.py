@@ -95,6 +95,9 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--step", type=int, metavar="id", help="show one step record in full")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--read-only", **read_only)
+    sub = command("costs", print_costs, "What every run cost, by phase, newest first (FR-189).")
+    sub.add_argument("--json", action="store_true")
+    sub.add_argument("--read-only", **read_only)
     sub = command("watch", watch, "Follow a run as it happens, until it waits for you or ends.")
     sub.add_argument("run_id", nargs="?", type=int, metavar="run",
                      help="the run's number; default: the run that holds the line, else the most recent")
@@ -293,6 +296,20 @@ def print_run(args):
         print(f"\n  {asked.asked_by} asked, at {asked.step}: {asked.question}")
         print(f"    {asked.answered_by + ' answered: ' + asked.answer if asked.answer else 'not yet answered'}")
     print(f"\nOne step in full:  {PROG} show --step <id>")
+
+
+def print_costs(args):
+    found = operations.costs(args.read_only)
+    if args.json:
+        return print_json(found)
+    print(f"{'id':>4}  {'outcome':17}  {'total':>8}  {'design':>8}  {'build':>8}  {'review':>8}  code lines")
+    for cost in found:
+        dollars = [f"${amount:.2f}" for amount in (cost.total, cost.phases["design"], cost.phases["tests_and_build"],
+                                                   cost.phases["review_and_docs"])]
+        code = cost.change_size["code"] if cost.change_size else None
+        lines = f"+{code['added']} −{code['removed']}" if code else "—"
+        columns = "  ".join(f"{amount:>8}" for amount in dollars)
+        print(f"{cost.id:>4}  {cost.outcome or cost.state:17}  {columns}  {lines}")
 
 
 def print_step(view):

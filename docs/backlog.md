@@ -106,7 +106,8 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   specification and the public history (scrubbed 2026-12-11).
 - **Idea** (the operator, 2026-12-12, same list) — Pareto on cost: a report, from the runs' own records, of which
   steps drive the spend, per run kind and per codebase, so the expensive few are tuned first. Planning was about 60%
-  of cost on the early runs and about $11 of run 222's $16; nothing reads these figures across runs today.
+  of cost on the early runs and about $11 of run 222's $16. Answered in part by `factory costs` (FR-189, run
+  20261217-144659-costs-command): each run's cost by phase, with its kind and target; left: cost per step name.
 - **Idea** — project-defined gates: a codebase names its own checks and what a failure does, beyond the factory's (his words: "a way for a project to define it's gates beyond what the factory does. Bc gherkin might not be a thing on every project"). FR-175 put a Gherkin duty in the factory's own prompts; a project gate would hold it instead.
 - **Idea** — first project gate to design (his "A", after Anthropic's "Harness design for long-running apps"): an evaluator that drives the running app (a browser through the pages, forms and actions) before the final verdict; unit tests and HTTP calls miss end-to-end failures. Design it after target_c E2.
 - **Idea** — an invariant hunt (Anthropic's "Finding logic bugs without general-purpose bug oracles"): an agent proves the operator's rulings hold, informally, and returns each gap as a failing test. Tried by hand on target_c after E2 first; a run kind only if it finds real gaps.
@@ -123,3 +124,9 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Suggestion** — `prompts/review.md` and `prompts/converge.md` "Smells": the line-length paragraph and FR-185's survivor paragraph are now each written twice; move the shared wording into one `prompts/fragments/smells.md` attached to both final reviews, as `scenarios.md` is, leaving each prompt only its outcome sentence. (S9: one home.)
 - **Suggestion** — `README.md` "Adding a step": its example puts a new step after `test` with `on_pass="document"`, which would skip `propose_breaks`, `try_breaks` and `architecture_review`; point it at the step that follows `test` today. (Docs match the code.)
 - **Suggestion** — `README.md`, `specs/001-near-loop-factory/plan.md`, `quickstart.md` and `contracts/workflow.md`: the step order and counts are written by hand in six places, all edited for this run's two steps; drop the prose counts and add one test that the README's step table matches `workflows.STEPS`. (S9: one home; what will hurt on the next step added.)
+
+## From run 20261217-144659-costs-command (FR-189: `factory costs`)
+
+- **Suggestion** — `factory/operations.py`: the write commands still open the store with `store = _open(); _catch_up(store)` in about 16 places (`request`, `approve`, `answer`, `stop`, …); give them `_reading(False)` or a `_writing()` beside it, so a new step in catching up has one home. (S9: one home; promised in FR-189's plan.)
+- **Suggestion** — `factory/cli.py` `print_costs`: it names the three phases itself (`cost.phases["design"]` …); loop over `cost.phases` in order for the columns, so a phase added to `operations.PHASE_OF_GROUP` shows in the table and not only in `--json`. (S9: one home for the phases.)
+- **Suggestion** — `factory/store.py` `_grouped`: refuse a `transaction()` opened inside a `snapshot()` instead of joining it, since a deferred read that later writes gets `SQLITE_BUSY_SNAPSHOT` without waiting when another writer committed meanwhile; change the join case in `tests/test_store.py` to the refusal. (Unstated SQLite behaviour; no caller does it yet.)

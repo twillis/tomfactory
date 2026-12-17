@@ -182,6 +182,42 @@ def test_a_transaction_happens_together_or_not_at_all(gw):
     assert gw.query("runs") == [] and gw.query("events") == []
 
 
+@pytest.mark.fr("FR-189")
+@pytest.mark.parametrize("columns, given", [
+    (["run_id", "name", "cost_estimate"], {"run_id": 1, "name": "build", "cost_estimate": 0.5}),
+    (["produced", "passed"], {"produced": {"summary": "x"}, "passed": True}),     # still typed as stored
+    (["id", "no_such_column"], ValueError),
+    (["name FROM runs --"], ValueError),
+])
+def test_query_with_columns_gives_only_those_and_refuses_one_the_table_lacks(gw, columns, given):
+    run = a_run(gw)
+    gw.insert("steps", {"run_id": run.id, "name": "build", "kind": "agent", "attempt": 1, "asked": "big",
+                        "produced": {"summary": "x"}, "passed": True, "started_at": "now", "cost_estimate": 0.5})
+    if given is ValueError:
+        with pytest.raises(ValueError, match="no column named"):
+            gw.query("steps", columns=columns)
+    else:
+        assert gw.query("steps", {"run_id": run.id}, columns=columns) == [given]
+
+
+@pytest.mark.fr("FR-189")
+def test_reads_in_a_snapshot_see_one_moment_even_read_only_and_a_snapshot_and_a_transaction_join(gw, home):
+    a_run(gw)
+    reader = open_store(home, read_only=True)
+    with reader.snapshot():
+        before = reader.query("runs")
+        gw.update("runs", {"id": 1}, {"current_step": "written meanwhile"})       # another connection writes
+        assert reader.query("runs") == before
+    assert reader.get("runs", 1).current_step == "written meanwhile"
+    with gw.snapshot():
+        with gw.transaction():
+            gw.update("runs", {"id": 1}, {"current_step": "inside a snapshot"})
+    with gw.transaction():
+        with gw.snapshot():
+            assert gw.get("runs", 1).current_step == "inside a snapshot"
+    assert reader.get("runs", 1).current_step == "inside a snapshot"                   # and it was kept
+
+
 @pytest.mark.fr("FR-025")
 def test_a_read_only_reader_is_not_blocked_by_an_open_write(gw, home):
     run = a_run(gw)

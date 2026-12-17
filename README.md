@@ -340,6 +340,7 @@ factory status                      # what is it doing now?
 factory watch                       # follow the run that holds the line as it happens
 factory show                        # the whole run: every step, what it was asked, what it produced
 factory show --step 12              # one step in full, with everything the agent did
+factory costs                       # what every run cost, by phase, newest first
 factory stop                        # stop a run; nothing it started is left running
 factory resume                      # carry on a run that stopped as needs-me: from where it stopped, or from main's head if it built nothing
 ```
@@ -354,9 +355,9 @@ That is the way through when the test writer's mends (`mend_tests`, above) did n
 
 Every command that takes a run works on the most recent run unless you give its number:
 `factory show 3`. The exception is `factory watch`, which follows the run that holds the line, so it never waits on a
-queued one. `factory plan`, `factory status` and `factory show` take `--json`.
+queued one. `factory plan`, `factory status`, `factory show` and `factory costs` take `--json`.
 
-`factory status` and `factory show` take `--read-only`, for a reader such as the viewer (FR-146). Every other command
+`factory status`, `factory show` and `factory costs` take `--read-only`, for a reader such as the viewer (FR-146). Every other command
 first tidies the home: a run whose driver has died is ended as needs-me, "interrupted", and an older database is
 brought up to date. With `--read-only` nothing is changed: the database is opened read-only, no run is ended and no
 process stopped, and a home with no database, or one of another version than this factory reads, is refused, saying
@@ -394,6 +395,13 @@ before the step it leads to. Each stage is:
 A dialogue goes round: in its second round its speakers before the current one are done and the rest, your answers
 among them, are to come again. A run whose codebase can no longer be read at its starting commit, or that took a step
 its workflow no longer has (it ran before the workflow changed), has `"stages": []`.
+
+`factory costs --json` gives every run with at least one priced step, newest first, in one read (FR-189): its `id`,
+`target`, `kind`, `state`, `outcome`, `created_at` and `ended_at`; `phases`, the sum of its steps' cost estimates by
+stage group (`planning` is `design`, `building` is `tests_and_build`, `reviewing` and any step no group places are
+`review_and_docs`); `total`; `change_size`, its newest change size (`code`, `tests`, `docs` and `other`, each
+`{"added", "removed", "files"}`) or null; and `operator_answers`, how many of its questions you answered. Without
+`--json` it prints one line per run. Medians and trends are left to the reader.
 
 ### When it has finished
 
