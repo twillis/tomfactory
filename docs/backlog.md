@@ -77,9 +77,10 @@ the code better. Closed entries are in `docs/backlog-done.md`.
     session from a phone, so no route into the laptop is needed for now.
   - Wrapping it (an installable web app, Electron or Tauri) is decided last, once the page exists; for Tauri, test
     Monaco under Linux's WebKitGTK first.
-  - It grows as its own package, launched by `tomfactory --web`, not inside `factory/` (its size limit) or the
-    viewer's single module (already past 2,500 lines). A hand-built reader with a conversation beside it (2026-12-10)
-    is prior art for the file and conversation panes.
+  - Where it lives (his "A", 2026-12-16): a new repository of its own, built by the factory from the start; the
+    viewer's run pages move in later as a module. Launched by `tomfactory --web`; not inside `factory/` (its size
+    limit) or the viewer's single module (already past 2,500 lines). A hand-built reader with a conversation beside
+    it (2026-12-10) is prior art for the file and conversation panes.
   - A small-to-big order: the coordinator command and `operator.md`; a read-only diff of a run's branch against main;
     the coordinator's conversation in the page; the viewer, files and conversation as one page; a phone client only
     if Remote Control stops being enough.
