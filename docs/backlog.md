@@ -40,6 +40,11 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Suggestion** — `orchestrator/install.sh`: fill in `@TOMFACTORY@` by calling `factory.coordinator` (a small "print the command file filled in" entry) instead of its own `sed`, so the placeholder has one home; today `install.sh` and `coordinator.first_prompt` both substitute it and already resolve the clone's path differently (`pwd` vs symlinks resolved). (S9: one home; the plan's tidy.)
 - **Suggestion** — `orchestrator/playbook.md` "Start of a session" item 1 and `README.md`: say where `operator.md` is from the code's own rule (`config.home()`, for example a `@TOMFACTORY_HOME@` filled in beside `@TOMFACTORY@`), not by restating "`$TOMFACTORY_HOME`, else `~/.tomfactory`" in prose; the home rule now lives in three places and a change to `config.home` would silently send the coordinator to the wrong file. (Coupling; S9.)
 
+## From run 20261217-115649-tomfactory-web (FR-188: `tomfactory --web` opens the workbench)
+
+- **Suggestion** — `factory/config.py` lines 16-18 (`PERSONAS_DIR`, `PROMPTS_DIR`, `ORCHESTRATOR_DIR`) and `factory/operations.py` lines 123 and 851: write the clone as `config.CLONE` (`CLONE / "personas"` and so on), not `PACKAGE_DIR.parent`, so the clone has one name. (S9; the plan's tidy.)
+- **Suggestion** — `factory/coordinator.py` `main` and `open_workbench`: give "refuse if the program is not on the PATH, else hand it the terminal" one function (`hand_over(program, command_line, why_missing)`), so a third launcher does not copy the which/refuse/execvp lines again. (S9.)
+
 ## Found by hand, 2026-12-14
 
 - **Idea** — `factory/checks.py` (hand-built) `_judged_break`: a break counts as caught when any case its test
@@ -86,6 +91,8 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   - A small-to-big order: the coordinator command and `operator.md`; a read-only diff of a run's branch against main;
     the coordinator's conversation in the page; the viewer, files and conversation as one page; a phone client only
     if Remote Control stops being enough.
+  - The launch is built (run 20261217-115649-tomfactory-web, FR-188): `tomfactory --web` runs
+    `tomfactory-workbench serve --factory <clone> --open`; the page itself is the workbench codebase's to build.
 
 ## From the operator, 2026-12-03 (ideas, not yet asked for)
 
