@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, fields
 from factory import workspace
 
 PACKAGE_DIR = pathlib.Path(__file__).resolve().parent
+CLONE = PACKAGE_DIR.parent                 # the tomfactory clone: what @TOMFACTORY@ names
 PERSONAS_DIR = PACKAGE_DIR.parent / "personas"
 PROMPTS_DIR = PACKAGE_DIR.parent / "prompts"
 ORCHESTRATOR_DIR = PACKAGE_DIR.parent / "orchestrator"

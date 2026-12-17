@@ -102,11 +102,16 @@ Then, in the codebase you want built:
 tomfactory                                          # what /factory does with no words
 tomfactory status
 tomfactory the next capability in the run order
+tomfactory --web                                    # the workbench's page, in the browser
 ```
 
 It opens Claude Code with the `/factory` command's text as its first prompt and the words you give as
 what you want. It runs on your Claude Code subscription, with no API key, and installs nothing into
 Claude Code. It needs the editable install to find `orchestrator/` beside the factory.
+
+`tomfactory --web` starts the operator's workbench instead (`tomfactory-workbench serve --factory <this clone>
+--open`) and passes on any words after it, such as `--token T`. The workbench is installed once, from the
+workbench's own clone, with `uv tool install --editable .`.
 
 ### `/factory` inside a session you already have
 
@@ -1157,7 +1162,7 @@ The rest of the code carries those decisions out and decides nothing:
 | File | Layer | What it is for |
 |------|-------|----------------|
 | `cli.py` | presentation | Parses commands and prints results. No rules. |
-| `coordinator.py` | presentation | The `tomfactory` command: opens Claude Code as the coordinator. No rules. |
+| `coordinator.py` | presentation | The `tomfactory` command: opens Claude Code as the coordinator, or the workbench (`--web`). No rules. |
 | `operations.py` | control | What you can do to a run, and when it is refused |
 | `engine.py` | control | **The rules** |
 | `workflows.py` | control | **The workflows**: the steps of each kind of run, and where each leads |
