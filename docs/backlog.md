@@ -56,6 +56,16 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   writing. A crash where a revert was due would leave a bad merge on main unjudged: wait for the run's processes
   before cleanup, or retry the removal, and report a cleanup failure without losing the verdict.
 
+## Found by hand, 2026-12-17
+
+- **Warning** — `factory/checks.py` (hand-built) `try_breaks`: on run 246 (a target's second slice; its tests are
+  pytest-bdd scenarios and plain parametrised tests, its report JUnit XML) all 16 breaks "proved nothing", each "the
+  test report names no such test", including plain functions such as a parametrised table test; the step took 0.2
+  minutes. On the same target's run 245 the same kind of tests were named and 13 of 13 breaks were caught. So the
+  report was read but held none of the tests asked for: find which (the red command's `{paths}`, the report's path
+  or its test names), make a report that names none of the asked tests a failure of the step rather than a smell
+  of "proved nothing", and add the case to its tests.
+
 ## From the operator, 2026-12-16 (ideas, not yet asked for)
 
 - **Idea** — `tomfactory --web` opens one page for the whole review loop, in his words: "a url for the viewer on
