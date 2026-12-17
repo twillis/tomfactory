@@ -14,6 +14,7 @@ from factory import workspace
 PACKAGE_DIR = pathlib.Path(__file__).resolve().parent
 PERSONAS_DIR = PACKAGE_DIR.parent / "personas"
 PROMPTS_DIR = PACKAGE_DIR.parent / "prompts"
+ORCHESTRATOR_DIR = PACKAGE_DIR.parent / "orchestrator"
 
 DEFAULT_GITIGNORE = "__pycache__/\n.pytest_cache/\n*.pyc\n.venv/\n"
 PATHS = "{paths}"          # in a red command, where the run's test files go (FR-152)

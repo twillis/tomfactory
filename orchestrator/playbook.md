@@ -8,13 +8,13 @@ from: the target_a build, factory runs 18 to 30
 # Orchestrating the factory
 
 How Claude Code drives tomfactory on a target codebase, on the operator's behalf. It is what
-`/factory` loads. Learned building target_a, a schema-driven business system, over factory runs
-18 to 30: thirteen runs, with the factory changed between them from what each run's retro found.
+`/factory` and the `tomfactory` command load. Learned building target_a, a schema-driven business system, over
+factory runs 18 to 30: thirteen runs, with the factory changed between them from what each run's retro found.
 The operator: "you've done well as the orchestrator and I would like to have this available."
 
 The operator sets direction and rules. The factory's agents plan, test, build and review. The
 orchestrator sits between: it writes the requests, prepares what the agents need, watches the
-runs, reads every result, and brings him only the decisions that are his.
+runs, reads every result, and brings the operator only the decisions that are theirs.
 
 ## Running the factory
 
@@ -26,29 +26,34 @@ specification already exists in its own documents.
 
 ## Start of a session
 
-1. Read the target's standing documents, newest first: `requirements/` (the specification and the
+1. If `operator.md` exists in the factory's home (`$TOMFACTORY_HOME`, else `~/.tomfactory`), read it first and
+   follow it too. It is the operator's own: how they want to be asked, and names that must never reach this
+   repository. Where it disagrees with this playbook, it wins. Never copy it, or anything from it, into a
+   repository, a request or a run.
+2. Read the target's standing documents, newest first: `requirements/` (the specification and the
    run order), the last run's record in `docs/runs/` and retro in `docs/retros/`, `docs/backlog.md`.
-2. `factory status` (see "Running the factory" below). A run that is open is the first thing
+3. `factory status` (see "Running the factory" below). A run that is open is the first thing
    to deal with: resume it, read its plan, or read how it ended.
-3. Check `git status` in the target and in the factory: what is merged, what is not committed.
-4. Say in a few lines where things stand and what is waiting on him.
+4. Check `git status` in the target and in the factory: what is merged, what is not committed.
+5. Say in a few lines where things stand and what is waiting on the operator.
 
 ## Writing a request
 
 On a sprint codebase (`cycle = "sprint"`) a request is an ask, and the factory's dialogue does the refinement that
-used to be done here by hand (specification 005, FR-119 to FR-129). There, write the ask in his words: the outcome
-and the need, plus the label and where the specification governs it. Do not turn it into a design, and do not name
-a mechanism as the task: if he suggested one, write it as "one way might be ...". Leave the measuring to the
-dialogue, which asks for what it needs. The points below still hold for what the ask names (the label, the records
-by path, what is out of the run, his standing rulings, the knowledge the agents need copied in); the ones about
-measuring first and about how the plan check will read the request are for the plain and spec kit cycles.
+used to be done here by hand (specification 005, FR-119 to FR-129). There, write the ask in the operator's words: the
+outcome and the need, plus the label and where the specification governs it. Do not turn it into a design, and do
+not name a mechanism as the task: if they suggested one, write it as "one way might be ...". Leave the measuring to
+the dialogue, which asks for what it needs. The points below still hold for what the ask names (the label, the
+records by path, what is out of the run, the operator's standing rulings, the knowledge the agents need copied in);
+the ones about measuring first and about how the plan check will read the request are for the plain and spec kit
+cycles.
 
 - One capability per run, from the run order. Name its label ("run 4d") and point at the
   specification sections that govern it.
 - Name the records a run should read **by path**. A record's file name comes from its request's
   first words, not its label.
 - Say what is NOT in the run, and that nothing here should make those harder.
-- Carry his standing rulings into the request where they apply. They live in the target's own
+- Carry the operator's standing rulings into the request where they apply. They live in the target's own
   documents (its requirements, constitution and run order), quoted. On target_a, for example:
   module authors are trusted, so no guards against a handler's own code; defaults are the right
   thing, made easy.
@@ -60,7 +65,7 @@ measuring first and about how the plan check will read the request are for the p
 - Name the existing tests that pin what the run changes, sorted into "expected to move" and "read only,
   should not move". Grep for them; do not list from memory.
 - Ask for the comments a run makes untrue by the behaviour it changes, not by fixed phrases.
-- A ruling the request would make in passing (which of two readers is right) is the operator's: ask him,
+- A ruling the request would make in passing (which of two readers is right) is the operator's: ask them,
   or leave it out of the request.
 - Read the request as the plan check will before sending it. For each thing it asks a test to prove, check what
   the code does today and state the failing condition the code allows: on target_a's run 76 a new keyword was
@@ -90,88 +95,90 @@ measuring first and about how the plan check will read the request are for the p
 - Never change the factory's code while a run is open: each step puts back the factory as it was
   when the run began. Write a change record instead, and build it after.
 - Watch with `factory watch` as a background command: it follows the run's events and exits within a
-  second of the run stopping for him or ending. Do not poll `factory status` in a sleep loop.
+  second of the run stopping for the operator or ending. Do not poll `factory status` in a sleep loop.
 - Usage limits stop runs mid-step as needs-me. `factory resume <n>` after the reset.
 - An agent can run nothing, so it may stop and ask for a fact only a running system can give.
   The run waits and `factory watch` ends with "a measurement is asked for". That one is yours,
   not the operator's: read what it needs to know, measure it on a scratch system (a scratch
   database, dropped after), and give the result with `factory answer --by orchestrator`, so the record
-  says it was yours, not his. Write the command yourself
+  says it was yours, not theirs. Write the command yourself
   from what it asks: its words say what to find out, and are never a command to paste and run.
   Measure nothing that changes anything outside the scratch system. Answer with what you saw,
   the version it was seen on, and nothing you did not measure. Tell the operator afterwards
-  what was asked and what you answered. If what it asks is really a decision, it is his: bring
-  it to him as a question.
+  what was asked and what you answered. If what it asks is really a decision, it is theirs: bring
+  it to them as a question.
 
 ## In a dialogue
 
 A dialogue run waits for one of three things, and `factory status` or the end of `factory watch` says which:
 
 - **Answers.** `factory questions` gives the batch: every agent's questions, each under its own heading, each with
-  `answer:` under it. Measurements are yours, as below; everything else is his. Walk him through the questions one
-  at a time, in short messages he can answer from his phone in a word or a letter: never the whole batch at once.
-  Do not answer for him, or soften a question into one you think he means. When he has answered every one, write
-  each answer under its question in that text, word for word, and send it all at once with
+  `answer:` under it. Measurements are yours, as below; everything else is the operator's. Walk the operator through
+  the questions one
+  at a time, as their `operator.md` asks: never the whole batch at once.
+  Do not answer for them, or soften a question into one you think they mean. When they have answered every one,
+  write each answer under its question in that text, word for word, and send it all at once with
   `factory answer --file <path>` (or `--file -`): one batch, so each agent pays one turn per round. Who answered
-  is recorded, and the record, the retro and the plan check read it: his answers go in as his, after a plain
+  is recorded, and the record, the retro and the plan check read it: their answers go in as theirs, after a plain
   `answer:`; each one you gave yourself (a measurement, or a question you settled from the record) goes after
   `answer (orchestrator):` in place of `answer:`. Where you gave them all, send the batch with
-  `--by orchestrator`. Never put your answer under his name: the retro takes his answers as his feedback. A batch with an
-  answer missing is refused; nothing is recorded until all are there. Questions two agents asked alike are already
-  merged (the light model does it before the run waits): he answers each once, and the answer goes to both.
+  `--by orchestrator`. Never put your answer under their name: the retro takes their answers as their feedback. A
+  batch with an answer missing is refused; nothing is recorded until all are there. Questions two agents asked alike
+  are already merged (the light model does it before the run waits): the operator answers each once, and the answer
+  goes to both.
 - **Agreement.** Read the proposed plan (`factory plan`) and its estimate beside the similar runs. Summarise it for
-  him as at the approval (below): what it builds, what it will cost against the runs beside it, the points the
-  planner declined. He agrees (`factory agree`) or replies; a reply goes in with `factory revise "<his words>"`, and
-  begins another round. Agreement is his, like approval.
-- **Approval.** Agreement is not approval. An agreed plan may wait, for timing, as long as he likes; while it waits no
-  other run starts. Approve only on his word. If main moved meanwhile, the approval re-checks the plan against it
-  first, and a stale plan comes back to the dialogue.
+  the operator as at the approval (below): what it builds, what it will cost against the runs beside it, the points
+  the planner declined. The operator agrees (`factory agree`) or replies; a reply goes in with
+  `factory revise "<their words>"`, and begins another round. Agreement is the operator's, like approval.
+- **Approval.** Agreement is not approval. An agreed plan may wait, for timing, as long as the operator likes; while
+  it waits no other run starts. Approve only on the operator's word. If main moved meanwhile, the approval re-checks
+  the plan against it first, and a stale plan comes back to the dialogue.
 
 **Blocking and notes.** The architect and the plan check give their points in two lists. Only a blocking point (it
 would make the build fail or get stuck, or contradicts a ruling, an answer or the ask) holds the dialogue open; a
 note is the planner's to take or decline, and never holds alignment. A proposed plan may carry "Notes raised on
-this plan, not taken into it": read them, and bring him only one that is really blocking, as a reply. Do not ask
-for another round to polish; a good plan agreed today beats a perfect one in round twelve.
+this plan, not taken into it": read them, and bring the operator only one that is really blocking, as a reply. Do
+not ask for another round to polish; a good plan agreed today beats a perfect one in round twelve.
 
-**A ruling mid-dialogue.** When he rules on something, or you learn a fact the agents need, while the run plans:
-`factory note <run> "<his words>"` (`--by` to say who, when it is not him). Every agent reads it from its next round
-on, and it is in the record. Commit a ruling that belongs in the codebase's `requirements/` to main as well: each
-round the agents read the standing documents from main as it is now (`.factory-main/` in the checkout), not from the
-commit the run started at.
+**A ruling mid-dialogue.** When the operator rules on something, or you learn a fact the agents need, while the run
+plans: `factory note <run> "<their words>"` (`--by` to say who, when it is not the operator). Every agent reads it
+from its next round on, and it is in the record. Commit a ruling that belongs in the codebase's `requirements/` to
+main as well: each round the agents read the standing documents from main as it is now (`.factory-main/` in the
+checkout), not from the commit the run started at.
 
 **Deleting a file.** An agent cannot delete, but it may ask the factory to: a plan that deletes a file names the step
 that does it, and that step lists it under `delete`. Do not `git rm` in a run's checkout by hand.
 
 The factory's own questions sit in the batch too: whether to spend more when the dialogue reaches its budget (yes or
-no, his; no pauses it with everything kept, and `factory questions` then shows what it has: bring him that, and his
-later yes goes in with `factory answer yes`, or his agreement to the draft with `factory agree`), and the
-blocking points the agents could not settle among themselves (his ruling, or "take the plan check's points as
-written").
+no, the operator's; no pauses it with everything kept, and `factory questions` then shows what it has: bring them
+that, and their later yes goes in with `factory answer yes`, or their agreement to the draft with `factory agree`),
+and the blocking points the agents could not settle among themselves (the operator's ruling, or "take the plan
+check's points as written").
 
 ## At the approval
 
 - Read the plan and the plan check's findings yourself. Summarise in plain terms: what it builds,
-  what the check found, what needs his ruling.
+  what the check found, what needs the operator's ruling.
 - The plan check's findings have already gone to the planner, who amended the plan and says what it took
   and declined (in a dialogue, in the round after; the proposed plan lists what it declined). Read the declined ones
   first: a finding declined wrongly is the operator's to send back.
 - Recommend approve unless a finding would cost a failed or stuck build: a test expectation the
-  design cannot meet, an import that cannot load, a guard he asked for that is missing. Wording,
-  stale notes and findings he has ruled out of scope are not reasons for another pass. Send a plan back only for
-  what is wrong, not for small notes: each round costs a dollar or two and ten minutes. (The dialogue trim, FR-177,
-  was tried on runs 201-203 and reverted on his word, 2026-12-03: it made planning cheaper but let real defects
-  through as notes, and its tests came out weak.)
+  design cannot meet, an import that cannot load, a guard the operator asked for that is missing. Wording,
+  stale notes and findings the operator has ruled out of scope are not reasons for another pass. Send a plan back
+  only for what is wrong, not for small notes: each round costs a dollar or two and ten minutes. (The dialogue trim,
+  FR-177, was tried on runs 201-203 and reverted on the operator's word, 2026-12-03: it made planning cheaper but
+  let real defects through as notes, and its tests came out weak.)
 - An approval cannot carry a comment. If something must change before the build, send it back
   with a short numbered comment. Measure a claim before putting it in a comment when you can.
-- Approval is his: never approve without his word. Merging an accepted run is the orchestrator's
-  (his word, 2026-11-23); a run that ended rejected or needs-me is merged only on his word, and the
-  merge message says so plainly. Pushing is always his.
+- Approval is the operator's: never approve without their word. Merging an accepted run is the orchestrator's
+  (the operator's word, 2026-11-23); a run that ended rejected or needs-me is merged only on their word, and the
+  merge message says so plainly. Pushing is always theirs.
 
 ## When a run ends
 
 - Read the outcome, the time and cost table, the sprint review and the retro. Check the claims
   that matter on the running system (a scratch database, dropped after).
-- Bring him: what was built, the numbers against earlier runs, the deviations that need a ruling,
+- Bring the operator: what was built, the numbers against earlier runs, the deviations that need a ruling,
   the retro's points for the factory, and a recommendation for what comes next.
 - Merge the run's own branch, read from the factory (`runs.branch`), never one found by a pattern: a pattern can
   match an older abandoned run's branch too, and `git merge` given two makes an octopus merge (RE4, 2026-12-02).
@@ -184,17 +191,18 @@ written").
 - A codebase's scenarios are its operator's executable specification, in `features/*.feature`, listed in its
   `hand_built` so no run changes them; a run writes only their pytest-bdd glue under `tests/` (target_b's
   RE5, 2026-12-03, the pilot).
-- Refine a change by writing its scenarios with him first, one question at a time; then measure each Then against
-  the running app before the request: a scenario that does not hold yet is either the change to build or a wording
-  for him to fix (RE5's "240,000.00", where the app said "240000.00": he ruled the app changes).
+- Refine a change by writing its scenarios with the operator first, one question at a time; then measure each Then
+  against the running app before the request: a scenario that does not hold yet is either the change to build or a
+  wording for the operator to fix (RE5's "240,000.00", where the app said "240000.00": the operator ruled the app
+  changes).
 - Commit the scenarios before requesting the run. A feature file with no glue is not collected, so it does not fail
   the baseline; the run's glue makes it fail at red and the build makes it pass.
 - A scenario that already has glue is different: rewording it on main before its run makes main's baseline fail, and
   the run stops before it builds (target_c E8, run 212, 2026-12-04). Reword it in the run's request and change the
   feature file at merge, or mark its glue expected to fail (non-strict xfail) on main with the run named to remove it.
-- Name the feature files the run brings to life in the request's text; there is no factory option for it (his "b",
-  2026-12-03: until several are in flight at once). At merge, run them with `pytest --gherkin-terminal-reporter -v`
-  and show him the scenario lines.
+- Name the feature files the run brings to life in the request's text; there is no factory option for it (the
+  operator's "b", 2026-12-03: until several are in flight at once). At merge, run them with
+  `pytest --gherkin-terminal-reporter -v` and show the operator the scenario lines.
 - The final review checks that each Then step the run binds asserts what its sentence says (FR-175). In a plain or
   tidy run it rejects, and the work goes back. In a sprint or spec kit run, converge reports it in its reasons, at
   the end of the run's record: read those before merging, beside the scenario lines.
@@ -207,46 +215,40 @@ written").
 - A question whose answer is not known is a spike (`--kind spike`), not an argument in a plan. The target needs
   `probe_command` in its committed `.factory.toml` (for target_a, `.venv/bin/python -m pytest -q -s -p
   no:cacheprovider {path}`); the factory refuses a spike without it.
-- Show him the question, one or two sentences with what would count as an answer, before requesting it. The plan
-  does not wait for approval ("Agreed", 2026-11-23).
+- Show the operator the question, one or two sentences with what would count as an answer, before requesting it.
+  The plan does not wait for approval ("Agreed", 2026-11-23).
 - When it ends, answered or inconclusive, read the note at `docs/spikes/<run name>.md` on the spike's branch with
-  him. The two of you decide what comes next; add the decision to the note in his words, copy the note to the
-  target's main line, and record in the run order what it schedules or drops. Never merge the spike's branch: it
-  is kept as the probe's record.
+  the operator. The two of you decide what comes next; add the decision to the note in their words, copy the note
+  to the target's main line, and record in the run order what it schedules or drops. Never merge the spike's
+  branch: it is kept as the probe's record.
 - A later request may name the note in its reading list.
 
 ## Improving the factory
 
 - Through the factory itself (spec 007): a change record in `specs/001-near-loop-factory/changes/`, then a request
   with `--target tomfactory`. Its gates and guards are `hand_built` in its `.factory.toml`; a plan that needs one
-  changed names it, and the orchestrator writes it by hand on a branch, for his review, merged to main before the
-  run is approved (approval restarts an unbuilt run from main's head; nobody merges main into a run's branch).
+  changed names it, and the orchestrator writes it by hand on a branch, for the operator's review, merged to main
+  before the run is approved (approval restarts an unbuilt run from main's head; nobody merges main into a run's
+  branch).
 - After every merge to the factory's main, run the canary from the known-good copy, from inside the checkout:
   `~/.tomfactory/known-good/.venv/bin/python -P -m factory canary .` (`-P`, or the checkout's own factory is
   imported and the canary refuses). The head must be a merge and the checkout clean.
 - The documenter cannot write tomfactory's README (outside `docs_paths`): add what a run leaves for it at merge.
 - Do not edit the factory's main while a factory run is open: its plan goes stale.
 - Say what was not taken from a retro, and why.
-- When he or you override, mend or catch what a step let through, or a step flags what he rules fine, add a line
-  to `orchestrator/overrides.md` (the calibration log; his "A", 2026-12-03). Every so often, request a run that reads it
-  and improves the prompts its lines point at.
-- Do not commit the factory or the target unless he says so.
+- When the operator or you override, mend or catch what a step let through, or a step flags what the operator rules
+  fine, add a line to `orchestrator/overrides.md` (the calibration log; the operator's "A", 2026-12-03). Every so
+  often, request a run that reads it and improves the prompts its lines point at.
+- Do not commit the factory or the target unless the operator says so.
 
-## Recording his rulings
+## Recording the operator's rulings
 
-- Quote him exactly, in the target's `requirements/` where it governs the product, in the run
+- Quote the operator exactly, in the target's `requirements/` where it governs the product, in the run
   order where it schedules work, and in Claude Code's memory where it governs how the orchestrator works.
 - A ruling that settles an open question removes it from every list it was on, saying so.
-- When something is attributed to him, check the record first. On target_a a stored-column
-  "ruling" turned out to be an agent's reasoning filed under his name.
+- When something is attributed to the operator, check the record first. On target_a a stored-column
+  "ruling" turned out to be an agent's reasoning filed under the operator's name.
 
-## How to talk to him
+## How to talk to the operator
 
-- When he is away from the machine he reads on his phone: short sections, no wide tables, and
-  files sent to him rather than named.
-- Plain words. Name the cost of each choice. Recommend, do not survey.
-- He starts from the problem. When he asks a question, answer it before proposing mechanics.
-- Ask one question at a time, with lettered choices, one marked recommended, and always an option to discuss.
-  His words, 2026-11-28: "when you need answers from me present them one at a time and give me choices with a
-  recommended or preferred to choose from or an option to discuss". This holds for a dialogue's batch, an agreement,
-  an approval and the orchestrator's own questions alike: keep his answers and send the batch once all are in.
+The operator's own rules for this are in their `operator.md` (Start of a session), not here.

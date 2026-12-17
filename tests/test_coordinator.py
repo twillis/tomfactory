@@ -1,0 +1,118 @@
+"""`tomfactory` opens Claude Code as the coordinator; the operator's own rules live in `operator.md` (FR-186).
+
+No test starts Claude Code: `shutil.which` and `os.execvp` are patched on the launcher, and the command line it
+would run is recorded instead.
+"""
+import os
+import re
+import sys
+import tomllib
+
+import pytest
+
+from factory import config
+
+CLONE = config.PACKAGE_DIR.parent
+
+
+def flat(path):
+    return " ".join((CLONE / path).read_text().split())
+
+
+def between(text, start, end):
+    return text[text.index(start):text.index(end)]
+
+
+@pytest.fixture
+def launched(monkeypatch):
+    from factory import coordinator
+    calls = []
+    monkeypatch.setattr(coordinator.shutil, "which", lambda program: f"/usr/bin/{program}")
+    monkeypatch.setattr(coordinator.os, "execvp", lambda *args: calls.append(args))
+    return coordinator, calls
+
+
+# ---- the launcher ----
+
+@pytest.mark.fr("FR-186")
+@pytest.mark.parametrize("words, last_line", [
+    ([], "What I want: "),
+    (["status"], "What I want: status"),
+    (["the", "next", "capability"], "What I want: the next capability"),
+])
+def test_the_first_prompt_is_the_factory_command_filled_in_with_the_clone_and_the_words(words, last_line):
+    from factory.coordinator import first_prompt
+    prompt = first_prompt(words)
+    assert prompt.splitlines()[-1] == last_line
+    assert prompt.startswith("Act as tomfactory's orchestrator")       # no front matter, read as an option
+    assert str(CLONE) in prompt
+    for left in ("@TOMFACTORY@", "$ARGUMENTS", "argument-hint:"):
+        assert left not in prompt, left
+
+
+@pytest.mark.fr("FR-186")
+@pytest.mark.parametrize("argv, command_line", [(["status"], None), (None, ["tomfactory", "status"])])
+def test_it_hands_the_terminal_to_claude_code_with_the_prompt_after_a_double_dash(launched, monkeypatch, argv,
+                                                                                  command_line):
+    coordinator, calls = launched
+    if command_line:
+        monkeypatch.setattr(sys, "argv", command_line)                   # the installed script calls main()
+    here = os.getcwd()
+    coordinator.main(argv)
+    assert calls == [("claude", ["claude", "--", coordinator.first_prompt(["status"])])]
+    assert os.getcwd() == here                                           # Claude Code starts where it was run
+
+
+@pytest.mark.fr("FR-186")
+@pytest.mark.parametrize("broken, named", [
+    ("no claude", ("claude", "PATH")),
+    ("no command file", ("orchestrator/factory.md",)),
+])
+def test_it_refuses_naming_why_and_starts_nothing(launched, monkeypatch, tmp_path, capsys, broken, named):
+    coordinator, calls = launched
+    if broken == "no claude":
+        monkeypatch.setattr(coordinator.shutil, "which", lambda program: None)
+    else:
+        monkeypatch.setattr(coordinator, "COMMAND_FILE", tmp_path / "gone.md")
+    assert coordinator.main(["status"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("tomfactory: "), err
+    for word in named:
+        assert word in err, word
+    assert calls == []
+
+
+@pytest.mark.fr("FR-186")
+def test_the_tomfactory_command_is_installed_from_the_project():
+    project = tomllib.loads((CLONE / "pyproject.toml").read_text())
+    assert project["project"].get("scripts", {}).get("tomfactory") == "factory.coordinator:main"
+
+
+# ---- the playbook and the README ----
+
+@pytest.mark.fr("FR-186")
+def test_the_playbook_starts_a_session_by_reading_operator_md_which_wins():
+    start = between(flat("orchestrator/playbook.md"), "## Start of a session", "## Writing a request")
+    first = between(start, "1. ", "2. ")
+    assert "operator.md" in first and "wins" in first, first
+
+
+@pytest.mark.fr("FR-186")
+def test_the_playbook_points_to_operator_md_for_how_to_talk_to_the_operator_and_keeps_no_rules_of_its_own():
+    playbook = flat("orchestrator/playbook.md")
+    assert "## How to talk to him" not in playbook
+    assert "present them one at a time" not in playbook
+    pointer = playbook[playbook.index("## How to talk to the operator"):]
+    assert "operator.md" in pointer.split("## ")[1], pointer
+
+
+@pytest.mark.fr("FR-186")
+def test_the_playbook_speaks_of_the_operator_not_he_him_or_his():
+    said = re.findall(r"\b(?:he|him|his)\b", (CLONE / "orchestrator" / "playbook.md").read_text(), re.IGNORECASE)
+    assert said == []
+
+
+@pytest.mark.fr("FR-186")
+@pytest.mark.parametrize("says", ["uv tool install --editable .", "tomfactory status", "operator.md"])
+def test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
+    assert says in between(flat("README.md"), "## Driving it from Claude Code", "## How a run flows")
