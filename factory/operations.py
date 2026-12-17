@@ -16,7 +16,7 @@ from dataclasses import dataclass, field, replace
 
 from factory import (agent, config, dialogue, driver, known_good, own_files, proc, records, run_record,
                      sandbox, speckit, workflows, engine, workspace)
-from factory.store import open_store
+from factory.store import not_null, open_store
 from factory.workspace import Workspace
 
 
@@ -76,6 +76,14 @@ def _catch_up(store):
     run if nothing holds the line. There is no daemon: the queue moves whenever any command runs."""
     reconcile(store)
     start_next(store)
+
+
+def _reading(read_only):
+    """The home's store, for a command that reads: caught up first, unless read-only (FR-146)."""
+    store = _open(read_only)
+    if not read_only:
+        _catch_up(store)
+    return store
 
 
 def reconcile(store) -> None:
@@ -676,9 +684,7 @@ BRIEF_WORDS = 20
 
 def brief(limit=10, read_only=False) -> list[Brief]:
     """The most recent runs, newest first, each with what a board needs (`factory status --brief`)."""
-    store = _open(read_only)
-    if not read_only:
-        _catch_up(store)
+    store = _reading(read_only)
     return [Brief(run.id, run.state, run.outcome, _first_words(run.request), run.current_step, stages(store, run))
             for run in store.query("runs", order="-id", limit=limit)]
 
@@ -690,9 +696,7 @@ def _first_words(text) -> str:
 
 def status(limit=10, read_only=False) -> list[RunView]:
     """The most recent runs, newest first, each with its steps so far and its stages."""
-    store = _open(read_only)
-    if not read_only:
-        _catch_up(store)
+    store = _reading(read_only)
     return [RunView(run, [], store.query("steps", {"run_id": run.id}), [],
                     store.query("questions", {"run_id": run.id}), dialogue.waiting(store, run), stages(store, run))
             for run in store.query("runs", order="-id", limit=limit)]
@@ -700,9 +704,7 @@ def status(limit=10, read_only=False) -> list[RunView]:
 
 def show(run_id=None, step=None, read_only=False) -> RunView:
     """A whole run, with its stages; or, given a step record's id, that one step with everything that happened in it."""
-    store = _open(read_only)
-    if not read_only:
-        _catch_up(store)
+    store = _reading(read_only)
     run = _find_run(store, run_id)
     steps = store.query("steps", {"run_id": run.id})
     questions = store.query("questions", {"run_id": run.id})
@@ -713,6 +715,56 @@ def show(run_id=None, step=None, read_only=False) -> RunView:
     if not chosen:
         raise Refused(f"run {run.id} has no step {step}")
     return RunView(run, [], chosen, store.query("events", {"step_id": step}), questions)
+
+
+# ---- what every run cost, for other programs to read (FR-189) ----
+
+# The phase each stage group's cost is counted in. None is a step no stage group places (the operator, Q714).
+# A stage group added to workflows.STAGE_GROUPS without a line here raises a KeyError in `costs`, loudly, by design.
+PHASE_OF_GROUP = {"planning": "design", "building": "tests_and_build", "reviewing": "review_and_docs",
+                  None: "review_and_docs"}
+
+
+@dataclass
+class Cost:
+    """What one run cost, by phase and in total, with its newest change size and the operator's answers (FR-189)."""
+    id: int
+    target: str
+    kind: str
+    state: str
+    outcome: str | None
+    created_at: str
+    ended_at: str | None
+    phases: dict                # each of PHASE_OF_GROUP's phases: the sum of its steps' cost estimates
+    total: float
+    change_size: dict | None    # the payload of the run's newest change_size event (FR-165)
+    operator_answers: int
+
+
+def costs(read_only=False) -> list[Cost]:
+    """Every run with at least one priced step, newest first, with what it cost (`factory costs`)."""
+    store = _reading(read_only)
+    with store.snapshot():
+        priced = store.query("steps", [not_null("cost_estimate")], columns=["run_id", "name", "cost_estimate"])
+        sizes = store.query("events", {"kind": "change_size"}, order="id", columns=["run_id", "payload"])
+        answered = store.query("questions", {"answered_by": "operator"}, columns=["run_id"])
+        runs = store.query("runs", order="-id", columns=["id", "target", "run_kind", "state", "outcome",
+                                                          "created_at", "ended_at"])
+    phases = _phases_by_run(priced)
+    newest_size = {event.run_id: event.payload for event in sizes}       # in id order, so the newest is kept
+    answers = Counter(question.run_id for question in answered)
+    return [Cost(run.id, run.target, run.run_kind, run.state, run.outcome, run.created_at, run.ended_at,
+                 phases[run.id], sum(phases[run.id].values()), newest_size.get(run.id), answers[run.id])
+            for run in runs if run.id in phases]
+
+
+def _phases_by_run(priced) -> dict:
+    """Each run's priced steps, summed into the phase of each step's stage group."""
+    phases = {}
+    for step in priced:
+        sums = phases.setdefault(step.run_id, dict.fromkeys(PHASE_OF_GROUP.values(), 0.0))     # each phase once
+        sums[PHASE_OF_GROUP[workflows.group_of(step.name, default=None)]] += step.cost_estimate
+    return phases
 
 
 # ---- a run's stages: what is done and what is left, from its own workflow (FR-145) ----

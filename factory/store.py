@@ -4,9 +4,12 @@ The gateway has five operations, and each takes a table:
 
     gw.insert(table, row)                         -> the stored row
     gw.get(table, key)                            -> one row, by its primary key
-    gw.query(table, where, order, limit)          -> rows
+    gw.query(table, where, order, limit, columns) -> rows, with every column or only those given
     gw.update(table, where, changes)              -> the rows it changed
     gw.delete(table, where)                       -> how many it removed
+
+Beside them, `gw.transaction()` groups operations so they happen together or not at all, and
+`gw.snapshot()` groups reads so they see one moment.
 
 It learns each table's columns from the database itself, so a new table needs its DDL
 below and nothing else: no class, no methods. Rows are plain mappings (JSON, with access
@@ -314,12 +317,14 @@ class Gateway:
             raise LookupError(f"there is no row {key} in {table}")
         return found[0]
 
-    def query(self, table, where=None, order=None, limit=None) -> list[Row]:
+    def query(self, table, where=None, order=None, limit=None, columns=None) -> list[Row]:
+        """Rows, each with every column, or with only `columns` where they are given."""
         info = self._table(table)
         clause, values = self._where(table, where)
         ordering = [order] if order else info["primary_key"]
         self._columns(table, [name.lstrip("-") for name in ordering])
-        sql = f"SELECT * FROM {table}{clause} ORDER BY " + ", ".join(
+        selected = ", ".join(self._columns(table, columns)) if columns else "*"
+        sql = f"SELECT {selected} FROM {table}{clause} ORDER BY " + ", ".join(
             f"{name[1:]} DESC" if name.startswith("-") else name for name in ordering)
         if limit is not None:
             sql, values = sql + " LIMIT ?", [*values, int(limit)]
@@ -336,13 +341,23 @@ class Gateway:
         clause, values = self._where(table, where, required=True)
         return self.db.execute(f"DELETE FROM {table}{clause}", values).rowcount
 
-    @contextmanager
     def transaction(self):
         """Group several operations so they happen together or not at all. May be nested."""
+        return self._grouped("BEGIN IMMEDIATE")
+
+    def snapshot(self):
+        """Reads that see one moment: a deferred transaction, which takes no write lock and works on a read-only
+        store. Inside a transaction it joins the outer one; a transaction inside it takes no write lock until it
+        first writes."""
+        return self._grouped("BEGIN")
+
+    @contextmanager
+    def _grouped(self, begin):
+        """One transaction, begun with `begin`; any grouping inside it joins it, so nothing nests a BEGIN."""
         self._depth += 1
         try:
             if self._depth == 1:
-                self.db.execute("BEGIN IMMEDIATE")
+                self.db.execute(begin)
             yield
             if self._depth == 1:
                 self.db.execute("COMMIT")
