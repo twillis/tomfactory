@@ -71,6 +71,9 @@ the code better. Closed entries are in `docs/backlog-done.md`.
     with `--output-format stream-json`), not a reply per message.
   - The conversation offers actions (approve, agree, merge, an answer) as buttons the operator presses; nothing acts
     on its own.
+  - "Schedule changes" (his words, 2026-12-16: "either backlog or scheduled run probably on a case by case
+    basis"): from the conversation the coordinator proposes either a backlog entry or a factory run, saying which
+    and why; the operator accepts it. Code never changes outside a run.
   - Files and diffs in Monaco (diff editor; view zones, widgets and decorations for comments anchored to lines and
     marks for what a run touched), or CodeMirror 6 with its merge view if Monaco proves heavy.
   - Desk first, served on localhost. Away from the desk, Claude Code's Remote Control already reaches the same
