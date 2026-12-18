@@ -277,7 +277,7 @@ REVIEW = {"envelope": {"verdict": "accept", "reasons": ["it matches the request"
 BREAKS = {"envelope": {"breaks": []}}     # a breaker that proposes nothing: no extra test run (FR-185)
 DOCUMENT = {"envelope": {"summary": "Added a greeting.", "files_changed": ["CHANGELOG.md"]},
             "files": {"CHANGELOG.md": "- Added a greeting.\n"}}
-ORDER = ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks",
+ORDER = ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks", "check_survivors",
          "architecture_review", "document", "review", "finish"]
 
 

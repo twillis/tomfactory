@@ -1,5 +1,6 @@
 """After the tests pass, the factory breaks what each new test claims, one break at a time, and records a test that
-still passes (FR-185). A smell, never a gate: the operator's "A", 2026-12-14, measured before it may send work back.
+still passes (FR-185). A smell; a survivor also sends the run back, once (the operator's "A", 2026-12-18), which
+tests/test_survivors.py covers.
 
 The check is run against a real checkout and a real pytest: the run's code and tests are committed, as `test` leaves
 them, and a fake store holds the breaker's proposal, the baseline's tests and the test writer's `already_true`.
@@ -88,13 +89,16 @@ def as_committed(checkout, stamp):
     (a_break(find="triple"), ["0 times, not once"], False),
     (a_break(replace="x * 2"), ["breaks nothing"], False),
     (a_break(test="test_no_such"), ["names no such test"], False),
+    (a_break(find="return x * 2", replace="__import__('pytest').skip('gone')"), ["skipped under its break"], False),
 ], ids=["caught", "survived", "not an object", "no replace", "a test file", "not the run's", "twice", "absent",
-        "the same text", "no such test"])
+        "the same text", "no such test", "skipped"])
 def test_each_break_is_made_judged_and_put_back(breaks, proposed, says, passed):
     stamps = {}
     result, checkout = breaks(Records([proposed]),
                               before=lambda c: stamps.update(calc=(c.path / "calc.py").stat().st_mtime_ns))
     assert result.passed is passed and all(part in result.note for part in says), result.note
+    assert [each["test"] for each in result.survived] == (["test_gives_an_int in calc.py"] if "survived" in says
+                                                          else [])     # kept as data, for no_test_survived
     assert as_committed(checkout, stamps["calc"])
 
 
@@ -181,8 +185,8 @@ def test_the_final_reviews_are_told_the_latest_breaks_note():
 def test_breaks_come_after_the_tests_pass_and_advise_the_final_reviews(table):
     def step(name):
         return engine.get(name, table)
-    assert (step("test").on_pass, step("propose_breaks").on_pass, step("try_breaks").on_pass) == (
-        "propose_breaks", "try_breaks", "architecture_review")
+    assert [step(name).on_pass for name in ("test", "propose_breaks", "try_breaks", "check_survivors")] == [
+        "propose_breaks", "try_breaks", "check_survivors", "architecture_review"]
     proposer = step("propose_breaks")
     assert (proposer.advisory, proposer.capabilities, proposer.may_change, proposer.may_ask) == (
         True, "read", "nothing", False)

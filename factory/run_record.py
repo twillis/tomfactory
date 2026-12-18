@@ -13,7 +13,8 @@ from factory.workflows import SPIKE
 
 # What each step's commit holds, by the step that wrote it (FR-103). A step not named here is named by itself.
 LABELS = {"plan": "Plan", "specify": "Specification", "clarify": "Specification", "tasks": "Tasks",
-          "write_tests": "Tests", "mend_tests": "Tests mended", "build": "Build", "tidy_code": "Tidy",
+          "write_tests": "Tests", "mend_tests": "Tests mended", "strengthen_tests": "Tests strengthened",
+          "build": "Build", "tidy_code": "Tidy",
           "tidy_tests": "Tidy tests", "architecture_review": "Backlog", "document": "Docs", "retro": "Retro",
           "spike_plan": "Plan", "probe": "Probe", "write_findings": "Findings", "spike_retro": "Retro"}
 SUBJECT_LENGTH = 72     # what git log --oneline and most tools show in full

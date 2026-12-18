@@ -220,12 +220,14 @@ def test_show_returns_the_whole_run_as_typed_records(home, target, fake_notify):
     assert (view.run.outcome, view.run.attempt_limit, view.run.request) == ("accepted", 3, "Add a greeting")
     assert [(p.version, p.decision, p.comment) for p in view.plans] == [(1, "revised", "Keep it small."), (2, "approved", None)]
     assert [s.name for s in view.steps] == ["plan", "plan", "baseline", "write_tests", "red", "build", "test",
-                                            "propose_breaks", "try_breaks", "architecture_review", "document",
+                                            "propose_breaks", "try_breaks", "check_survivors",
+                                            "architecture_review", "document",
                                             "review", "finish"]
     for step in view.steps:
         assert step.started_at and step.ended_at and step.ended_at >= step.started_at
         assert step.checks and all(set(c) == {"name", "passed", "note", "output", "timed_out", "contained", "smell",
-                                                  "measured", "failing", "known", "exit_code"} for c in step.checks)
+                                                  "measured", "failing", "known", "exit_code", "survived"}
+                                              for c in step.checks)
         assert (step.persona is not None) == (step.kind == "agent")
         assert bool(step.asked) == (step.kind == "agent")
     assert view.steps[3].produced["edge_cases"] == ["an empty name"]

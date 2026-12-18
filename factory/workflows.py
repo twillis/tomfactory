@@ -53,12 +53,22 @@ STEPS: list[Step] = [
          commit_after=True),
 
     # Would each new test fail if what it claims were broken? A reviewer proposes one break of the run's own lines
-    # for each; the factory makes them one at a time and puts the checkout back after each (FR-185). Advice, never a
-    # gate: a test that survives its break is a smell, told to the final reviews (the operator's "A", 2026-12-14).
+    # for each; the factory makes them one at a time and puts the checkout back after each (FR-185). What it finds is
+    # a smell, told to the final reviews; a test that held under its break also sends the run to strengthen_tests,
+    # once (the operator's "A", 2026-12-18, after seven runs of advice: 66 of 69 caught, the one survivor fair).
     Step("propose_breaks", "agent", persona="reviewer", on_pass="try_breaks", advisory=True, may_ask=False,
          inputs=("request", "plan", "diff", "test_files"),
          envelope={"breaks": "list"}),
-    Step("try_breaks", "code", on_pass="architecture_review", smells=("tests_caught_breaks",)),
+    Step("try_breaks", "code", on_pass="check_survivors", smells=("tests_caught_breaks",)),
+    Step("check_survivors", "code", on_pass="architecture_review", checks=("no_test_survived",),
+         on_fail=Rework("strengthen_tests", at_most=1, then="architecture_review")),     # found again: told, not chased
+
+    # Not on the usual path: reached only from a test that survived its break, or, in converge, from a Then step
+    # whose glue asserts less than its sentence (FR-175). Once a run; it goes on to `test`, then the breaks again.
+    Step("strengthen_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
+         on_pass="test", smells=("tests_within_budget", "lines_within_length"), on_fail=Rework("strengthen_tests"),
+         inputs=("request", "plan", "test_paths", "limits", "failure"),
+         envelope={"summary": "text", "strengthened": "list"}),
 
     # Advice, not a gate: what the architect finds goes to a backlog, and the run carries on. It judges the functions
     # the readability smell flagged (FR-149).
@@ -132,7 +142,8 @@ SPEC_KIT_STEPS: list[Step] = [
     _plain["red"],
     replace(_plain["build"], speckit=("implement",)),
     _plain["mend_tests"],
-    _plain["test"], _plain["propose_breaks"], _plain["try_breaks"],
+    _plain["test"], _plain["propose_breaks"], _plain["try_breaks"], _plain["check_survivors"],
+    _plain["strengthen_tests"],
     _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
 
@@ -141,7 +152,9 @@ SPEC_KIT_STEPS: list[Step] = [
     # everything else is recorded for the sprint review the run ends with.
     Step("converge", "agent", persona="reviewer", on_pass="retro", on_fail=Rework("converge"),
          speckit=("converge",), model="standard", ideals_stop=False,
-         routes={"rework": Rework("build", at_most=2, then="retro")},      # found twice: left for the review
+         routes={"rework": Rework("build", at_most=2, then="retro"),       # found twice: left for the review
+                 # a Then step's glue asserts less than its sentence (FR-175): the tests are strengthened, once
+                 "weak_then": Rework("strengthen_tests", at_most=1, then="retro")},
          inputs=("request", "plan", "constitution", "ideals", "diff", "test_output", "breaks_found", "red_output",
                  "planning_answers", "hand_built"),
          envelope={"verdict": "verdict", "unbuilt": "list", "details": "list", "requirement_changes": "list",
@@ -207,7 +220,8 @@ DIALOGUE = [
 SPRINT_STEPS: list[Step] = [
     *DIALOGUE,
     _plain["baseline"], _plain["write_tests"], _plain["red"], _plain["build"], _plain["mend_tests"],
-    _plain["test"], _plain["propose_breaks"], _plain["try_breaks"], _plain["architecture_review"],
+    _plain["test"], _plain["propose_breaks"], _plain["try_breaks"], _plain["check_survivors"],
+    _plain["strengthen_tests"], _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
     replace(_converge, speckit=()),                    # no spec kit stage, whatever is set up
     _retro,
@@ -303,9 +317,10 @@ STAGE_GROUPS = {
     "planning": ("plan", "specify", "clarify", "tasks", "analyze", "dialogue_analyst", "dialogue_planner",
                  "dialogue_architect", "dialogue_check", "recheck_plan", "spike_plan",
                  "answer_question", "merge_questions", "check_plan", "amend_plan"),
-    "building": ("baseline", "write_tests", "red", "build", "mend_tests", "test", "tidy_tests", "tidy_code", "probe",
-                 "run_probe"),
-    "reviewing": ("propose_breaks", "try_breaks", "architecture_review", "document", "review", "converge", "retro",
+    "building": ("baseline", "write_tests", "red", "build", "mend_tests", "strengthen_tests", "test", "tidy_tests",
+                 "tidy_code", "probe", "run_probe"),
+    "reviewing": ("propose_breaks", "try_breaks", "check_survivors", "architecture_review", "document", "review",
+                  "converge", "retro",
                   "write_findings", "spike_retro", "finish"),
 }
 

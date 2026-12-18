@@ -59,6 +59,8 @@ class CheckResult:
     known: list | None = None       # the baseline only: a short hash of each test its report names, so red can
                                     # tell the run's new tests from the ones there before (FR-176)
     exit_code: int | None = None    # a check that runs a command: how it exited; None if it hit its time limit
+    survived: list | None = None    # the break check only: each test that held under its break, as
+                                    # {"test", "break", "why"} (FR-185), what sends the run to strengthen_tests
 
 
 @dataclass
