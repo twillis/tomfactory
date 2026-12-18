@@ -74,6 +74,8 @@ class TargetConfig:
     coverage_report: str = _setting("", "the coverage.py JSON report its test command writes; \"\" if not measured")
     test_report: str = _setting("", "the JUnit XML report its test command writes (pytest: --junitxml=<path>);"
                                 " \"\" if none")
+    scenario_report: str = _setting("", "the Cucumber JSON report its test and red commands write, naming each"
+                                    " scenario run (pytest-bdd: --cucumberjson=<path>); \"\" if none (FR-192)")
     readability_command: str = _setting("", "run, contained, after each step that writes code; writes readability_report;"
                                         " \"\" if not measured")
     readability_report: str = _setting("", "the complexipy JSON report readability_command writes:"

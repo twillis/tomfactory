@@ -61,6 +61,8 @@ class CheckResult:
     exit_code: int | None = None    # a check that runs a command: how it exited; None if it hit its time limit
     survived: list | None = None    # the break check only: each test that held under its break, as
                                     # {"test", "break", "why"} (FR-185), what sends the run to strengthen_tests
+    scenarios: list | None = None   # the baseline only: the operator's scenarios its scenario report ran, as
+                                    # "<feature file>: <title>", so red asks a test only of the ones without (FR-192)
 
 
 @dataclass
