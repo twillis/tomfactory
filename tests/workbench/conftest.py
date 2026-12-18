@@ -1,0 +1,231 @@
+import json
+import os
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import pytest
+
+# The requirement each scenario covers (constitution S8), as WB-n in specs/workbench/specification.md. A scenario is the
+# glue of a hand-built feature file, which stays as the operator wrote it, so its marker is given here, at collection.
+# A scenario of the same name in two feature files covers the same requirement.
+SCENARIOS = {
+    # a-coordinator-that-ends.feature
+    "The conversation says the coordinator ended, and is no longer replying": ("WB-22",),
+    "The next message starts the coordinator again, carrying on the same session": ("WB-22",),
+    # reading-a-runs-changes.feature
+    "The page lists the factory's runs, newest first": ("WB-3",),
+    "Choosing a run shows the files it changed as a folder tree": ("WB-4",),
+    "Choosing a file shows it before and after the run, side by side": ("WB-5",),
+    "An added or deleted file has nothing on one side": ("WB-5",),
+    "A run whose branch is gone says so": ("WB-4",),
+    "Only the operator's own browser, with the token, is answered": ("WB-2",),
+    "The workbench listens on this machine only": ("WB-1",),
+    "Reviewing changes nothing": ("WB-7",),
+    # reading-a-runs-steps.feature
+    "The story shows the run's facts": ("WB-25", "WB-26"),
+    "The story shows each stage of the run, who did it, how it stands and how many tries it took": ("WB-25", "WB-26"),
+    "Every check on a step is shown, whether it passed, and what it said when it failed": ("WB-25", "WB-26"),
+    "Choosing a step shows what its agent was asked and what it produced": ("WB-27",),
+    "A step the factory ran itself shows its output, and was asked nothing": ("WB-27",),
+    "A step the run does not hold is not found": ("WB-27",),
+    # reading-a-runs-story.feature
+    "Choosing a run shows how it ended, beside what it was asked": ("WB-24", "WB-25", "WB-26"),
+    "The plan is shown as it was agreed, and each version before it with how it was settled": ("WB-25", "WB-26"),
+    "Each question is shown with its answer, and who answered it": ("WB-25", "WB-26"),
+    "Each step is shown in order, with every try, whether it passed, how long it took and what it cost":
+        ("WB-25", "WB-26"),
+    "A smell found by a step is shown with that step": ("WB-25", "WB-26"),
+    "A run still waiting says what it waits for": ("WB-25", "WB-26"),
+    "A run the factory does not hold is not found": ("WB-6", "WB-24"),
+    # reading-the-codebase.feature
+    "The codebases to read are those the factory's runs worked on": ("WB-17",),
+    "Choosing a codebase shows its files as a folder tree": ("WB-18",),
+    "A file not yet committed is not shown": ("WB-18",),
+    "Choosing a file shows its text as last committed": ("WB-19",),
+    "A file outside the codebase's last commit is not shown": ("WB-19",),
+    "Asking about the file on screen tells the coordinator what the operator is looking at": ("WB-20",),
+    "A message sent with nothing on screen names nothing": ("WB-20",),
+    "The runs, the codebase and the conversation share one page": ("WB-21",),
+    "Reading the codebase changes nothing": ("WB-7",),
+    # reading-what-runs-cost.feature
+    "Each codebase's runs are shown together, newest first, with what each cost by phase":
+        ("WB-28", "WB-29", "WB-30"),
+    "A run shows the lines it changed and what each 100 lines of code cost": ("WB-29", "WB-30"),
+    "A run shows how many questions the operator answered": ("WB-29", "WB-30"),
+    "Each codebase shows its median cost over its recent accepted runs, against the runs before them":
+        ("WB-29", "WB-30"),
+    # starting-the-workbench.feature
+    "The workbench is a command of its own": ("WB-23",),
+    "Asked to, the workbench opens its page in the browser": ("WB-23",),
+    "Not asked to, it opens nothing": ("WB-23",),
+    # talking-to-the-coordinator.feature
+    "The first message starts the coordinator, with the factory's own first prompt": ("WB-10", "WB-11", "WB-13"),
+    "Later messages go to the same coordinator": ("WB-10",),
+    "The reply appears as it is written": ("WB-12", "WB-14", "WB-15"),
+    "Each reply shows what it cost": ("WB-12", "WB-15"),
+    "One message at a time": ("WB-10", "WB-13"),
+    "Opening the page again shows the conversation so far": ("WB-14",),
+    "Restarting the workbench carries on the same conversation": ("WB-9",),
+    "A step the coordinator was not allowed is shown, not hidden": ("WB-12", "WB-15"),
+    "Stopping the workbench stops its coordinator": ("WB-10",),
+    "The conversation answers only the operator's own browser, with the token": ("WB-2", "WB-16"),
+}
+
+
+def _scenario_of(item) -> str | None:
+    """The scenario a collected test is the glue of, by name; None for a test that is not a scenario. pytest-bdd
+    gives a scenario's test the docstring "<feature>: <scenario>"."""
+    function = getattr(item, "function", None)
+    said = getattr(function, "__doc__", None) or ""
+    if "_pytest_bdd_example" not in getattr(item, "fixturenames", ()):
+        return None
+    return next((name for name in SCENARIOS if said.endswith(": " + name)), said)
+
+
+@pytest.hookimpl(tryfirst=True)         # before the factory's S8 gate (tests/conftest.py) reads the markers
+def pytest_collection_modifyitems(config, items):
+    """Each scenario's test is given the markers of the requirements its scenario covers; one not in the table is
+    refused, so a new scenario is placed before it runs (constitution S8)."""
+    unplaced = []
+    for item in items:
+        name = _scenario_of(item)
+        if name is None:
+            continue
+        if name not in SCENARIOS:
+            unplaced.append(name)
+            continue
+        for requirement in SCENARIOS[name]:
+            item.add_marker(pytest.mark.fr(requirement))
+    if unplaced:
+        raise pytest.UsageError("these scenarios cover no requirement in tests/workbench/conftest.py's SCENARIOS:\n  "
+                                + "\n  ".join(sorted(set(unplaced))))
+
+
+@dataclass
+class Repo:  # a small git repository standing in for the codebase run 7 worked on
+    path: Path
+    branch: str = "factory/7-greet"
+    base_commit: str = ""
+    before: dict[str, str] = field(default_factory=dict)
+    after: dict[str, str] = field(default_factory=dict)
+
+    def git(self, *args: str) -> str:
+        command = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+        command += ["-C", str(self.path), *args]
+        return subprocess.run(command, capture_output=True, text=True, check=True).stdout.strip()
+
+    def commit(self, files: dict[str, str | bytes | None], message: str) -> None:
+        for name, content in files.items():
+            file = self.path / name
+            if content is None:
+                file.unlink()
+            else:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(content if isinstance(content, bytes) else content.encode())
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", message)
+
+
+@pytest.fixture
+def codebase(tmp_path):
+    repo = Repo(tmp_path / "codebase")
+    repo.path.mkdir()
+    repo.git("init", "-q", "-b", "main")
+    base = {"app/greet.py": "print('hello')\n", "app/old.py": "print('old')\n", "README.md": "# Greeter\n"}
+    repo.commit(base, "base")
+    repo.base_commit = repo.git("rev-parse", "HEAD")
+    repo.git("checkout", "-q", "-b", repo.branch)
+    tip = {"app/greet.py": "print('hello, world')\n", "app/farewell.py": "print('goodbye')\n", "app/old.py": None}
+    repo.commit(tip, "run 7")
+    repo.git("checkout", "-q", "main")
+    repo.commit({"README.md": "# Greeter, moved on\n"}, "main moves on since the run started")
+    repo.before = {"app/greet.py": base["app/greet.py"], "app/old.py": base["app/old.py"], "app/farewell.py": ""}
+    repo.after = {path: text or "" for path, text in tip.items()}
+    return repo
+
+
+class FakeFactory:  # the factory's status, show and costs commands: canned JSON, every call recorded
+    def __init__(self, runs: list[dict], records: dict[int, dict] | None = None, costs: list[dict] | None = None):
+        self.runs, self.records, self.costs, self.calls = runs, records or {}, costs or [], []
+
+    def __call__(self, args: list[str]) -> str:
+        self.calls.append(list(args))
+        if "costs" in args:
+            return json.dumps(self.costs)
+        if "show" in args:
+            run_id = int(args[args.index("show") + 1])
+            return json.dumps(self.records[run_id])
+        return json.dumps([{"run": run} for run in self.runs])
+
+
+@pytest.fixture
+def factory(codebase):
+    return FakeFactory([{"id": 7, "target": str(codebase.path), "branch": codebase.branch, "title": "greet",
+                         "base_commit": codebase.base_commit, "state": "done", "outcome": "accepted"}])
+
+
+@pytest.fixture
+def clone(tmp_path):  # the factory's clone, holding its coordinator command
+    command = tmp_path / "factory" / "orchestrator" / "factory.md"
+    command.parent.mkdir(parents=True)
+    command.write_text("---\ndescription: coordinator\n---\nCoordinate @TOMFACTORY@ for: $ARGUMENTS\n")
+    return tmp_path / "factory"
+
+
+class FakeClaude:  # reads what tests/fake_claude.py recorded, and sets its canned replies
+    def __init__(self, folder: Path):
+        self.folder = folder
+
+    def _lines(self, name: str) -> list[dict]:
+        file = self.folder / name
+        return [json.loads(line) for line in file.read_text().splitlines()] if file.exists() else []
+
+    def starts(self) -> list[dict]:
+        return self._lines("starts.jsonl")
+
+    def received(self) -> list[dict]:
+        return self._lines("received.jsonl")
+
+    def reply_with(self, *replies: list) -> None:
+        (self.folder / "replies.json").write_text(json.dumps(replies))
+
+
+@pytest.fixture
+def claude(tmp_path, monkeypatch):  # every test that may start a coordinator gets the fake, never the real claude
+    bin_folder, folder = tmp_path / "bin", tmp_path / "claude"
+    bin_folder.mkdir()
+    folder.mkdir()
+    program = bin_folder / "claude"
+    program.write_text(f"#!{sys.executable}\n" + (Path(__file__).parent / "fake_claude.py").read_text())
+    program.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_folder}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setenv("FAKE_CLAUDE_DIR", str(folder))
+    return FakeClaude(folder)
+
+
+@pytest.fixture
+def start(factory, clone, claude, tmp_path):
+    apps = []
+
+    def start(token: str):
+        from workbench.conversation import Conversation
+        from workbench.costs import Costs
+        from workbench.factory import Factory
+        from workbench.home import Home
+        from workbench.reading import Reading
+        from workbench.review import Review
+        from workbench.story import Stories
+        from workbench.web import App
+
+        conversation = Conversation(Factory(clone), Home(tmp_path / "home"), workdir=tmp_path)
+        reading = Reading(Factory(clone, run_command=factory))
+        stories = Stories(Factory(clone, run_command=factory))
+        costs = Costs(Factory(clone, run_command=factory))
+        apps.append(App(Review(Factory(clone, run_command=factory)), reading, stories, costs, conversation, token))
+        return apps[-1]
+
+    yield start
+    for app in apps:
+        app.stop()

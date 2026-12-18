@@ -131,14 +131,14 @@ def test_web_refuses_when_the_workbench_is_not_installed_and_starts_nothing(laun
     assert coordinator.main(["--web"]) == 1
     err = capsys.readouterr().err
     assert err.startswith("tomfactory: "), err
-    for word in ("tomfactory-workbench", "the workbench's own clone", "uv tool install --editable ."):
+    for word in ("tomfactory-workbench", "installed with tomfactory", "uv tool install --editable ."):
         assert word in err, word
     assert calls == []
 
 
 @pytest.mark.fr("FR-188")
-@pytest.mark.parametrize("says", ["tomfactory --web", "tomfactory-workbench", "the workbench's own clone"])
-def test_the_readme_says_how_to_open_the_workbench_and_install_it_from_its_own_clone(says):
+@pytest.mark.parametrize("says", ["tomfactory --web", "tomfactory-workbench", "installed with tomfactory"])
+def test_the_readme_says_how_to_open_the_workbench_and_that_it_is_installed_with_tomfactory(says):
     assert says in flat(section(read("README.md"), "### The quickest way: `tomfactory`"))
 
 

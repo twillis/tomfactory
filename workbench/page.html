@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<title>Workbench</title>
+<!-- Loaded before Monaco's AMD loader, so each sets its own global (window.marked, window.DOMPurify). -->
+<script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.2.4/dist/purify.min.js"></script>
+<style>
+  /* Colours: the factory's earlier viewer, light, and dark when the browser prefers dark.
+     Monaco's themes read the base colours below from the script (monacoColours), so keep them as #rrggbb. */
+  :root {
+    color-scheme: light dark;
+    --bg: #f7f6f2; --surface: #ffffff; --sunken: #f0eee8;
+    --text: #1f2328; --muted: #646a73; --faint: #8b9099;
+    --rule: #e2dfd7; --rule-strong: #cfcbc1;
+    --accent: #0e6b6b; --on-accent: #ffffff;
+    --ok: #1a7f37; --bad: #b42318; --attn: #9a6700; --live: #0b5cad; --neutral: #646a73;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131518; --surface: #1a1d21; --sunken: #101215;
+      --text: #e4e2dd; --muted: #9ba1a9; --faint: #737982;
+      --rule: #2a2e34; --rule-strong: #3a3f46;
+      --accent: #5cc6c0; --on-accent: #131518;
+      --ok: #56c271; --bad: #f2776c; --attn: #d9ad3c; --live: #6cb2ff; --neutral: #9ba1a9;
+    }
+  }
+
+  /* Washes of the colours above, for hovered rows, badges and notices; they follow the theme by themselves. */
+  :root {
+    --hover: color-mix(in srgb, var(--accent) 5%, transparent);
+    --accent-wash: color-mix(in srgb, var(--accent) 14%, transparent);
+    --ok-wash: color-mix(in srgb, var(--ok) 14%, transparent);
+    --bad-wash: color-mix(in srgb, var(--bad) 14%, transparent);
+    --attn-wash: color-mix(in srgb, var(--attn) 14%, transparent);
+    --live-wash: color-mix(in srgb, var(--live) 14%, transparent);
+  }
+
+  /* Type: the system's own faces, four of the viewer's five sizes, numbers in columns. */
+  :root {
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+    --size-small: 0.75rem; --size-note: 0.8125rem; --size-body: 0.9375rem; --size-title: 1.125rem;
+  }
+
+  [hidden] { display: none !important; }
+
+  /* The grid: a slim header, then three columns that each scroll on their own. */
+  html, body { height: 100%; }
+  body {
+    margin: 0; height: 100vh; overflow: hidden;
+    display: grid; grid-template-rows: auto 1fr; grid-template-columns: 300px minmax(0, 1fr) 380px;
+    font: var(--size-body)/1.5 var(--sans); font-variant-numeric: tabular-nums;
+    background: var(--bg); color: var(--text);
+  }
+  #header {
+    grid-column: 1 / -1; height: 36px; display: flex; align-items: center;
+    padding: 0 1rem; border-top: 3px solid var(--accent); border-bottom: 1px solid var(--rule);
+    background: var(--surface);
+  }
+  #side, #view, #conversation { min-height: 0; }
+  #side {
+    overflow: auto; padding: 0.5rem 0.75rem; box-sizing: border-box;
+    background: var(--surface); border-right: 1px solid var(--rule);
+  }
+  #side h2, #conversation h2, #story > h3, #step > h3 {
+    font-size: var(--size-small); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+    color: var(--muted); border-bottom: 1px solid var(--rule); padding-bottom: 0.2rem; margin: 0.75rem 0 0.4rem;
+  }
+  a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 0.15em; }
+  a:hover { text-decoration-thickness: 2px; }
+
+  /* The sidebar's lists. */
+  #views, #runs, #codebases { list-style: none; padding: 0; margin: 0 0 0.5rem; }
+  #views li, #runs li, #codebases li { padding: 0.3rem 0.5rem; border-radius: 6px; cursor: pointer; }
+  #views li:hover, #runs li:hover, #codebases li:hover, #tree .file:hover { background: var(--hover); }
+  #codebases li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-head { display: flex; align-items: center; gap: 0.4rem; }
+  .run-number { font-weight: 600; }
+  .run-codebase { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-about { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tree { font: var(--size-note)/1.5 var(--mono); }
+  #tree ul { list-style: none; padding-left: 1rem; margin: 0; }
+  #tree > ul { padding-left: 0; }
+  #tree .file { cursor: pointer; border-radius: 4px; }
+  .added { color: var(--ok); } .deleted { color: var(--bad); } .changed { color: var(--attn); }
+  .error { color: var(--bad); }
+
+  /* Badges: a small rounded pill for an outcome or a state. */
+  .badge {
+    display: inline-block; font-size: var(--size-small); line-height: 1.6; padding: 0 0.45rem; border-radius: 999px;
+    white-space: nowrap;
+  }
+  .badge.good { color: var(--ok); background: var(--ok-wash); }
+  .badge.bad { color: var(--bad); background: var(--bad-wash); }
+  .badge.waiting { color: var(--attn); background: var(--attn-wash); }
+  .badge.going { color: var(--live); background: var(--live-wash); }
+  .badge.neutral { color: var(--neutral); background: transparent; border: 1px solid var(--rule-strong); }
+
+  /* The main area: one pane at a time, filling it. */
+  #view { display: flex; flex-direction: column; min-width: 0; }
+  .pane { flex: 1; min-height: 0; }
+  #story, #rendered, #step, #costs { overflow: auto; padding: 1rem 1.5rem; box-sizing: border-box; }
+  #story > *, #rendered > *, #step > * { max-width: 60rem; }
+  #tabs, #file-bar { display: flex; border-bottom: 1px solid var(--rule); padding: 0 1rem; }
+  #file-bar { justify-content: flex-end; padding: 0.3rem 1rem; }
+  #tabs button {
+    font: inherit; background: none; border: none; border-bottom: 2px solid transparent;
+    padding: 0.5rem 0.75rem; color: var(--muted); cursor: pointer;
+  }
+  #tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+  #tabs button:disabled { opacity: 0.5; cursor: default; }
+
+  /* Markdown, rendered or as its source. */
+  .source-toggle {
+    font-size: var(--size-note); color: var(--muted); background: none; cursor: pointer;
+    border: 1px solid var(--rule-strong); border-radius: 6px; padding: 0.1rem 0.5rem;
+  }
+  .source-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+  .markdown-block > .source-toggle { float: right; margin-left: 0.5rem; }
+  .markdown-block::after { content: ""; display: block; clear: both; }
+  .markdown p, .markdown ul, .markdown ol { max-width: 70ch; }
+  .markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 {
+    font-weight: 600; margin: 1rem 0 0.4rem;
+  }
+  .markdown h1 { font-size: 1.3em; } .markdown h2 { font-size: 1.15em; }
+  .markdown h3, .markdown h4, .markdown h5, .markdown h6 { font-size: 1em; }
+  .markdown code {
+    font-family: var(--mono); font-size: 0.92em; background: var(--sunken); padding: 0 0.2em; border-radius: 4px;
+  }
+  .markdown pre { white-space: pre-wrap; padding: 0.5rem 0.75rem; background: var(--sunken); border-radius: 6px; }
+  .markdown pre code { background: none; padding: 0; }
+  .markdown table { border-collapse: collapse; }
+  .markdown th, .markdown td { border: 1px solid var(--rule); padding: 0.2rem 0.5rem; }
+  .markdown img { max-width: 100%; }
+  .markdown blockquote {
+    margin: 0.5rem 0; padding-left: 0.75rem; border-left: 3px solid var(--rule-strong); color: var(--muted);
+  }
+  .source {
+    font: var(--size-note)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+    background: var(--sunken); border: 1px solid var(--rule); border-radius: 6px;
+    padding: 0.5rem 0.75rem; margin: 0.5rem 0;
+  }
+  .markdown-block.asked {
+    background: var(--sunken); border: 1px solid var(--rule); border-radius: 6px; padding: 0.5rem 0.75rem;
+  }
+
+  /* The story. */
+  #story > h2, #step > h2, #costs > h2 { font-size: var(--size-title); font-weight: 600; margin: 0 0 0.5rem; }
+  #story > h3, #step > h3 { margin-top: 1.5rem; }
+  .ending { display: flex; align-items: center; gap: 0.5rem; }
+  .plan { margin: 0.25rem 0; }
+  .plan summary { cursor: pointer; font-weight: 600; }
+  .plan summary .comment { font-weight: normal; font-style: italic; color: var(--attn); margin-left: 0.5rem; }
+  .steps, .costs-table {
+    font-size: var(--size-note); background: var(--surface); border: 1px solid var(--rule); border-radius: 6px;
+    border-collapse: separate; border-spacing: 0;
+  }
+  .steps th, .costs-table th { text-align: left; font-weight: 600; color: var(--muted); }
+  .steps th, .steps td, .costs-table th, .costs-table td { padding: 0.25rem 0.5rem; }
+  .steps tbody tr.step td { border-top: 1px solid var(--rule); }
+  .steps .number, .costs-table .number { text-align: right; }
+  .steps tr.failure td { white-space: pre-wrap; }
+  .steps tr.smell td { color: var(--attn); }
+  .question { font-weight: 600; margin: 0.5rem 0 0.1rem; }
+  .answer { color: var(--muted); margin: 0 0 0.5rem 1rem; }
+  .facts {
+    display: grid; grid-template-columns: max-content 1fr; gap: 0.1rem 1rem; font-size: var(--size-note);
+    margin: 0.5rem 0;
+  }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; }
+  .stages { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .stage-group h4 { font-size: var(--size-small); color: var(--muted); margin: 0 0 0.25rem; font-weight: 600; }
+  .stage-group .cards { display: flex; gap: 0.4rem; }
+  .stage-card {
+    font-size: var(--size-note); background: var(--surface); border: 1px solid var(--rule);
+    border-left: 3px solid var(--neutral); border-radius: 6px; padding: 0.2rem 0.5rem;
+  }
+  /* Stage colours by the factory's stage states (measured 2026-12-17); to-come and skipped keep a neutral border. */
+  .stage-card.good { border-left-color: var(--ok); }
+  .stage-card.bad { border-left-color: var(--bad); }
+  .stage-card.going { border-left-color: var(--accent); }
+  .stage-card.muted { color: var(--muted); }
+  .stage-card .by, .stage-card .state { color: var(--muted); }
+  .stage-card .state { display: block; }
+  .steps tr.checks td { font-size: var(--size-small); color: var(--faint); }
+  .check { margin-right: 0.75rem; }
+  .check.failed .check-name { color: var(--bad); }
+  .check-preview { color: var(--muted); }
+  .check.folded { margin: 0.2rem 0; }
+  .check.folded summary { cursor: pointer; }
+  .check-note {
+    color: var(--text); background: var(--sunken); white-space: pre-wrap; overflow-wrap: anywhere;
+    border-radius: 6px; padding: 0.4rem 0.6rem; margin: 0.25rem 0 0;
+  }
+
+  /* A step in detail. */
+  .asked-section summary { cursor: pointer; font-weight: 600; }
+  .asked-section .size { font-weight: normal; color: var(--muted); margin-left: 0.5rem; }
+  #step h4 { font-size: var(--size-note); font-weight: 600; margin: 0.75rem 0 0.25rem; }
+
+  /* The costs. */
+  #costs > h3 { font-size: var(--size-title); font-weight: 600; margin: 1.5rem 0 0.25rem; }
+  .trend { margin: 0.1rem 0; color: var(--muted); font-size: var(--size-note); }
+  .costs-table tbody td { border-top: 1px solid var(--rule); }
+  .costs-table th.number { text-align: right; }
+  .costs-table tr.rejected td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
+
+  /* The conversation. */
+  #conversation {
+    display: flex; flex-direction: column; padding: 0 0.75rem 0.75rem; box-sizing: border-box;
+    background: var(--surface); border-left: 1px solid var(--rule);
+  }
+  #entries { flex: 1; overflow: auto; }
+  #entries p, #writing { white-space: pre-wrap; margin: 0 0 0.5rem; }
+  .entry { padding: 0.4rem 0.6rem; border-radius: 6px; margin: 0 0 0.5rem; }
+  #entries .entry p { margin: 0; }
+  #entries .entry.operator { margin-left: auto; max-width: 85%; width: fit-content; background: var(--accent-wash); }
+  .entry.reply, #writing { background: var(--bg); border: 1px solid var(--rule); }
+  #writing { max-height: 40%; overflow: auto; padding: 0.4rem 0.6rem; border-radius: 6px; }
+  #writing:empty { display: none; }
+  #entries .on-screen { font-size: var(--size-note); color: var(--muted); }
+  .cost { display: block; font-size: var(--size-small); color: var(--muted); margin-top: 0.2rem; }
+  #entries .tool {
+    font: var(--size-note)/1.5 var(--mono); color: var(--faint);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  #entries .warning { background: var(--attn-wash); border-left: 3px solid var(--attn); border-radius: 4px; }
+  #on-screen { font-size: var(--size-note); color: var(--muted); margin: 0 0 0.25rem; }
+  #message textarea {
+    width: 100%; box-sizing: border-box; min-height: 4rem; resize: vertical; font: inherit; padding: 0.4rem;
+    border: 1px solid var(--rule-strong); border-radius: 6px; background: var(--sunken); color: var(--text);
+  }
+  #message button {
+    font: inherit; margin-top: 0.3rem; padding: 0.3rem 1rem; cursor: pointer;
+    color: var(--on-accent); background: var(--accent); border: none; border-radius: 6px;
+  }
+  #message-error { margin: 0.25rem 0 0; }
+</style>
+</head>
+<body>
+<header id="header"><strong>Workbench</strong></header>
+<div id="side">
+  <ul id="views"><li id="choose-costs" title="What each run cost, by codebase">Costs</li></ul>
+  <h2>Runs</h2>
+  <ul id="runs"></ul>
+  <h2>Codebases</h2>
+  <ul id="codebases"></ul>
+  <h2>Files</h2>
+  <div id="tree"></div>
+</div>
+<main id="view">
+  <nav id="tabs" role="tablist" hidden>
+    <button type="button" role="tab" id="tab-story">Story</button>
+    <button type="button" role="tab" id="tab-changes" title="Choose one of the run's files">Changes</button>
+    <button type="button" role="tab" id="tab-step" title="Choose a step in the story">Step</button>
+  </nav>
+  <div id="file-bar" hidden></div>
+  <div id="diff" class="pane"></div>
+  <div id="code" class="pane" hidden></div>
+  <div id="rendered" class="pane markdown" hidden></div>
+  <div id="story" class="pane" hidden></div>
+  <div id="step" class="pane" hidden></div>
+  <div id="costs" class="pane" hidden></div>
+</main>
+<aside id="conversation">
+  <h2>Coordinator</h2>
+  <div id="entries"></div>
+  <p id="writing"></p>
+  <p id="on-screen"></p>
+  <form id="message">
+    <textarea name="text" placeholder="Talk to the coordinator"></textarea>
+    <button type="submit">Send</button>
+  </form>
+  <p id="message-error" class="error"></p>
+</aside>
+
+<script>
+  const MONACO = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs";
+
+  // The token is kept here and taken out of the address bar, so it is in no address another site could see.
+  const token = new URLSearchParams(location.search).get("token") || "";
+  history.replaceState(null, "", location.pathname);
+
+  async function ask(path, params = {}) {
+    const query = new URLSearchParams({ ...params, token });
+    const reply = await fetch(`${path}?${query}`);
+    return reply.json();
+  }
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  // ---- Names, derived in the page from what the API gives.
+
+  // A codebase's own folder name: the last part of its path.
+  function folderName(path) {
+    const parts = path.split("/").filter((part) => part !== "");
+    return parts.at(-1) ?? path;
+  }
+
+  // What a run was about, from its branch: "factory/20261217-115649-tomfactory-web" reads as "tomfactory web".
+  // The factory's date and time (or an older branch's bare number, as in "factory/7-greet") is dropped.
+  function aboutFromBranch(branch) {
+    const lastPart = branch.split("/").at(-1);
+    const withoutStart = lastPart.replace(/^(\d{8}-\d{6}|\d+)-/, "");
+    return withoutStart.replaceAll("-", " ");
+  }
+
+  // The badge colour for an outcome; any other outcome is neutral.
+  const OUTCOME_KINDS = { accepted: "good", rejected: "bad" };
+
+  function badge(word, kind) {
+    return element("span", word, `badge ${kind}`);
+  }
+
+  // Money as WB-15 shows it: "$0.00".
+  function dollars(amount) {
+    return `$${amount.toFixed(2)}`;
+  }
+
+  // A run in the list has its outcome once it has one; until then it has its state, as still going.
+  function runBadge(run) {
+    if (run.outcome !== null) return badge(run.outcome, OUTCOME_KINDS[run.outcome] ?? "neutral");
+    return badge(run.state, "going");
+  }
+
+  // ---- Markdown.
+
+  // Markdown as HTML from marked, cleaned by DOMPurify into nodes, so no text from a file or from the factory can run
+  // as code in the page, which holds the token. Links open in a new tab, so the page (and its token) is never left.
+  // Without both libraries the text is shown as source: it is never shown as HTML without being cleaned.
+  function renderMarkdown(text) {
+    if (!window.marked || !window.DOMPurify) return element("pre", text, "source");
+    const html = window.marked.parse(text);
+    const nodes = window.DOMPurify.sanitize(html, { RETURN_DOM_FRAGMENT: true });
+    for (const link of nodes.querySelectorAll("a")) {
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+    }
+    return nodes;
+  }
+
+  // A Source toggle: pressed, it asks for the raw text; unpressed, for the rendered markdown.
+  function sourceToggle(onToggle) {
+    const button = element("button", "Source", "source-toggle");
+    button.type = "button";
+    button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => {
+      const showSource = button.getAttribute("aria-pressed") !== "true";
+      button.setAttribute("aria-pressed", String(showSource));
+      onToggle(showSource);
+    });
+    return button;
+  }
+
+  // Markdown in the story: rendered first, with its source a toggle away.
+  function markdownBlock(text, className) {
+    const rendered = element("div", undefined, "markdown");
+    rendered.append(renderMarkdown(text));
+    const source = element("pre", text, "source");
+    source.hidden = true;
+    const toggle = sourceToggle((showSource) => {
+      rendered.hidden = showSource;
+      source.hidden = !showSource;
+    });
+    const block = element("div", undefined, `markdown-block ${className}`);
+    block.append(toggle, rendered, source);
+    return block;
+  }
+
+  // A codebase's file is markdown when its name ends in .md, in any case.
+  function isMarkdown(path) {
+    return /\.md$/i.test(path);
+  }
+
+  // ---- Lists and files.
+
+  async function showRuns() {
+    const list = document.getElementById("runs");
+    const answer = await ask("/api/runs");
+    list.replaceChildren();
+    for (const run of answer.runs || []) {
+      const head = element("div", undefined, "run-head");
+      head.append(
+        element("span", `#${run.id}`, "run-number"),
+        element("span", folderName(run.codebase), "run-codebase"),
+        runBadge(run),
+      );
+      const item = element("li", undefined, "run");
+      item.append(head, element("div", aboutFromBranch(run.branch), "run-about"));
+      item.title = `${run.codebase}\n${run.branch}\n${run.state}, ${run.outcome ?? "no outcome"}`;
+      item.addEventListener("click", () => chooseRun(run.id));
+      list.append(item);
+    }
+  }
+
+  async function showCodebases() {
+    const list = document.getElementById("codebases");
+    const answer = await ask("/api/codebases");
+    list.replaceChildren();
+    for (const codebase of answer.codebases || []) {
+      const item = element("li", folderName(codebase));
+      item.title = codebase;
+      item.addEventListener("click", () => showCodebaseFiles(codebase));
+      list.append(item);
+    }
+  }
+
+  // One files tree, for the run or the codebase last chosen (WB-21).
+  function showTree(answer, onChoose) {
+    const tree = document.getElementById("tree");
+    if (answer.error) {
+      tree.replaceChildren(element("p", answer.error, "error"));
+      return;
+    }
+    tree.replaceChildren(drawFolder(answer.tree, onChoose));
+  }
+
+  async function showFiles(runId) {
+    const answer = await ask(`/api/runs/${runId}/files`);
+    showTree(answer, (path) => showSides(runId, path));
+  }
+
+  async function showCodebaseFiles(codebase) {
+    document.getElementById("story").replaceChildren();
+    document.getElementById("step").replaceChildren();
+    document.getElementById("tabs").hidden = true;
+    const answer = await ask("/api/codebases/files", { codebase });
+    showTree(answer, (path) => showCodebaseFile(codebase, path));
+  }
+
+  function drawFolder(folder, onChoose) {
+    const list = element("ul");
+    for (const subfolder of folder.folders) {
+      const item = element("li", `${subfolder.name}/`);
+      item.append(drawFolder(subfolder, onChoose));
+      list.append(item);
+    }
+    for (const file of folder.files) {
+      const changed = file.change !== null;
+      const label = changed ? `${file.name} (${file.change})` : file.name;
+      const item = element("li", label, changed ? `file ${file.change}` : "file");
+      item.addEventListener("click", () => onChoose(file.path));
+      list.append(item);
+    }
+    return list;
+  }
+
+  // ---- Monaco and the main area.
+
+  // Monaco's workers are cross-origin, so each is started from a data: URL that imports the CDN's worker.
+  window.MonacoEnvironment = {
+    getWorkerUrl() {
+      const source = [
+        `self.MonacoEnvironment = { baseUrl: "${MONACO}/../" };`,
+        `importScripts("${MONACO}/base/worker/workerMain.js");`,
+      ].join("\n");
+      return `data:text/javascript;charset=utf-8,${encodeURIComponent(source)}`;
+    },
+  };
+
+  // Monaco's theme follows the browser's light or dark preference, in the page's own colours. The colours are read
+  // from the custom properties in <style>, so the palette is written in one place. Only the scheme the page is
+  // showing can be read, so each theme is (re)defined at the moment it is chosen.
+  const prefersDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+  function pageColour(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  // A #rrggbb colour at the given opacity (0 to 1), as the #rrggbbaa Monaco wants.
+  function withOpacity(colour, opacity) {
+    const alpha = Math.round(opacity * 255).toString(16).padStart(2, "0");
+    return `${colour}${alpha}`;
+  }
+
+  function monacoColours() {
+    const background = pageColour("--bg");
+    const surface = pageColour("--surface");
+    const sunken = pageColour("--sunken");
+    const rule = pageColour("--rule");
+    const text = pageColour("--text");
+    const muted = pageColour("--muted");
+    const accent = pageColour("--accent");
+    const ok = pageColour("--ok");
+    const bad = pageColour("--bad");
+    const selection = withOpacity(accent, 0.2);
+    return {
+      "editor.background": background,
+      "editor.foreground": text,
+      "editorGutter.background": background,
+      "editorLineNumber.foreground": muted,
+      "editorLineNumber.activeForeground": text,
+      "editor.lineHighlightBackground": sunken,
+      "editor.lineHighlightBorder": sunken,
+      "editor.selectionBackground": selection,
+      "editorCursor.foreground": accent,
+      "focusBorder": accent,
+      "editorWidget.background": surface,
+      "editorWidget.border": rule,
+      "editorHoverWidget.background": surface,
+      "editorHoverWidget.border": rule,
+      "diffEditor.insertedLineBackground": withOpacity(ok, 0.1),  // a light wash over the line
+      "diffEditor.removedLineBackground": withOpacity(bad, 0.1),
+      "diffEditor.insertedTextBackground": withOpacity(ok, 0.2),  // the changed text, a little stronger
+      "diffEditor.removedTextBackground": withOpacity(bad, 0.2),
+    };
+  }
+
+  function useMonacoTheme(monaco) {
+    const dark = prefersDark.matches;
+    const name = dark ? "workbench-dark" : "workbench-light";
+    const base = dark ? "vs-dark" : "vs";
+    monaco.editor.defineTheme(name, { base, inherit: true, rules: [], colors: monacoColours() });
+    monaco.editor.setTheme(name);
+  }
+
+  let diffEditor = null;
+  let codeEditor = null;
+  // What the operator is reading in a codebase's file, or null when a run's file or nothing is shown (WB-20).
+  let onScreen = null;
+
+  const monacoReady = new Promise((resolve) => {
+    const loader = document.createElement("script");
+    loader.src = `${MONACO}/loader.js`;
+    loader.onload = () => {
+      require.config({ paths: { vs: MONACO } });
+      require(["vs/editor/editor.main"], () => {
+        useMonacoTheme(window.monaco);
+        resolve(window.monaco);
+      });
+    };
+    document.head.append(loader);
+  });
+  prefersDark.addEventListener("change", () => monacoReady.then(useMonacoTheme));
+
+  // The main area shows one pane at a time: a run's file as a diff in #diff, a codebase's file read-only in #code
+  // or rendered in #rendered, a run's story in #story, one of its steps in #step, or the runs' costs in #costs
+  // (WB-21, WB-26, WB-27, WB-30).
+  const PANES = ["diff", "code", "rendered", "story", "step", "costs"];
+
+  function showOnly(id) {
+    for (const pane of PANES) document.getElementById(pane).hidden = pane !== id;
+    document.getElementById("tab-story").setAttribute("aria-selected", String(id === "story"));
+    document.getElementById("tab-changes").setAttribute("aria-selected", String(id === "diff"));
+    document.getElementById("tab-step").setAttribute("aria-selected", String(id === "step"));
+  }
+
+  // Choosing a run (WB-24, WB-26): its files, and its story in the Story tab. Its Changes tab opens once one of its
+  // files is chosen, so no earlier run's diff can be reached from it; its Step tab, once one of its steps is chosen.
+  function chooseRun(runId) {
+    document.getElementById("tabs").hidden = false;
+    document.getElementById("tab-changes").disabled = true;
+    document.getElementById("tab-step").disabled = true;
+    document.getElementById("file-bar").hidden = true;
+    showFiles(runId);
+    showStory(runId);
+  }
+
+  async function showSides(runId, path) {
+    const [monaco, answer] = await Promise.all([monacoReady, ask(`/api/runs/${runId}/file`, { path })]);
+    onScreen = null;
+    showOnScreen();
+    document.getElementById("tab-changes").disabled = false;
+    showOnly("diff");
+    const place = document.getElementById("diff");
+    if (answer.error) {
+      place.replaceChildren(element("p", answer.error, "error"));
+      diffEditor = null;
+      return;
+    }
+    if (!diffEditor) {
+      place.replaceChildren();
+      diffEditor = monaco.editor.createDiffEditor(place, {
+        readOnly: true, originalEditable: false, automaticLayout: true,
+        renderSideBySide: true, useInlineViewWhenSpaceIsLimited: false, minimap: { enabled: false },
+        wordWrap: "on", diffWordWrap: "on",
+      });
+    }
+    // The previous models go first: a model's address (which names the file, for its language) must be unused.
+    const previous = diffEditor.getModel();
+    diffEditor.setModel(null);
+    if (previous) {
+      previous.original.dispose();
+      previous.modified.dispose();
+    }
+    diffEditor.setModel({
+      original: monaco.editor.createModel(answer.before, undefined, monaco.Uri.file(`before/${path}`)),
+      modified: monaco.editor.createModel(answer.after, undefined, monaco.Uri.file(`after/${path}`)),
+    });
+  }
+
+  async function showCodebaseFile(codebase, path) {
+    const [monaco, answer] = await Promise.all([monacoReady, ask("/api/codebases/file", { codebase, path })]);
+    const place = document.getElementById("code");
+    if (answer.error) {
+      document.getElementById("file-bar").hidden = true;
+      showOnly("code");
+      place.replaceChildren(element("p", answer.error, "error"));
+      codeEditor = null;
+      onScreen = null;
+      showOnScreen();
+      return;
+    }
+    if (!codeEditor) {
+      place.replaceChildren();
+      codeEditor = monaco.editor.create(place, {
+        readOnly: true, automaticLayout: true, minimap: { enabled: false }, wordWrap: "on",
+      });
+      codeEditor.onDidChangeCursorSelection(showOnScreen);
+    }
+    // As for the diff: the previous model goes first, so its address is unused.
+    const previous = codeEditor.getModel();
+    codeEditor.setModel(null);
+    if (previous) previous.dispose();
+    codeEditor.setModel(monaco.editor.createModel(answer.text, undefined, monaco.Uri.file(`codebase/${path}`)));
+    onScreen = { codebase, path };
+    showCodebaseFileView(path, answer.text);
+    showOnScreen();
+  }
+
+  // A markdown file opens rendered, with a fresh Source toggle beside it; any other file opens as its source.
+  function showCodebaseFileView(path, text) {
+    const fileBar = document.getElementById("file-bar");
+    if (!isMarkdown(path)) {
+      fileBar.hidden = true;
+      showOnly("code");
+      return;
+    }
+    document.getElementById("rendered").replaceChildren(renderMarkdown(text));
+    fileBar.replaceChildren(sourceToggle((showSource) => {
+      showOnly(showSource ? "code" : "rendered");
+      showOnScreen();
+    }));
+    fileBar.hidden = false;
+    showOnly("rendered");
+  }
+
+  // ---- The story.
+
+  // A run's story (WB-26); the request and the plan versions as markdown, cleaned, and everything else as text.
+  async function showStory(runId) {
+    const answer = await ask(`/api/runs/${runId}/story`);
+    onScreen = null;
+    showOnScreen();
+    showOnly("story");
+    const place = document.getElementById("story");
+    if (answer.error) {
+      place.replaceChildren(element("p", answer.error, "error"));
+      return;
+    }
+    const ending = element("div", undefined, "ending");
+    ending.append(storyBadge(answer), element("span", howItStands(answer)));
+    place.replaceChildren(
+      element("h2", `Run #${answer.run.id}`),
+      ending,
+      factsList(runFacts(answer.run)),
+      element("h3", "Stages"),
+      drawStages(answer.stages),
+      element("h3", "Asked"),
+      markdownBlock(answer.run.asked, "asked"),
+      element("h3", "Plan"),
+      ...drawPlans(answer.plans),
+      element("h3", "Steps"),
+      drawSteps(answer.steps, answer.run.id),
+      element("h3", "Questions"),
+      ...answer.questions.flatMap(drawQuestion),
+    );
+  }
+
+  // The run's facts: target by its folder name (the whole path as tooltip), branch, kind, limit, start and length.
+  function runFacts(run) {
+    const started = run.started === null ? "" : new Date(run.started).toLocaleString();
+    const took = run.ended === null
+      ? "still going"
+      : duration((Date.parse(run.ended) - Date.parse(run.started)) / 1000);
+    return [
+      ["Target", folderName(run.target), run.target],
+      ["Branch", run.branch],
+      ["Kind", run.kind],
+      ["Attempt limit", String(run.attempt_limit)],
+      ["Started", started],
+      ["Took", took],
+    ];
+  }
+
+  // A length of time: "43.5s", "3m 05s" or "1h 07m". Rounding to tenths first means 59.96 seconds reads "1m 00s".
+  function duration(seconds) {
+    const tenths = Math.round(seconds * 10) / 10;
+    if (tenths < 60) return `${tenths.toFixed(1)}s`;
+    const whole = Math.round(seconds);
+    if (whole < 3600) return `${Math.floor(whole / 60)}m ${String(whole % 60).padStart(2, "0")}s`;
+    return `${Math.floor(whole / 3600)}h ${String(Math.floor((whole % 3600) / 60)).padStart(2, "0")}m`;
+  }
+
+  // A short two-column list from [label, text or node, title?] entries; a title, when given, goes on the value.
+  function factsList(pairs) {
+    const list = element("dl", undefined, "facts");
+    for (const [label, shown, title] of pairs) {
+      const value = element("dd");
+      if (typeof shown === "string") value.textContent = shown;
+      else value.append(shown);
+      if (title !== undefined) value.title = title;
+      list.append(element("dt", label), value);
+    }
+    return list;
+  }
+
+  // The stages as cards, grouped by the factory's group in order of first appearance.
+  const GROUP_NAMES = {
+    planning: "Planning", waiting: "Waiting on you", building: "Building", reviewing: "Reviewing",
+  };
+  // The card colour for each of the factory's stage states (engine.STAGE_STATES, measured 2026-12-17).
+  const STAGE_KINDS = { done: "good", current: "going", failed: "bad", "to-come": "muted", skipped: "muted" };
+
+  function drawStages(stages) {
+    const groups = new Map();
+    for (const stage of stages) {
+      if (!groups.has(stage.group)) groups.set(stage.group, []);
+      groups.get(stage.group).push(stage);
+    }
+    const strip = element("div", undefined, "stages");
+    for (const [group, members] of groups) {
+      const cards = element("div", undefined, "cards");
+      cards.append(...members.map(drawStage));
+      const shown = element("div", undefined, "stage-group");
+      shown.append(element("h4", GROUP_NAMES[group] ?? group), cards);
+      strip.append(shown);
+    }
+    return strip;
+  }
+
+  function drawStage(stage) {
+    const kind = STAGE_KINDS[stage.state] ?? "neutral";
+    const card = element("div", undefined, `stage-card ${kind}`);
+    card.append(element("strong", stage.name), element("span", ` by ${stage.by}`, "by"),
+      element("span", stageState(stage), "state"));
+    return card;
+  }
+
+  // The factory's state as given, with its tries: "done, 2 tries", "done, 1 try", or just "to-come".
+  function stageState(stage) {
+    if (stage.tries === 0) return stage.state;
+    if (stage.tries === 1) return `${stage.state}, 1 try`;
+    return `${stage.state}, ${stage.tries} tries`;
+  }
+
+  // A failed check's note is shown whole when it is one short line; otherwise its first line, cut to NOTE_PREVIEW
+  // characters, stands for it and the whole note is folded beneath. Notes are plain text, always set as textContent.
+  const NOTE_PREVIEW = 120;
+
+  // A step's checks, compact: "✓ name" for one that passed, "✗ name" and its note for one that failed.
+  function drawChecks(checks) {
+    return checks.map((check) => {
+      if (check.passed) return element("span", `✓ ${check.name}`, "check");
+      return drawFailedCheck(check);
+    });
+  }
+
+  function drawFailedCheck(check) {
+    const name = element("span", `✗ ${check.name}`, "check-name");
+    const note = check.note ?? "";
+    if (note === "") {
+      const shown = element("span", undefined, "check failed");
+      shown.append(name);
+      return shown;
+    }
+    const preview = notePreview(note);
+    if (preview === note) {
+      const shown = element("span", undefined, "check failed");
+      shown.append(name, element("span", `: ${note}`, "check-preview"));
+      return shown;
+    }
+    const heading = element("summary");
+    heading.append(name, element("span", `: ${preview}`, "check-preview"));
+    const folded = element("details", undefined, "check failed folded");
+    folded.append(heading, element("div", note, "check-note"));
+    return folded;
+  }
+
+  // The note's first line, cut to NOTE_PREVIEW characters with an ellipsis when it is longer.
+  function notePreview(note) {
+    const firstLine = note.split("\n")[0];
+    if (firstLine.length <= NOTE_PREVIEW) return firstLine;
+    return `${firstLine.slice(0, NOTE_PREVIEW - 1)}…`;
+  }
+
+  function howItStands(story) {
+    if (story.waiting) return `Waiting: ${story.waiting.says}`;
+    if (story.run.outcome === null) return `State: ${story.run.state}`;
+    if (story.run.reason === null) return `Ended ${story.run.outcome}`;
+    return `Ended ${story.run.outcome}: ${story.run.reason}`;
+  }
+
+  // How the run stands, as a badge beside howItStands' sentence.
+  function storyBadge(story) {
+    if (story.waiting) return badge("waiting", "waiting");
+    if (story.run.outcome === null) return badge(story.run.state, "going");
+    return badge(story.run.outcome, OUTCOME_KINDS[story.run.outcome] ?? "neutral");
+  }
+
+  // The version built from (the newest approved or agreed, else the newest) is open; the others are folded.
+  function drawPlans(plans) {
+    const built = plans.find((plan) => plan.settled === "approved" || plan.settled === "agreed") ?? plans[0];
+    return plans.map((plan) => drawPlan(plan, plan === built));
+  }
+
+  function drawPlan(plan, isBuilt) {
+    const folded = element("details", undefined, "plan");
+    folded.open = isBuilt;
+    // The heading says how the version was settled and, when it was sent back, the operator's comment.
+    const heading = element("summary", `Version ${plan.version}, ${plan.settled}`);
+    if (plan.comment !== null) heading.append(element("span", `Sent back with: ${plan.comment}`, "comment"));
+    folded.append(heading, markdownBlock(plan.text, "plan-text"));
+    return folded;
+  }
+
+  function drawQuestion(question) {
+    const answer = question.answer === null
+      ? "Not yet answered"
+      : `Answered by the ${question.answered_by}: ${question.answer}`;
+    return [element("p", question.question, "question"), element("p", answer, "answer")];
+  }
+
+  // The steps as a table: one row per step, with its failure, checks and smells in rows beneath it. Each step's name
+  // opens it in the Step tab.
+  const STEP_COLUMNS = ["Step", "Try", "Result", "Took", "Cost"];
+  const RESULT_KINDS = { passed: "good", failed: "bad", going: "going" };
+
+  function drawSteps(steps, runId) {
+    const headRow = element("tr");
+    headRow.append(...STEP_COLUMNS.map((column) => element("th", column)));
+    const head = element("thead");
+    head.append(headRow);
+    const body = element("tbody");
+    body.append(...steps.flatMap((step) => drawStepRows(step, runId)));
+    const table = element("table", undefined, "steps");
+    table.append(head, body);
+    return table;
+  }
+
+  function drawStepRows(step, runId) {
+    const link = element("a", step.name);
+    link.href = "#";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      showStep(runId, step.id);
+    });
+    const name = element("td");
+    name.append(link);
+    const row = element("tr", undefined, "step");
+    row.append(
+      name,
+      element("td", String(step.attempt)),
+      resultCell(step),
+      element("td", stepDuration(step), "number"),
+      element("td", stepCost(step), "number"),
+    );
+    const rows = [row];
+    if (step.failure !== null) rows.push(wideRow(step.failure, "failure", "error"));
+    if (step.checks.length > 0) rows.push(wideRow(drawChecks(step.checks), "checks"));
+    for (const smell of step.smells) rows.push(wideRow(`Smell: ${smell.note ?? smell.name}`, "smell"));
+    return rows;
+  }
+
+  function resultBadge(step) {
+    return badge(step.result, RESULT_KINDS[step.result] ?? "neutral");
+  }
+
+  function resultCell(step) {
+    const result = element("td");
+    result.append(resultBadge(step));
+    return result;
+  }
+
+  function stepDuration(step) {
+    if (typeof step.seconds === "number") return duration(step.seconds);
+    if (step.result === "going") return "still going";
+    return "";
+  }
+
+  function stepCost(step) {
+    return typeof step.cost_usd === "number" ? dollars(step.cost_usd) : "";
+  }
+
+  // A row beneath a step's row, across all its columns, holding a text or a list of nodes.
+  function wideRow(content, rowClass, cellClass) {
+    const cell = element("td", undefined, cellClass);
+    if (typeof content === "string") cell.textContent = content;
+    else cell.append(...content);
+    cell.colSpan = STEP_COLUMNS.length;
+    const row = element("tr", undefined, rowClass);
+    row.append(cell);
+    return row;
+  }
+
+  // ---- A step.
+
+  // One step in detail (WB-27): its facts and checks, what its agent was asked, folded by section, and what it
+  // produced.
+  async function showStep(runId, stepId) {
+    const answer = await ask(`/api/runs/${runId}/steps/${stepId}`);
+    document.getElementById("tab-step").disabled = false;
+    onScreen = null;
+    showOnScreen();
+    showOnly("step");
+    const place = document.getElementById("step");
+    if (answer.error) {
+      place.replaceChildren(element("p", answer.error, "error"));
+      return;
+    }
+    place.replaceChildren(
+      element("h2", `${answer.name}, try ${answer.attempt}`),
+      factsList(stepFacts(answer)),
+      ...drawStepChecks(answer.checks),
+      element("h3", "Asked"),
+      ...drawAsked(answer.asked),
+      element("h3", "Produced"),
+      ...drawProduced(answer.produced, answer.persona === null),
+    );
+  }
+
+  function stepFacts(step) {
+    const facts = [
+      ["By", step.persona ?? "the factory itself"],
+      ["Result", resultBadge(step)],
+      ["Took", stepDuration(step)],
+      ["Cost", stepCost(step)],
+    ];
+    if (step.failure !== null) facts.push(["Failure", step.failure]);
+    return facts;
+  }
+
+  function drawStepChecks(checks) {
+    if (checks.length === 0) return [];
+    const shown = element("div", undefined, "checks");
+    shown.append(...drawChecks(checks));
+    return [element("h3", "Checks"), shown];
+  }
+
+  function drawAsked(asked) {
+    if (asked === "") return [element("p", "Nothing: the factory ran this step itself.")];
+    return askedSections(asked).map(drawAskedSection);
+  }
+
+  // The prompt split at each line beginning "## ", outside fenced blocks; the text before the first is "Opening".
+  function askedSections(text) {
+    const sections = [{ title: "Opening", lines: [] }];
+    let inFence = false;
+    for (const line of text.split("\n")) {
+      const trimmed = line.trimStart();
+      if (trimmed.startsWith("```") || trimmed.startsWith("~~~")) inFence = !inFence;
+      if (!inFence && line.startsWith("## ")) sections.push({ title: line.slice(3).trim(), lines: [] });
+      sections.at(-1).lines.push(line);
+    }
+    const joined = sections.map((section) => ({ title: section.title, text: section.lines.join("\n") }));
+    if (joined[0].text.trim() === "") joined.shift();
+    return joined;
+  }
+
+  function drawAskedSection(section) {
+    const heading = element("summary", section.title);
+    heading.append(element("span", byteSize(section.text), "size"));
+    const folded = element("details", undefined, "asked-section");
+    folded.append(heading, markdownBlock(section.text, "asked"));
+    return folded;
+  }
+
+  function byteSize(text) {
+    const bytes = new TextEncoder().encode(text).length;
+    if (bytes < 1024) return `${bytes} B`;
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+
+  // What a step produced: each field under its name. Strings as markdown (as source for a step the factory ran
+  // itself), lists as lists, anything else as indented JSON.
+  function drawProduced(produced, isCodeStep) {
+    const isPlainObject = produced !== null && typeof produced === "object" && !Array.isArray(produced);
+    if (!isPlainObject) return [jsonSource(produced)];
+    return Object.entries(produced).flatMap(([key, value]) => [element("h4", key), drawField(value, isCodeStep)]);
+  }
+
+  function drawField(value, isCodeStep) {
+    if (typeof value === "string") {
+      return isCodeStep ? element("pre", value, "source") : markdownBlock(value, "produced");
+    }
+    if (Array.isArray(value)) {
+      const list = element("ul");
+      list.append(...value.map(drawListItem));
+      return list;
+    }
+    return jsonSource(value);
+  }
+
+  function drawListItem(item) {
+    const shown = element("li");
+    shown.append(typeof item === "string" ? renderMarkdown(item) : jsonSource(item));
+    return shown;
+  }
+
+  function jsonSource(value) {
+    return element("pre", JSON.stringify(value, null, 2), "source");
+  }
+
+  // ---- The costs.
+
+  // What each run cost, by codebase (WB-30). The pane is shown before asking, so a late reply cannot cover a pane
+  // chosen in the meantime.
+  async function showCosts() {
+    document.getElementById("story").replaceChildren();
+    document.getElementById("step").replaceChildren();
+    document.getElementById("tabs").hidden = true;
+    document.getElementById("file-bar").hidden = true;
+    onScreen = null;
+    showOnScreen();
+    showOnly("costs");
+    const answer = await ask("/api/costs");
+    const place = document.getElementById("costs");
+    if (answer.error) {
+      place.replaceChildren(element("p", answer.error, "error"));
+      return;
+    }
+    if (answer.codebases.length === 0) {
+      place.replaceChildren(element("p", "No run has a recorded cost yet."));
+      return;
+    }
+    place.replaceChildren(element("h2", "Costs"), ...answer.codebases.flatMap(drawCodebaseCosts));
+  }
+
+  function drawCodebaseCosts(entry) {
+    const heading = element("h3", folderName(entry.codebase));
+    heading.title = entry.codebase;
+    return [
+      heading,
+      element("p", trendSentence("Median cost per run", entry.trend.per_run), "trend"),
+      element("p", trendSentence("Median cost per 100 lines of code", entry.trend.per_100_lines), "trend"),
+      drawCostTable(entry.runs),
+    ];
+  }
+
+  // A trend in words (WB-30): the median over the newest accepted runs, against the ones before them.
+  function trendSentence(label, trend) {
+    const { recent, earlier } = trend;
+    if (recent.runs === 0) return `${label}: no accepted runs yet.`;
+    if (recent.median === null) return `${label}: none of the last ${acceptedRuns(recent.runs)} has a value.`;
+    const now = `${label}: ${dollars(recent.median)} over ${windowWords(recent, "the last ", " accepted")}`;
+    if (earlier.runs === 0) return `${now}; nothing earlier to compare with.`;
+    if (earlier.median === null) return `${now}; none of the ${earlier.runs} before them has a value.`;
+    const before = `against ${dollars(earlier.median)} over ${windowWords(earlier, "the ", "")} before them`;
+    return `${now} ${before}${changeWords(recent.median, earlier.median)}.`;
+  }
+
+  // "the last 5 accepted runs", or "3 of the last 5 accepted runs" when only some had a value.
+  function windowWords(window, lead, accepted) {
+    const runs = window.runs === 1 ? `1${accepted} run` : `${window.runs}${accepted} runs`;
+    if (window.valued === window.runs) return `${lead}${runs}`;
+    return `${window.valued} of ${lead}${runs}`;
+  }
+
+  function acceptedRuns(count) {
+    return count === 1 ? "1 accepted run" : `${count} accepted runs`;
+  }
+
+  // ": up 12%", ": down 5%", ": level"; nothing against an earlier median of $0.00.
+  function changeWords(now, before) {
+    if (before === 0) return "";
+    const percent = Math.round(((now - before) / before) * 100);
+    if (percent > 0) return `: up ${percent}%`;
+    if (percent < 0) return `: down ${-percent}%`;
+    return ": level";
+  }
+
+  // The costs table: one row per run, newest first; the columns from Cost onwards are numbers.
+  const COST_COLUMNS = ["Run", "Date", "Kind", "Outcome", "Cost", "Design", "Tests and build", "Review and docs",
+    "Code lines", "Test lines", "Doc lines", "Per 100 lines", "Questions"];
+  const FIRST_NUMBER_COLUMN = COST_COLUMNS.indexOf("Cost");
+
+  function drawCostTable(runs) {
+    const headRow = element("tr");
+    headRow.append(...COST_COLUMNS.map((column, index) => {
+      return element("th", column, index >= FIRST_NUMBER_COLUMN ? "number" : undefined);
+    }));
+    const head = element("thead");
+    head.append(headRow);
+    const body = element("tbody");
+    body.append(...runs.map(drawCostRow));
+    const table = element("table", undefined, "costs-table");
+    table.append(head, body);
+    return table;
+  }
+
+  function drawCostRow(run) {
+    const link = element("a", `#${run.id}`);
+    link.href = "#";
+    link.addEventListener("click", (event) => {
+      event.preventDefault();
+      chooseRun(run.id);
+    });
+    const runCell = element("td");
+    runCell.append(link);
+    const outcomeCell = element("td");
+    outcomeCell.append(badge(run.outcome, OUTCOME_KINDS[run.outcome] ?? "neutral"));
+    const row = element("tr", undefined, run.outcome === "rejected" ? "rejected" : undefined);
+    row.append(
+      runCell,
+      element("td", run.date),
+      element("td", run.kind),
+      outcomeCell,
+      ...costNumbers(run).map((text) => element("td", text, "number")),
+    );
+    return row;
+  }
+
+  // The row's numbers, in the columns' order from Cost onwards; blank where the run has no value.
+  function costNumbers(run) {
+    const lines = run.lines;
+    const lineCount = (part) => (lines === null ? "" : String(lines[part]));
+    const per100 = run.per_100_lines === null ? "" : dollars(run.per_100_lines);
+    return [
+      dollars(run.total),
+      dollars(run.design),
+      dollars(run.tests_and_build),
+      dollars(run.review_and_docs),
+      lineCount("code"),
+      lineCount("tests"),
+      lineCount("docs"),
+      per100,
+      String(run.operator_answers),
+    ];
+  }
+
+  // ---- What is on screen.
+
+  // The selected lines; a selection ending at column 1 of a later line does not include that line (WB-21).
+  function currentOnScreen() {
+    if (onScreen === null) return null;
+    // With the source hidden (a markdown file shown rendered), no lines can be chosen: the whole file is on screen.
+    if (document.getElementById("code").hidden) return { ...onScreen };
+    const selection = codeEditor.getSelection();
+    if (!selection || selection.isEmpty()) return { ...onScreen };
+    const first = selection.startLineNumber;
+    let last = selection.endLineNumber;
+    if (selection.endColumn === 1 && last > first) last -= 1;
+    return { ...onScreen, lines: { first, last } };
+  }
+
+  function label(shown) {
+    if (!shown.lines) return shown.path;
+    if (shown.lines.first === shown.lines.last) return `${shown.path}, line ${shown.lines.first}`;
+    return `${shown.path}, lines ${shown.lines.first} to ${shown.lines.last}`;
+  }
+
+  function showOnScreen() {
+    const shown = currentOnScreen();
+    document.getElementById("on-screen").textContent = shown ? `Asking about ${label(shown)}` : "";
+  }
+
+  // ---- The conversation.
+
+  // The conversation pane (WB-15): drawn from the events stream, sent to by the form.
+  function drawEntry(entry) {
+    switch (entry.kind) {
+      case "operator": {
+        const shown = element("div", undefined, "entry operator");
+        shown.append(element("p", entry.text));
+        if (entry.on_screen) shown.append(element("p", `(${label(entry.on_screen)})`, "on-screen"));
+        return shown;
+      }
+      case "tool": {
+        const text = `${entry.name} ${JSON.stringify(entry.input)}`;
+        const shown = element("p", text, "tool");
+        shown.title = text;
+        return shown;
+      }
+      case "tool_error":
+        return element("p", `Not done: ${entry.text}`, "entry warning");
+      case "reply": {
+        const shown = element("div", undefined, "entry reply");
+        shown.append(element("p", entry.text));
+        if (typeof entry.cost_usd === "number") {
+          shown.append(element("span", dollars(entry.cost_usd), "cost"));
+        }
+        return shown;
+      }
+      case "ended":
+        return element("p", "The coordinator ended before it finished replying.", "entry warning error");
+      default:
+        return null;
+    }
+  }
+
+  function addEntry(entry) {
+    const drawn = drawEntry(entry);
+    if (drawn === null) return;
+    const entries = document.getElementById("entries");
+    entries.append(drawn);
+    entries.scrollTop = entries.scrollHeight;
+  }
+
+  function listenToConversation() {
+    const writing = document.getElementById("writing");
+    const events = new EventSource(`/api/conversation/events?${new URLSearchParams({ token })}`);
+    events.addEventListener("conversation", (event) => {
+      document.getElementById("entries").replaceChildren();
+      JSON.parse(event.data).entries.forEach(addEntry);
+      writing.textContent = "";
+    });
+    events.addEventListener("piece", (event) => {
+      writing.textContent += JSON.parse(event.data).text;
+    });
+    events.addEventListener("entry", (event) => {
+      const entry = JSON.parse(event.data);
+      addEntry(entry);
+      if (entry.kind === "reply" || entry.kind === "ended") writing.textContent = "";
+    });
+  }
+
+  async function sendMessage(event) {
+    event.preventDefault();
+    const box = event.target.elements.text;
+    const error = document.getElementById("message-error");
+    const message = { text: box.value };
+    const shown = currentOnScreen();
+    if (shown !== null) message.on_screen = shown;
+    const reply = await fetch(`/api/conversation/messages?${new URLSearchParams({ token })}`, {
+      method: "POST",
+      body: JSON.stringify(message),
+    });
+    if (!reply.ok) {
+      error.textContent = (await reply.json()).error;
+      return;
+    }
+    box.value = "";
+    error.textContent = "";
+  }
+
+  // ---- Start-up.
+
+  document.getElementById("tab-story").addEventListener("click", () => showOnly("story"));
+  document.getElementById("tab-changes").addEventListener("click", () => showOnly("diff"));
+  document.getElementById("tab-step").addEventListener("click", () => showOnly("step"));
+  document.getElementById("choose-costs").addEventListener("click", showCosts);
+  document.getElementById("message").addEventListener("submit", sendMessage);
+  listenToConversation();
+  showRuns();
+  showCodebases();
+</script>
+</body>
+</html>

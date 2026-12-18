@@ -22,4 +22,5 @@ hand_built = [
     "factory/workflows.py",        # the workflows: each kind of run's steps
     "factory/known_good.py",       # the known-good copy, the canary and the rollback (FR-168, FR-169)
     ".factory.toml",
+    "features/",                   # the workbench's Gherkin scenarios: the operator's specification of it
 ]

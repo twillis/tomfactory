@@ -110,8 +110,8 @@ what you want. It runs on your Claude Code subscription, with no API key, and in
 Claude Code. It needs the editable install to find `orchestrator/` beside the factory.
 
 `tomfactory --web` starts the operator's workbench instead (`tomfactory-workbench serve --factory <this clone>
---open`) and passes on any words after it, such as `--token T`. The workbench is installed once, from the
-workbench's own clone, with `uv tool install --editable .`.
+--open`) and passes on any words after it, such as `--token T`. The workbench is part of this codebase
+(`workbench/`; see `docs/workbench.md`), so it is installed with tomfactory, by `uv tool install --editable .`.
 
 ### `/factory` inside a session you already have
 
