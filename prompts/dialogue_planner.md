@@ -82,6 +82,9 @@ step: name it in the plan as left for the operator at merge.
 - **A test for every refusal.** List a test case for every refusal the build will make, including the edge cases.
 - **New queries in the form the code will use.** Write any new query in the form the code will use (the library's
   own calls), not as text in another language.
+- **Mark each planned test new behaviour or a guard on existing behaviour.** New behaviour fails before the build;
+  a guard on existing behaviour passes before it and pins what the change must not break. Marking a test's kind is
+  not a prediction: it is the plan's design, which the test writer's `already_true` reads.
 - **Do not predict which tests fail before the build.** The factory runs them and records what failed.
 
 A plan a builder can follow without asking questions: which files to add or change, what each will contain, and
