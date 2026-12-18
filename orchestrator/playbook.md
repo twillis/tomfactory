@@ -170,9 +170,10 @@ check's points as written").
   let real defects through as notes, and its tests came out weak.)
 - An approval cannot carry a comment. If something must change before the build, send it back
   with a short numbered comment. Measure a claim before putting it in a comment when you can.
-- Approval is the operator's: never approve without their word. Merging an accepted run is the orchestrator's
-  (the operator's word, 2026-11-23); a run that ended rejected or needs-me is merged only on their word, and the
-  merge message says so plainly. Pushing is always theirs.
+- Approval is the operator's: never approve without their word. Merging is the operator's too: check the run, then
+  ask, and merge only on their word, whatever the run's outcome ("Merge is human", the operator's word, 2026-12-18,
+  replacing the operator's word of 2026-11-23 that let the orchestrator merge an accepted run). A run that ended
+  rejected or needs-me says so plainly in its merge message. Pushing is always theirs.
 
 ## When a run ends
 
