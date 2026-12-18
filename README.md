@@ -50,8 +50,13 @@ yet, it makes one with you.
 4. **It builds on its own.** Tests first, which must fail; then the code, until they pass; then it breaks its own code
    on purpose, to prove the tests notice; then an architect's review, the docs and a final review. Every agent's
    tests and code run contained.
-5. **You review it.** The coordinator checks the result and tells you what was built, what it cost and what was left
-   for later. The work waits on its own branch until you say to merge it.
+5. **It looks back.** Every run ends with a retro: the agents say what went well, what cost the most and what
+   should change, in the codebase's `docs/retros/`. Along the way the architect records what it would improve but
+   was not asked for in the codebase's `docs/backlog.md`, so nothing it noticed is lost and the run stays on what you
+   asked.
+6. **You review it.** The coordinator checks the result and tells you what was built, what it cost, what the retro
+   found and what went to the backlog. The work waits on its own branch until you say to merge it. Your next request
+   often comes from the backlog: ask the coordinator what is in it.
 
 The left of the page shows every codebase and its runs: choose a run to read its story, the plan and how it was
 settled, every step, and the files it changed. A typical run takes 10 to 40 minutes of agent time and costs $2 to $10
