@@ -6,7 +6,7 @@ import pathlib
 import pytest
 
 from factory import cli, operations, records
-from tests.conftest import in_process, PLAN, script, WRITE_TESTS
+from tests.conftest import in_process, on_the_plain_cycle, PLAN, script, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 
@@ -30,6 +30,7 @@ def test_the_story_one_commands_call_their_operations(capsys, tmp_path, fake):
     target = tmp_path / "viewer"
     code, out = run_cli(capsys, "init-target", str(target))
     assert code == 0 and str(target) in out and (target / ".factory.toml").exists()
+    on_the_plain_cycle(target)
 
     code, out = run_cli(capsys, "request", "Create a hello page", "--target", str(target), "--attempts", "2")
     assert code == 0 and "Run 1" in out
@@ -65,6 +66,7 @@ def test_status_shows_an_ended_runs_outcome_over_its_unanswered_question(capsys,
 def test_approve_reports_that_the_run_is_now_unattended(capsys, tmp_path, fake, monkeypatch):
     target = tmp_path / "viewer"
     run_cli(capsys, "init-target", str(target))
+    on_the_plain_cycle(target)
     run_cli(capsys, "request", "Create a hello page", "--target", str(target))
     monkeypatch.setattr(operations, "launch", lambda store, run, state, step: records.set_state(store, run.id, state, current_step=step))
     code, out = run_cli(capsys, "approve")
@@ -89,6 +91,7 @@ def test_refusals_print_the_reason_and_bad_arguments_are_distinguished(capsys, t
 def test_plan_json_carries_the_same_fields(capsys, tmp_path, fake):
     target = tmp_path / "viewer"
     run_cli(capsys, "init-target", str(target))
+    on_the_plain_cycle(target)
     run_cli(capsys, "request", "Create a hello page", "--target", str(target))
     code, out = run_cli(capsys, "plan", "--json")
     data = json.loads(out)
@@ -113,6 +116,7 @@ def test_the_command_line_reaches_nothing_but_operations():
 def test_stop_is_refused_when_nothing_is_running(capsys, tmp_path, fake):
     target = tmp_path / "viewer"
     run_cli(capsys, "init-target", str(target))
+    on_the_plain_cycle(target)
     run_cli(capsys, "request", "Create a hello page", "--target", str(target))
     code, out = run_cli(capsys, "stop")
     assert code == 1 and "not running" in out
@@ -122,6 +126,7 @@ def test_stop_is_refused_when_nothing_is_running(capsys, tmp_path, fake):
 def test_the_kind_of_run_is_chosen_with_a_flag(capsys, tmp_path, fake):
     target = tmp_path / "viewer"
     run_cli(capsys, "init-target", str(target))
+    on_the_plain_cycle(target)
     code, out = run_cli(capsys, "request", "Trim the tests", "--target", str(target), "--kind", "tidy-tests")
     assert code == 0 and operations.get_run().run_kind == "tidy-tests"
     assert run_cli(capsys, "request", "x", "--target", str(target), "--kind", "everything")[0] == 2
@@ -135,6 +140,7 @@ def done(capsys, tmp_path, monkeypatch, home, fake_notify):
     monkeypatch.setattr(operations, "launch", in_process(FakeAgent(script())))
     target = tmp_path / "viewer"
     run_cli(capsys, "init-target", str(target))
+    on_the_plain_cycle(target)
     run_cli(capsys, "request", "Add a greeting to the page please", "--target", str(target))
     run_cli(capsys, "approve")
     return operations.get_run()

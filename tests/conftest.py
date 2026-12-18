@@ -119,6 +119,13 @@ def make_target(path, extra_files=None):
     return path
 
 
+def on_the_plain_cycle(target):
+    """A codebase init-target made, moved from the sprint cycle it starts on to the plain one, for a test of the
+    plain cycle. Returns the target."""
+    from factory import config
+    return commit_files(target, {".factory.toml": config.DEFAULT_FACTORY_TOML})
+
+
 def commit_files(target, files):
     """Write these files into a target and commit them. Returns the target."""
     for name, text in (files or {}).items():
@@ -304,7 +311,7 @@ def cycle(home, tmp_path, fake_notify, monkeypatch):
 
     def go(entries, target=None, files=None, attempts=3, request="Add a greeting", run_kind="change"):
         if target is None:
-            target = commit_files(operations.init_target(tmp_path / "target"), files)
+            target = commit_files(make_target(tmp_path / "target"), files)      # the plain cycle: the defaults
         before, fingerprint = tree(target), own_files.fingerprint(config.factory_paths())
         fake = FakeAgent(entries)
         run, _ = to_the_end(target, fake, request, attempts=attempts, run_kind=run_kind)

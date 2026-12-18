@@ -11,7 +11,7 @@ from factory import checks, config, engine, operations, records, sandbox, workfl
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
-from tests.conftest import BREAKS, section, SOUND
+from tests.conftest import BREAKS, make_target, section, SOUND
 from tests.fake_agent import FakeAgent
 
 @pytest.mark.fr("FR-034")
@@ -229,7 +229,7 @@ def test_a_plan_whose_code_is_longer_than_the_codebase_allows_is_a_smell(cycle):
 
 @pytest.mark.fr("FR-105")
 def test_each_send_back_gives_the_planner_its_attempts_again(home, tmp_path, fake_notify):
-    target = commit_files(operations.init_target(tmp_path / "target"),
+    target = commit_files(make_target(tmp_path / "target"),
                           {".factory.toml": config.DEFAULT_FACTORY_TOML.replace("line_length = 0", "line_length = 60")})
     drive_with(FakeAgent([NO_PLAN, {"envelope": PLAN}, NO_PLAN, {"envelope": PLAN}, NO_PLAN, {"envelope": PLAN},
                           *script()[1:]]))
@@ -390,7 +390,7 @@ TIDIED = {"envelope": {"summary": "named the greeting", "files_changed": ["hello
 
 
 def tidy(home, tmp_path, fake_notify, kind, entries, name="tidy-target"):
-    target = commit_files(operations.init_target(tmp_path / name), EXISTING)
+    target = commit_files(make_target(tmp_path / name), EXISTING)
     fake = FakeAgent(entries)
     run, _ = to_the_end(target, fake, "Tidy up", run_kind=kind)
     return run, fake, open_store(home), target
@@ -438,7 +438,7 @@ def test_a_test_writer_over_budget_is_a_smell_and_the_numbers_are_reported(cycle
 @pytest.mark.fr("FR-107")
 def test_a_tidys_long_line_is_a_smell_too(home, tmp_path, fake_notify):
     """Found on target_a's run 78: a tidy's 147-character line reached the final review unmeasured."""
-    target = commit_files(operations.init_target(tmp_path / "tidy-long"), {**EXISTING, **LIMITED})
+    target = commit_files(make_target(tmp_path / "tidy-long"), {**EXISTING, **LIMITED})
     long = dict(TIDIED, files={"hello.py": "GREETING = 'hello'  # " + "x" * 60 + "\n\n\ndef greet(name=''):\n"
                                             "    return GREETING\n"})
     run, _ = to_the_end(target, FakeAgent([{"envelope": PLAN}, long, SOUND, REVIEW]), "Tidy up",
