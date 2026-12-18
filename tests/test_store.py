@@ -201,21 +201,27 @@ def test_query_with_columns_gives_only_those_and_refuses_one_the_table_lacks(gw,
 
 
 @pytest.mark.fr("FR-189")
-def test_reads_in_a_snapshot_see_one_moment_even_read_only_and_a_snapshot_and_a_transaction_join(gw, home):
+@pytest.mark.parametrize("read_only", [True, False])
+def test_a_snapshot_sees_one_moment_and_takes_no_write_lock_read_only_or_not(gw, home, read_only):
     a_run(gw)
-    reader = open_store(home, read_only=True)
-    with reader.snapshot():
-        before = reader.query("runs")
+    holder = open_store(home, read_only=read_only)          # opened first: only the update below could block
+    with holder.snapshot():
+        before = holder.query("runs")
         gw.update("runs", {"id": 1}, {"current_step": "written meanwhile"})       # another connection writes
-        assert reader.query("runs") == before
-    assert reader.get("runs", 1).current_step == "written meanwhile"
+        assert holder.query("runs") == before
+    assert holder.get("runs", 1).current_step == "written meanwhile"
+
+
+@pytest.mark.fr("FR-189")
+def test_a_snapshot_and_a_transaction_join(gw, home):
+    a_run(gw)
     with gw.snapshot():
         with gw.transaction():
             gw.update("runs", {"id": 1}, {"current_step": "inside a snapshot"})
     with gw.transaction():
         with gw.snapshot():
             assert gw.get("runs", 1).current_step == "inside a snapshot"
-    assert reader.get("runs", 1).current_step == "inside a snapshot"                   # and it was kept
+    assert open_store(home, read_only=True).get("runs", 1).current_step == "inside a snapshot"   # and it was kept
 
 
 @pytest.mark.fr("FR-025")

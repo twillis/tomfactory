@@ -351,9 +351,14 @@ def _check(doing, context, done, name) -> CheckResult:
     return outcome
 
 
+def _not_run(what, refused) -> str:
+    """The one sentence for something that was not run at all, rather than run uncontained."""
+    return f"{what} could not be contained, so it was not run: {refused}"
+
+
 def _uncontained(what, refused) -> StepResult:
     """A check or the generator that was not run at all, rather than run uncontained."""
-    return StepResult(False, "uncontained", message=f"{what} could not be contained, so it was not run: {refused}")
+    return StepResult(False, "uncontained", message=_not_run(what, refused))
 
 
 def _generator(doing, went, context) -> CheckResult | StepResult | None:
@@ -411,9 +416,13 @@ def _own_checks(doing, context, done) -> StepResult | None:
 
 
 def _smells(doing, context, done) -> None:
-    """A smell is measured on work that passed, and reported; it never fails the step (FR-107)."""
+    """A smell is measured on work that passed, and reported; it never fails the step (FR-107); one that cannot be
+    contained is reported as not run, and the rest still run."""
     for name in doing.step.smells:
-        outcome = replace(checks.get(name)(context), smell=True)
+        try:
+            outcome = replace(checks.get(name)(context), smell=True)
+        except sandbox.Unavailable as refused:
+            outcome = CheckResult(False, _not_run(f"the {name} smell", refused), name=name, smell=True)
         done.append(outcome)
         doing.emit("smell", f"{name}: {'none' if outcome.passed else 'found'}", asdict(outcome))
 

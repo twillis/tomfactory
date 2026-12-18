@@ -7,7 +7,7 @@ import shutil
 
 import pytest
 
-from factory import config, engine, operations, records, workflows, workspace
+from factory import checks, config, engine, operations, records, sandbox, workflows, workspace
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
@@ -151,6 +151,24 @@ def test_a_line_longer_than_the_codebase_allows_is_a_smell_and_sends_nothing_bac
     assert [c["name"] for c in found] == ["lines_within_length"] and "hello.py:2" in found[0]["note"]
     text = record_text(target, run)
     assert "## Smells" in text and "hello.py:2" in text and "60" in text       # reported to the operator
+
+
+@pytest.mark.fr("FR-107")
+def test_a_smell_that_cannot_be_contained_is_reported_and_the_rest_still_run(cycle, monkeypatch):
+    def refuses(ctx):
+        raise sandbox.Unavailable("no sandbox here")
+
+    monkeypatch.setitem(checks.REGISTRY, "readable", refuses)       # the build's smells: lines, readable, shapes
+    run, _, store, target = cycle(script(build=dict(BUILD, files={"hello.py": LONG})), files=LIMITED)
+    assert run.outcome == "accepted"
+    assert names(store, run).count("build") == 1                               # the step is not failed or ended
+    build = record(store, run, "build")
+    assert [c["name"] for c in build.checks if c.get("smell")] == ["lines_within_length", "readable", "shapes"]
+    found = {c["name"]: c["note"] for c in smells(build)}
+    assert set(found) == {"lines_within_length", "readable"}                  # the one found before it is kept
+    assert "could not be contained" in found["readable"] and "no sandbox here" in found["readable"]
+    text = record_text(target, run)
+    assert "## Smells" in text and "no sandbox here" in text                   # reported to the operator
 
 
 @pytest.mark.fr("FR-101")
