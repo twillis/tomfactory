@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- **A codebase's runs (WB-31).** Each codebase in the left column has a Runs link. It lists every run the factory holds
+  on that codebase, newest first, each with its number, the first line of what it was asked, its outcome or state, and
+  the UTC day it began. Choosing a run opens it as the run list does. The page reads
+  `GET /api/codebases/runs?codebase=<path>`, which runs `status --target <path> --json --read-only` (FR-190). A codebase
+  the factory holds no run on, or a value that is not an absolute path, gets 404
+  `the factory holds no run on the codebase "<value>"`, and the factory is not asked. To see it:
+  `pytest tests/workbench/test_reading_a_codebases_runs.py`.
+- **The left column lists every codebase the factory holds a run on (WB-17, amended).** It was built from the newest 10
+  runs; it is now read with `codebases --json --read-only` (FR-191), so a codebase whose runs are all older is listed.
+  WB-7 names that command, and `status --target` (WB-31).
+- **Older runs open (WB-4 to WB-7, WB-24, WB-27, amended).** A run's story, steps and files are read by `show <id>`,
+  which gives its codebase, branch and base commit, so any run the factory holds opens by its id. Before, a run had to be
+  among the newest 10. WB-6's 404 is now `the factory holds no run <id>`, given only when `show` refuses the id. The
+  story and steps run one command, not two. The newest-10 run list (WB-3) is unchanged.
+- **A run's day is the UTC day it began (WB-29, WB-31).** `/api/costs` and a codebase's runs convert `created_at` to UTC
+  before taking the day. Nothing visible changes for the factory's `Z` timestamps; a timestamp with an offset now gives
+  its UTC day.
+
 - A Costs entry at the top of the left column shows what each run cost, by codebase: the median cost per run and per
   100 lines of code over the newest 10 accepted runs, against the 10 before them, then a table per codebase with each
   run's phases, lines changed and questions answered. Choosing a run opens its story. The costs are read by running

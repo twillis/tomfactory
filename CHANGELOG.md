@@ -4,6 +4,22 @@
 
 ### Added
 
+- **`factory status --target <path>` and `factory codebases` (FR-190, FR-191).** `status --target` gives every run
+  whose target is that path, newest first, with no default limit unless `--limit` is also given. Its filter is in the
+  store's query, so only those runs' steps and questions are read. Without `--target`, `status` still gives the newest
+  10. `codebases` gives every target the factory holds a run on, each once, in the order of its newest run. Both take
+  `--json` and `--read-only`. They serve the workbench's page of a codebase's runs (WB-31) and its left column (WB-17).
+  - Where it lives: `_runs` and `codebases` in `factory/operations.py`, `target_key` in `factory/config.py`,
+    `print_status` and `print_codebases` in `factory/cli.py`, and FR-190 and FR-191 in
+    `specs/001-near-loop-factory/spec.md`.
+  - To see it: `pytest tests/test_read_only.py -k "with_a_target or codebases"`.
+  - Measured by the run's tests, after the build (attempt 2): `1335 passed, 67 skipped, 5 deselected, 1 warning in
+    356.00s (0:05:56)`. Coverage is not measured on this codebase.
+  - This run adds 364 lines of tests and removes or rewrites 28; no test file is deleted. The codebase's budget for
+    lines added is 300, so the tests are over it, and the factory recorded that as a smell (`tests_within_budget`).
+  - Smells the factory recorded, not fixed in this change: lines over 120 characters in
+    `specs/001-near-loop-factory/spec.md`, at lines 327 (701 characters, FR-146), 423 (647, FR-190) and 424 (384, FR-191).
+
 - **The workbench joined this codebase (by hand, 2026-12-18, the operator's choices).** The operator's page for
   reviewing runs, built by the factory in its own repository on 2026-12-16 and 17, now lives here: its code in
   `workbench/`, its tests in `tests/workbench/`, its Gherkin scenarios in `features/` (hand-built), its specification
@@ -128,6 +144,10 @@
     2026-12-14).
 
 ### Changed
+
+- **`show` names its refusal (FR-146, amended).** `factory show <id>` for an id the factory holds no run of exits 1, and
+  the last line it writes to stderr is exactly `factory: there is no run <id>`. The code already did this; the workbench
+  depends on it, so it is now a stated contract. Its test is `tests/test_read_only.py -k does_not_hold`.
 
 - **A planned test is marked new behaviour or a guard on existing behaviour (FR-176).** The planner, the plan check
   and the test writer now share one term, "guard on existing behaviour". The plan marks each planned test as new
