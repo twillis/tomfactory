@@ -62,6 +62,10 @@ operator at merge.
 - **New queries in the form the code will use.** Write any new query or expression in the form
   the code will use (the library's own calls), not as text in another language, so a trap in
   how the library builds it shows up before approval.
+- **Mark each planned test new behaviour or a guard on existing behaviour.** New behaviour
+  fails before the build; a guard on existing behaviour passes before it and pins what the
+  change must not break. Marking a test's kind is not a prediction: it is the plan's design,
+  which the test writer's `already_true` reads.
 - **Do not predict which tests fail before the build.** The factory runs them and records
   what failed; a predicted list has been wrong every time it was tried.
 

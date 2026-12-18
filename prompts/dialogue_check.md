@@ -75,8 +75,10 @@ differently: notes, every one.
 - Work the plan gives to a step that cannot do it: a file that step may not write, or one that does not exist and
   that no step is asked to create. The test writer may write only under {{test_paths}}; the documenter and the
   architect only under {{docs_paths}}; the builder anywhere except the test paths.
-- A planned test that cannot fail before the build. For each test, say what makes it fail before the build; one
-  that guards behaviour already true is a point unless the plan names it as existing behaviour.
+- A planned test that cannot fail before the build. For each test the plan marks new behaviour, say
+  what makes it fail before the build; one that cannot is still blocking. A planned test that guards behaviour
+  already true is a point only when the plan has not marked it a guard on existing behaviour. Do not ask the plan to
+  list which tests fail before the build.
 - A planned case that would still pass if the rule it names were broken, because its outcome comes from something
   else. Work out from the setup where each value comes from and what answer it gets with the rule removed.
 - A new list, mapping or table of names the plan adds: what does a table missing from it do, and is that mistake

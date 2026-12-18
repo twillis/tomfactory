@@ -130,3 +130,11 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 ## From run 20261218-114044-two-warnings (smells guarded in the driver; the snapshot's write lock tested)
 
 - **Suggestion** — `factory/driver.py` `_smells`: a smell that could not be contained is recorded as `passed=False` and emitted as "found", the same as a real finding; give `CheckResult` a way to say "not measured" so the run record, the events and a later rule that sends a `tests_caught_breaks` survivor back (the "To decide" above) do not count a missing sandbox as a finding. (FR-107: report what was measured.)
+
+## From run 20261218-134743-guards-not-predictions (FR-176: a planned test is new behaviour or a guard)
+
+- **Warning** — `specs/001-near-loop-factory/spec.md` FR-176: its parenthesis still says `already_true` holds "the new tests the plan says pin behaviour already there", beside the new term; reword it to "the new tests the plan marks as a guard on existing behaviour", and make the added sentence say the plan check "raises an unmarked guard as a point and blocks on a test marked new behaviour that cannot fail before the build". (One term; the spec says what the prompts do.)
+- **Suggestion** — `factory/checks.py` (hand-built) lines 586-587 and `_already_true`'s docstring: red's send-back still says "pins behaviour already there that the plan names"; say "that the plan marks as a guard on existing behaviour", so the test writer hears one term from its prompt and from red. (One term; the operator's edit.)
+- **Suggestion** — `tests/test_narrow_red.py` `test_the_prompts_share_one_term_for_a_guard`: move it, with `GUARD`, to `tests/test_what_agents_are_told.py`, where the parametrised prompt-wording pins live, so prompt wording is pinned in one file and `test_narrow_red.py` tests only red. (S9: each behaviour tested at the level where it lives.)
+- **Suggestion** — `prompts/dialogue_planner.md` and `prompts/plan.md`: the rules under "What every plan says, and does not" are written twice and were both edited again this run; move them into one `prompts/fragments/planning.md` that `factory/driver.py` (hand-built) attaches to both. (S9: one home.)
+- **Suggestion** — `docs/suggestions.md:378`: the OPEN item on the plan check and red disagreeing over passing tests is answered by FR-176 and this run; mark it answered, naming this run. (Docs match the code.)
