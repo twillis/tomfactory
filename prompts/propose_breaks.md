@@ -32,8 +32,8 @@ need to.
   value, drop a refusal's branch, or move a bound by one. An edit that stops every test proves nothing about one.
 - **`find`** must occur exactly once in that file as it is now. Include enough of the surrounding text to make it
   unique. `replace` may be empty.
-- **`test`** is the test's id as the JUnit report names it. For pytest that is `tests.test_x::test_y`, or just
-  `test_y`. A name without its parameters covers every case of a parametrised test.
+- **`test`** is the test's id as the JUnit report names it, whole. For pytest that is `tests.test_x::test_y`, or just
+  `test_y`; for a runner that names tests in sentences, the whole sentence, such as `suite > does x`. A name without its parameters covers every case of a parametrised test.
 - **No break** for a test the test writer named in `already_true`: it pins behaviour the run did not change. Every
   other new test gets one; the factory names any that does not, and any whose break proved nothing.
 - **Change no file and run nothing.** The factory makes each break, runs the tests and puts the checkout back.

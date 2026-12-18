@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fixed
+
+- **A test named in a sentence is found by its whole name (FR-176, FR-185).** Red's `already_true` and the breaks
+  matched a name by its first word, which holds for pytest but not for a runner that names tests in sentences: on a
+  TypeScript codebase with Vitest (`suite > does x`), measured 2026-12-18, no guard could be named, so red sent the
+  tests back until the run stopped, and every break proved nothing (8 of 8, then 6 of 6). The whole name or id now
+  names the test first; run 1's eight break names, matched again against Vitest's report, went from 0 found to 8.
+  - Where it lives: `_unnamed` in `factory/checks.py` (hand-built, changed by hand); `prompts/propose_breaks.md`
+    asks for the whole name.
+
 ### Added
 
 - **`factory status --target <path>` and `factory codebases` (FR-190, FR-191).** `status --target` gives every run
