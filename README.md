@@ -12,6 +12,10 @@ it over, documents the change, reviews the whole result — and notifies you whe
 
 This is a proof of concept. It is meant to be read, used, and changed.
 
+**It runs on Linux only.** It runs each codebase's tests contained, with
+[bubblewrap](https://github.com/containers/bubblewrap), which exists only on Linux, and without containment it
+refuses to run them. It has not been run on macOS or Windows.
+
 **What it has been run on: Python codebases only.** Every codebase it has built so far, itself included, is
 Python, with pytest. Nothing in its design is tied to Python: a codebase names its own commands for setup,
 tests, red and readability in `.factory.toml`, and the factory reads JUnit XML, which nearly every test runner
@@ -262,7 +266,7 @@ alias factory='uv run --project /path/to/tomfactory python -m factory'
 
 ### What it needs
 
-It was built and tested on Linux (Ubuntu 26.04). The versions it was tested with are in
+Linux only (see above). It was built and tested on Ubuntu 26.04. The versions it was tested with are in
 brackets.
 
 | Needed | For | Install |
