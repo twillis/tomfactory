@@ -11,6 +11,11 @@ import pytest
 # glue of a hand-built feature file, which stays as the operator wrote it, so its marker is given here, at collection.
 # A scenario of the same name in two feature files covers the same requirement.
 SCENARIOS = {
+    # a-first-look.feature
+    "A factory with no runs yet opens to an empty page that says how to begin": ("WB-32", "WB-17"),
+    "A run started after the page opened appears without reloading": ("WB-21",),
+    "A waiting run's badge says what it waits for": ("WB-3",),
+    "A run not waiting for anyone keeps its state or outcome on its badge": ("WB-3",),
     # a-coordinator-that-ends.feature
     "The conversation says the coordinator ended, and is no longer replying": ("WB-22",),
     "The next message starts the coordinator again, carrying on the same session": ("WB-22",),
@@ -151,23 +156,33 @@ def codebase(tmp_path):
     return repo
 
 
+NO_DATABASE = "   Building tomfactory\nfactory: there is no factory database in /tmp/home to read\n"
+
+
 class FakeFactory:  # the factory's status, show, codebases and costs commands: canned JSON, every call recorded
-    def __init__(self, runs: list[dict], records: dict[int, dict] | None = None, costs: list[dict] | None = None):
+    """`waiting` is what each run waits for, by id (FR-128); with `no_database`, status and codebases refuse as a
+    factory that has never run does (FR-146), after a line of uv's."""
+
+    def __init__(self, runs: list[dict], records: dict[int, dict] | None = None, costs: list[dict] | None = None,
+                 waiting: dict[int, dict] | None = None, no_database: bool = False):
         self.runs, self.records, self.costs, self.calls = runs, records or {}, costs or [], []
+        self.waiting, self.no_database = waiting or {}, no_database
 
     def __call__(self, args: list[str]) -> str:
         self.calls.append(list(args))
         if "costs" in args:
             return json.dumps(self.costs)
+        if "show" in args:
+            return json.dumps(self._show(args, int(args[args.index("show") + 1])))
+        if self.no_database:
+            raise subprocess.CalledProcessError(1, args, output="", stderr=NO_DATABASE)
         if "codebases" in args:
             newest_first = sorted(self.runs, key=lambda run: run["id"], reverse=True)
             return json.dumps(list(dict.fromkeys(run["target"] for run in newest_first)))
-        if "show" in args:
-            return json.dumps(self._show(args, int(args[args.index("show") + 1])))
-        return json.dumps([{"run": run} for run in self._status(args)])
+        return json.dumps([{"run": run, "waiting": self.waiting.get(run["id"])} for run in self._status(args)])
 
     def _show(self, args: list[str], run_id: int) -> dict:
-        held = [{"run": run} for run in self.runs if run["id"] == run_id]
+        held = [{"run": run, "waiting": self.waiting.get(run_id)} for run in self.runs if run["id"] == run_id]
         if run_id not in self.records and not held:
             raise subprocess.CalledProcessError(1, args, output="", stderr=f"factory: there is no run {run_id}\n")
         return self.records.get(run_id) or held[0]

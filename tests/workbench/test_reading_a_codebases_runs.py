@@ -9,7 +9,7 @@ from test_reading_a_runs_changes import answered, ask, shown_paths
 
 scenarios("reading-a-codebases-runs.feature")
 
-RUN_KEYS = {"id", "codebase", "branch", "state", "outcome", "asked", "date"}
+RUN_KEYS = {"id", "codebase", "branch", "state", "outcome", "waiting", "stands", "asked", "date"}
 
 
 def held_run(n, target):
