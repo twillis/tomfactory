@@ -113,6 +113,28 @@
 
 ### Changed
 
+- **A smell that cannot be contained is reported as not run, and the other smells still run (FR-107).** Before, a smell
+  whose sandbox was unavailable (`readable`, `shapes`, or any smell that runs a program) raised out of the step. Now
+  `driver._smells` guards each smell: one that cannot be contained is recorded as a smell whose note says it could not
+  be contained, so it was not run, and why. The step is not failed or ended, and the remaining smells run. The sentence
+  is `_not_run`, shared with `_uncontained`.
+  - `factory/checks.py` (hand-built) still has its own guard in `tests_caught_breaks`, now a second home for it. The
+    operator takes it out at merge; it is harmless until then.
+  - Where it lives: `_smells` and `_not_run` in `factory/driver.py`.
+  - To see it: `pytest tests/test_cycle.py -k cannot_be_contained`.
+- **A snapshot's "takes no write lock" has a test that another connection's write can reach (FR-189).**
+  `test_reads_in_a_snapshot_...` is split into `test_a_snapshot_sees_one_moment_and_takes_no_write_lock_read_only_or_not`,
+  parametrised over a read-only and a writable holder, and `test_a_snapshot_and_a_transaction_join`. Every assertion the
+  old test had is kept.
+  - Not yet shown to fail: the break check reported both new tests as proving nothing, because the break against
+    `BEGIN IMMEDIATE` is in `factory/store.py`, which this run did not change. So no run has yet seen the test fail on
+    that break. To see the test's reach, change `snapshot()` to `BEGIN IMMEDIATE` by hand and run
+    `pytest tests/test_store.py -k snapshot`.
+  - Where it lives: `tests/test_store.py`.
+- Measured by the run's tests, after the build (attempt 1): `1076 passed, 67 skipped, 5 deselected, 1 warning in 331.67s`.
+  The new tests add 32 lines and remove or rewrite 8; no test file is deleted. That is within the budget of 300 lines.
+  The break check tried 3 breaks: 1 caught, 0 survived, 2 proved nothing (see above).
+
 - **The playbook speaks of "the operator" (FR-186).** Its "How to talk to him" section is now a pointer to
   `operator.md`, and each he/him/his that meant the operator is now "the operator" or they/them/their, so the playbook
   holds for several operators sharing one factory. The short-messages-from-a-phone habit moved out with the section.
