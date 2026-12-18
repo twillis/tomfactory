@@ -61,6 +61,28 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   writing. A crash where a revert was due would leave a bad merge on main unjudged: wait for the run's processes
   before cleanup, or retry the removal, and report a cleanup failure without losing the verdict.
 
+## From the operator, 2026-12-18 (asked for, to send as a run)
+
+- **BDD in every run, on any codebase: the scenarios drive the design.** The operator's words: "bdd should be a part
+  of the factory run for any codebase", and "the planning with coordinator should generate the scenarios and then
+  the design phase should do their dialog against those scenarios and maybe propose missing gaps that could be
+  beneficial." So: the coordinator, planning with the operator, writes the change's scenarios first (the playbook's
+  "Acceptance scenarios", now on every codebase); the dialogue (analyst, planner, architect, plan check), which is
+  the design phase, takes those scenarios as the specification it designs against, and may propose scenarios that
+  are missing (a gap it thinks would help), each as a proposal the operator accepts or declines, never added by
+  itself. Built by hand so far: `features/` hand-built in a new codebase, and the playbook's scenarios-first rule.
+  - **First, the factory checks the scenarios itself** (the operator's "would rather the factory matched the claim"):
+    every scenario in a hand-built feature file is run, and passes, before a run is accepted. Read it from the
+    Cucumber JSON report every Gherkin runner writes (pytest-bdd `--cucumberjson`, cucumber-js, cucumber-jvm,
+    godog, Reqnroll, behave), one setting per codebase, not from test names: a check that matched scenario titles in
+    JUnit test names was built and measured on 2026-12-18 and dropped, as it missed bound scenarios on two of four
+    real codebases (tests bound under names of their own; pytest-bdd versions spelling "patient's" differently).
+    Scenarios written ahead of their run need a tag (`@wip`) that leaves them out until then.
+  - **Later, one runner for every codebase:** scenarios run outside-in from the factory's own Python (pytest-bdd
+    driving the app's pages, HTTP or command line), so an app in any language needs no runner of its own; slower,
+    which the operator does not mind ("being able to validate against the scenarios as a part of every run is
+    ideal"). Measure it first on a TypeScript app's scenarios.
+
 ## From the operator, 2026-12-16 (ideas, not yet asked for)
 
 - **Idea** — `tomfactory --web` opens one page for the whole review loop, in his words: "a url for the viewer on

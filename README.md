@@ -42,8 +42,8 @@ them all. The browser page is the workbench (`tomfactory-workbench`), installed 
 1. **You ask,** in your own words.
 2. **Your request becomes scenarios you can read.** The coordinator writes what the change should do as Gherkin
    scenarios ("Given a greeting in the database, When I open the page, Then I see it"), in the codebase's
-   `features/`. You read them and say if they are right. They are yours: no run may change them, and the run is done
-   only when they pass.
+   `features/`. You read them and say if they are right. They are yours: no run may change them; the run writes the
+   tests that run them, and the coordinator shows you them passing before you merge.
 3. **The agents ask back.** An analyst, a planner, an architect and a plan check read your ask, its scenarios and the
    codebase. The coordinator answers what it can find out itself, by measuring, and brings you only the choices
    that are yours, one at a time ("which web framework, if any?").
