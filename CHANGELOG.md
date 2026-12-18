@@ -113,6 +113,22 @@
 
 ### Changed
 
+- **A planned test is marked new behaviour or a guard on existing behaviour (FR-176).** The planner, the plan check
+  and the test writer now share one term, "guard on existing behaviour". The plan marks each planned test as new
+  behaviour (it fails before the build) or a guard on existing behaviour (it passes before the build and pins what
+  the change must not break). The test writer's `already_true` names the guards. The plan check raises an unmarked
+  guard as a point, and still blocks on a test marked new behaviour that cannot fail before the build. The rule
+  against predicting which tests fail stands: marking a test's kind is the plan's design, not a prediction.
+  - Where it lives: `prompts/dialogue_planner.md`, `prompts/plan.md`, `prompts/dialogue_check.md`,
+    `prompts/write_tests.md`, and FR-176 in `specs/001-near-loop-factory/spec.md`.
+  - To see it: `pytest tests/test_narrow_red.py -k share_one_term`.
+  - Not done here: `factory/checks.py` (hand-built), lines 586-587, still says "that the plan names"; the operator
+    may reword it to the shared term at merge. FR-176's parenthesis in the spec still says "the new tests the plan
+    says pin behaviour already there".
+  - Measured by the run's tests, after the build (attempt 1): `1100 passed, 67 skipped, 5 deselected, 1 warning in
+    339.34s`. The new test adds 24 lines, within the budget of 300. One smell: `specs/001-near-loop-factory/spec.md:400`,
+    the FR-176 line, is 1261 characters, over the 120-character limit.
+
 - **A test that survives its break is strengthened, once (FR-185, FR-175, FR-059; by hand, the operator's "A",
   2026-12-18).** After seven runs of the breaks as advice (66 of 69 caught; the one survivor, run 255's snapshot test,
   a real gap), a survivor now sends the run back. After `try_breaks`, the new code step `check_survivors` sends a run
