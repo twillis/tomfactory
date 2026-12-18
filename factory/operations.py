@@ -179,7 +179,7 @@ def init_target(path, spec_kit=False) -> pathlib.Path:
         except speckit.SpecKitError as problem:
             raise Refused(str(problem)) from None
     # A new codebase talks its requests through (the sprint cycle), unless spec kit was set up for it.
-    chosen = {} if spec_kit else {"cycle": config.NEW_CODEBASE_CYCLE}
+    chosen = {"hand_built": config.NEW_CODEBASE_HAND_BUILT} | ({} if spec_kit else {"cycle": config.NEW_CODEBASE_CYCLE})
     (path / ".factory.toml").write_text(config.factory_toml(**chosen))
     (path / ".gitignore").write_text(config.DEFAULT_GITIGNORE)
     (path / "README.md").write_text(f"# {path.name}\n\nBuilt by the factory, one request at a time.\n")

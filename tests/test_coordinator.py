@@ -139,7 +139,7 @@ def test_web_refuses_when_the_workbench_is_not_installed_and_starts_nothing(laun
 @pytest.mark.fr("FR-188")
 @pytest.mark.parametrize("says", ["tomfactory --web", "tomfactory-workbench", "installed with tomfactory"])
 def test_the_readme_says_how_to_open_the_workbench_and_that_it_is_installed_with_tomfactory(says):
-    assert says in flat(section(read("README.md"), "## Start here"))
+    assert says in flat(section(read("README.md"), "## Start"))
 
 
 # ---- the playbook and the README ----

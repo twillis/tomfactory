@@ -120,6 +120,7 @@ def factory_toml(**chosen) -> str:
 
 DEFAULT_FACTORY_TOML = factory_toml()
 NEW_CODEBASE_CYCLE = "sprint"       # what init-target chooses for a new codebase (the operator's "A", 2026-12-18)
+NEW_CODEBASE_HAND_BUILT = ("features/",)    # its Gherkin scenarios: the operator's, no run's (2026-12-18)
 
 
 def home(create=True) -> pathlib.Path:
