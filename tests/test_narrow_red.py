@@ -1,5 +1,6 @@
 """The red step runs only the run's own test files where the codebase says how (FR-152), and the writers are told the
-codebase's limits before they write (FR-153).
+codebase's limits before they write (FR-153). Each new test fails before the build unless the plan marks it a guard
+on existing behaviour, and the prompts share that term (FR-176).
 
 Red is run against real checkouts and a real pytest: a test file of the codebase's, committed before the run, passes,
 and the run's test files are written into the checkout as the test writer leaves them, uncommitted.
@@ -233,4 +234,26 @@ def test_a_test_there_before_that_still_holds_is_not_new(red):
     """A run that adds a failing test to a file the codebase had: the file's old test holds, and is no new test."""
     result = red({"tests/test_old.py": OLD + "\n\n" + NEW_FAILS}, settings=STRICT, already_true=[])
     assert result.passed and "fail" in result.note
+
+
+GUARD = "guard on existing behaviour"      # the one term the planner, the plan check and the test writer share
+PLANNER_SAYS = (f"new behaviour or a {GUARD}", "not a prediction",
+                "Do not predict which tests fail before the build")
+
+
+@pytest.mark.fr("FR-176")
+@pytest.mark.parametrize("prompt, says, gone", [
+    pytest.param("dialogue_planner.md", PLANNER_SAYS, (), id="the planner"),
+    pytest.param("plan.md", PLANNER_SAYS, (), id="the one-shot planner"),
+    pytest.param("dialogue_check.md",
+                 (f"has not marked it a {GUARD}", "marks new behaviour", "is still blocking",
+                  "Do not ask the plan to list which tests fail"),
+                 ("unless the plan names it as existing behaviour",), id="the plan check"),
+    pytest.param("write_tests.md", (f"the plan marks as a {GUARD}",),
+                 ("the plan says pins behaviour already there",), id="the test writer"),
+])
+def test_the_prompts_share_one_term_for_a_guard(prompt, says, gone):
+    told = " ".join((config.PROMPTS_DIR / prompt).read_text().split())
+    assert [phrase for phrase in says if phrase not in told] == [], f"{prompt} does not say it"
+    assert [phrase for phrase in gone if phrase in told] == [], f"{prompt} still says the old wording"
 
