@@ -21,8 +21,8 @@
     `runBadge`, `showRuns`, `showCodebases` and `refreshLists` in `workbench/page.html`. The specification's WB-3, WB-6,
     WB-16, WB-17, WB-21 and WB-31 are amended, and WB-32 is new under "A first look".
   - To see it: `pytest tests/workbench/test_a_first_look.py tests/workbench/test_runs.py`.
-  - Measured by the run's tests, after the build (attempt 1): `1365 passed, 67 skipped, 5 deselected, 1 warning in
-    355.30s (0:05:55)`. This run adds 231 lines of tests, within the budget of 300, and removes or rewrites 6; no test
+  - Measured by the run's tests, after the build (attempt 2): `1365 passed, 67 skipped, 5 deselected, 1 warning in
+    355.43s (0:05:55)`. This run adds 238 lines of tests, within the budget of 300, and removes or rewrites 6; no test
     file is deleted. Smells: none recorded. Coverage is not measured on this codebase.
   - Not done here, and in `docs/backlog.md`:
     - On a factory with no database, a run's story, files or step gets a server error rather than WB-6's 404, because
