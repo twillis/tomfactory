@@ -23,7 +23,8 @@ STEPS: list[Step] = [
     Step("baseline", "code", on_pass="write_tests", checks=("baseline",)),
 
     Step("write_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
-         on_pass="red", checks=("tests_added", "edge_cases_stated"), smells=("tests_within_budget", "lines_within_length"),
+         on_pass="red", checks=("tests_added", "edge_cases_stated", "no_runner_hooks", "then_steps_check"),
+         smells=("tests_within_budget", "lines_within_length"),
          on_fail=Rework("write_tests"),
          inputs=("request", "plan", "what_it_uses", "test_paths", "limits", "failure"),
          envelope={"summary": "text", "test_files": "list", "edge_cases": "list"}),
@@ -45,11 +46,15 @@ STEPS: list[Step] = [
     # Not on the usual path: reached only from the build. It goes on to `test`, not `red`: the build is there,
     # so a mended test is expected to pass.
     Step("mend_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
-         on_pass="test", smells=("tests_within_budget", "lines_within_length"), on_fail=Rework("mend_tests"),
+         on_pass="test", checks=("no_runner_hooks", "then_steps_check"),
+         smells=("tests_within_budget", "lines_within_length"),
+         on_fail=Rework("mend_tests"),
          inputs=("request", "plan", "test_paths", "limits", "failure", "defective_tests", "failing_tests"),
          envelope={"summary": "text", "mended": "list"}),
 
-    Step("test", "code", on_pass="propose_breaks", checks=("tests_pass", "scenarios_pass"), smells=("coverage_holds",),
+    Step("test", "code", on_pass="propose_breaks",
+         checks=("tests_pass", "scenarios_pass", "no_runner_hooks", "then_steps_check"),
+         smells=("coverage_holds",),
          on_fail=Rework("build"),
          commit_after=True),
 
@@ -61,13 +66,21 @@ STEPS: list[Step] = [
          inputs=("request", "plan", "diff", "test_files"),
          envelope={"breaks": "list"}),
     Step("try_breaks", "code", on_pass="check_survivors", smells=("tests_caught_breaks",)),
-    Step("check_survivors", "code", on_pass="architecture_review", checks=("no_test_survived",),
-         on_fail=Rework("strengthen_tests", at_most=1, then="architecture_review")),     # found again: told, not chased
+    Step("check_survivors", "code", on_pass="check_scenario_breaks", checks=("no_test_survived",),
+         on_fail=Rework("strengthen_tests", at_most=1, then="check_scenario_breaks")),   # found again: told, not chased
+    # The operator's scenarios are held harder than other tests (FR-194): each one the run bound must fail under some
+    # break, or its steps are strengthened once, and then the run is rejected; a scenario that checks nothing is not
+    # told, it stops the run (the operator's "A", 2026-12-18).
+    Step("check_scenario_breaks", "code", on_pass="architecture_review", checks=("scenarios_caught_breaks",),
+         on_fail=Rework("strengthen_tests", at_most=1, then=End("rejected", "an operator's scenario the run bound "
+                                                                   "failed under no break of its code (FR-194)"))),
 
     # Not on the usual path: reached only from a test that survived its break, or, in converge, from a Then step
     # whose glue asserts less than its sentence (FR-175). Once a run; it goes on to `test`, then the breaks again.
     Step("strengthen_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
-         on_pass="test", smells=("tests_within_budget", "lines_within_length"), on_fail=Rework("strengthen_tests"),
+         on_pass="test", checks=("no_runner_hooks", "then_steps_check"),
+         smells=("tests_within_budget", "lines_within_length"),
+         on_fail=Rework("strengthen_tests"),
          inputs=("request", "plan", "test_paths", "limits", "failure"),
          envelope={"summary": "text", "strengthened": "list"}),
 
@@ -144,6 +157,7 @@ SPEC_KIT_STEPS: list[Step] = [
     replace(_plain["build"], speckit=("implement",)),
     _plain["mend_tests"],
     _plain["test"], _plain["propose_breaks"], _plain["try_breaks"], _plain["check_survivors"],
+    _plain["check_scenario_breaks"],
     _plain["strengthen_tests"],
     _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
@@ -222,6 +236,7 @@ SPRINT_STEPS: list[Step] = [
     *DIALOGUE,
     _plain["baseline"], _plain["write_tests"], _plain["red"], _plain["build"], _plain["mend_tests"],
     _plain["test"], _plain["propose_breaks"], _plain["try_breaks"], _plain["check_survivors"],
+    _plain["check_scenario_breaks"],
     _plain["strengthen_tests"], _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
     replace(_converge, speckit=()),                    # no spec kit stage, whatever is set up
@@ -320,7 +335,8 @@ STAGE_GROUPS = {
                  "answer_question", "merge_questions", "check_plan", "amend_plan"),
     "building": ("baseline", "write_tests", "red", "build", "mend_tests", "strengthen_tests", "test", "tidy_tests",
                  "tidy_code", "probe", "run_probe"),
-    "reviewing": ("propose_breaks", "try_breaks", "check_survivors", "architecture_review", "document", "review",
+    "reviewing": ("propose_breaks", "try_breaks", "check_survivors", "check_scenario_breaks", "architecture_review",
+                  "document", "review",
                   "converge", "retro",
                   "write_findings", "spike_retro", "finish"),
 }

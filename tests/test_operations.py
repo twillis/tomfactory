@@ -220,7 +220,7 @@ def test_show_returns_the_whole_run_as_typed_records(home, target, fake_notify):
     assert (view.run.outcome, view.run.attempt_limit, view.run.request) == ("accepted", 3, "Add a greeting")
     assert [(p.version, p.decision, p.comment) for p in view.plans] == [(1, "revised", "Keep it small."), (2, "approved", None)]
     assert [s.name for s in view.steps] == ["plan", "plan", "baseline", "write_tests", "red", "build", "test",
-                                            "propose_breaks", "try_breaks", "check_survivors",
+                                            "propose_breaks", "try_breaks", "check_survivors", "check_scenario_breaks",
                                             "architecture_review", "document",
                                             "review", "finish"]
     for step in view.steps:

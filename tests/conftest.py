@@ -287,6 +287,7 @@ BREAKS = {"envelope": {"breaks": []}}     # a breaker that proposes nothing: no 
 DOCUMENT = {"envelope": {"summary": "Added a greeting.", "files_changed": ["CHANGELOG.md"]},
             "files": {"CHANGELOG.md": "- Added a greeting.\n"}}
 ORDER = ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks", "check_survivors",
+         "check_scenario_breaks",
          "architecture_review", "document", "review", "finish"]
 
 

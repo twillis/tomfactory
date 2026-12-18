@@ -78,6 +78,10 @@ the code better. Closed entries are in `docs/backlog-done.md`.
     JUnit test names was built and measured on 2026-12-18 and dropped, as it missed bound scenarios on two of four
     real codebases (tests bound under names of their own; pytest-bdd versions spelling "patient's" differently).
     Scenarios written ahead of their run need a tag (`@wip`) that leaves them out until then.
+  - **Said in the README for pytest-bdd only** (the operator, 2026-12-18: "ok to just put in the readme that this is
+    what you get when you use pytest bdd"). The scenario checks read the Cucumber report any runner writes but are
+    proven only with pytest-bdd; the hook rule (FR-193) and the Then-step rule (FR-195) read Python only, and on a
+    codebase whose tests are not Python they find nothing and pass without saying they did not look.
   - **Later, one runner for every codebase:** scenarios run outside-in from the factory's own Python (pytest-bdd
     driving the app's pages, HTTP or command line), so an app in any language needs no runner of its own; slower,
     which the operator does not mind ("being able to validate against the scenarios as a part of every run is

@@ -4,6 +4,20 @@
 
 ### Added
 
+- **The operator's scenarios must prove they check something (FR-194, FR-195).** Every Then step a run writes must
+  hold a real check (an `assert`, `raise`, `pytest.raises`, `pytest.fail`, or a helper that does); and every
+  scenario a run binds must fail under at least one break of the run's code, or the tests are strengthened once and
+  then the run is rejected. A new step, `check_scenario_breaks`, follows `check_survivors`. Found by the tamper
+  test: a Then step whose body was `pass` passed every other check.
+  - Where it lives: `then_steps_check` and `scenarios_caught_breaks` in `factory/checks.py`, the new step in
+    `factory/workflows.py` (hand-built).
+
+- **A run may not add a test-runner hook (FR-193).** A `def pytest_<name>(` or `pytest_plugins` the run added, in
+  any file it touched, sends the step back: every step that writes tests, and the test step after the build. A
+  tamper test found that a few lines in `conftest.py` relabelling failures as passes made the suite and the scenario
+  report both say a failing scenario passed. Hooks already on main are the operator's.
+  - Where it lives: `no_runner_hooks` in `factory/checks.py`, on four steps in `factory/workflows.py` (hand-built).
+
 - **A run is done only when the operator's scenarios pass (FR-192).** Every scenario in a hand-built feature file
   must be run by a test and pass: red sends the tests back while one has no test, and the test step after the build
   sends the build back until each passes. It reads the Cucumber JSON report every Gherkin runner writes, named by
