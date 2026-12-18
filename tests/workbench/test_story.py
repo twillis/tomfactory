@@ -62,9 +62,12 @@ def test_a_step_says_whether_it_passed_failed_or_is_going_and_how_long_it_took(
     (True, True, False),
     (False, False, False),
     (False, True, False),
+    (None, False, False),       # recorded before smells were marked: no `smell` at all
 ])
 def test_only_a_check_marked_as_a_smell_that_did_not_pass_is_shown_as_a_smell(start, factory, smell, passed, shown):
     checks = [check_record("test size", passed, smell, "320 lines")]
+    if smell is None:
+        del checks[0]["smell"]
     [step] = story(start, factory, steps=[step_record("test", 1, True, START, THREE_LATER, 0.1, checks)])["steps"]
     assert step["smells"] == ([{"name": "test size", "note": "320 lines"}] if shown else [])
 

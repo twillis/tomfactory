@@ -216,7 +216,10 @@ def _step_from(step: dict) -> Step:
 
 
 def _check_from(check: dict) -> Check:
-    return Check(name=check["name"], passed=bool(check["passed"]), smell=bool(check["smell"]), note=check["note"])
+    """A check as the factory recorded it. Runs from before smells were marked (runs 1 to 78) hold no `smell`: those
+    checks were never smells."""
+    return Check(name=check["name"], passed=bool(check["passed"]), smell=bool(check.get("smell", False)),
+                 note=check["note"])
 
 
 def _step_detail_from(step: dict) -> StepDetail:
