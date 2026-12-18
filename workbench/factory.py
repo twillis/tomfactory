@@ -22,6 +22,19 @@ class Run:
     outcome: str | None
     asked: str                      # the run's request
     started_at: datetime | None     # its created_at
+    waiting: Waiting | None         # what it waits for (FR-128), None if nothing
+
+    @property
+    def stands(self) -> str:
+        """How the run stands, in its badge's words (WB-3). A `for` the factory adds later shows as
+        'waiting for <it>' rather than failing."""
+        if self.waiting is not None:
+            if self.waiting.waits_for == "paused":
+                return "paused"
+            return f"waiting for {self.waiting.waits_for}"
+        if self.outcome is not None:
+            return self.outcome
+        return self.state
 
 
 def run_command(args: list[str]) -> str:
@@ -51,20 +64,31 @@ class Factory:
 
     def recent_runs(self) -> list[Run]:
         """The factory's recent runs, newest (highest id) first."""
-        return _runs_from(self.run_command(self.status_command()))
+        return _runs_from(self._listing(self.status_command()))
 
     def codebase_runs(self, codebase: str) -> list[Run]:
         """Every run the factory holds on one codebase, newest (highest id) first (WB-31)."""
-        return _runs_from(self.run_command(self.status_command(codebase)))
+        return _runs_from(self._listing(self.status_command(codebase)))
 
     def codebases(self) -> list[Path]:
         """Every codebase the factory holds a run on, in the order of each one's newest run (WB-17)."""
-        paths = json.loads(self.run_command(self.codebases_command()))
+        paths = self._listing(self.codebases_command())
         return [Path(path) for path in paths]
 
     def run(self, run_id: int) -> Run:
         """Any run the factory holds, by its id; NotFound if it holds none (WB-6)."""
-        return _run_from(self._show(run_id)["run"])
+        record = self._show(run_id)
+        return _run_from(record["run"], record["waiting"])
+
+    def _listing(self, command: list[str]) -> list:
+        """What a listing command printed. A factory with no database yet lists nothing (WB-32, FR-146); any other
+        failure is raised as it was."""
+        try:
+            return json.loads(self.run_command(command))
+        except subprocess.CalledProcessError as failure:
+            if _is_no_database(_refusal(failure)):
+                return []
+            raise
 
     def costs_command(self) -> list[str]:
         return [*self._uv_run(), "python", "-m", "factory", "costs", "--json", "--read-only"]
@@ -89,10 +113,7 @@ class Factory:
         try:
             return json.loads(self.run_command(self.show_command(run_id)))
         except subprocess.CalledProcessError as failure:
-            # The refusal is the last line: `uv run` may write a warning and build lines before it.
-            said = [line for line in (failure.stderr or "").splitlines() if line.strip()]
-            refusal = said[-1] if said else ""
-            if failure.returncode == 1 and refusal == f"factory: there is no run {run_id}":
+            if _refusal(failure) == f"factory: there is no run {run_id}":
                 raise NotFound(f"the factory holds no run {run_id}") from None
             raise
 
@@ -114,14 +135,30 @@ def _without_front_matter(text: str) -> str:
     return text
 
 
-def _runs_from(output: str) -> list[Run]:
-    """The runs in status's output, newest (highest id) first."""
-    entries = json.loads(output)
-    runs = [_run_from(entry["run"]) for entry in entries]
+def _refusal(failure: subprocess.CalledProcessError) -> str | None:
+    """The factory's refusal: on exit 1, the last non-blank stderr line, as `uv run` may write a warning and build
+    lines before it (WB-6). None for any other failure."""
+    if failure.returncode != 1:
+        return None
+    said = [line for line in (failure.stderr or "").splitlines() if line.strip()]
+    return said[-1] if said else None
+
+
+def _is_no_database(refusal: str | None) -> bool:
+    """Whether a refusal is the factory's of a missing database (FR-146). Its frame is matched, not the home path in
+    it; the text is the contract, so it is written here, not imported from the factory (FR-188)."""
+    if refusal is None:
+        return False
+    return refusal.startswith("factory: there is no factory database in ") and refusal.endswith(" to read")
+
+
+def _runs_from(entries: list[dict]) -> list[Run]:
+    """The runs in status's entries, newest (highest id) first."""
+    runs = [_run_from(entry["run"], entry["waiting"]) for entry in entries]
     return sorted(runs, key=lambda run: run.id, reverse=True)
 
 
-def _run_from(run: dict) -> Run:
+def _run_from(run: dict, waiting: dict | None) -> Run:
     return Run(
         id=run["id"],
         codebase=Path(run["target"]),
@@ -131,6 +168,7 @@ def _run_from(run: dict) -> Run:
         outcome=run["outcome"],
         asked=run["request"],
         started_at=_moment(run["created_at"]),
+        waiting=_waiting_from(waiting),
     )
 
 

@@ -19,7 +19,11 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
   - Runs are read by running exactly `uv run --project <clone> python -m factory status --json --read-only`.
   - Each entry's `run` object gives `id`, `target`, `branch`, `base_commit`, `state`, `outcome`, `request` and
     `created_at`.
+  - Each entry's `waiting` is null or an object; the workbench reads its `for` and its words (FR-128).
   - Runs are listed newest first, ordered by `id`, highest first. The list is the factory's newest 10.
+  - Each run in the list gives `waiting` (`{"for","says"}` or null) and `stands`: `paused` for a paused dialogue, else
+    `waiting for <for>` (answers, agreement, approval), else its outcome, else its state. The page's badge shows
+    `stands`, coloured as waiting, as its outcome, or as going.
 - **WB-4. A run's files.**
   - If the run's branch is not in its codebase, reply 404 with `run <id>'s branch "<branch>" is not in the codebase`
     and no files.
@@ -34,8 +38,10 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
   - A path that is not among the run's changes gets 404 with `"<path>" is not among run <id>'s changes`.
   - The run's codebase, branch and base commit are read with `show` (WB-24), so any run the factory holds is found.
 - **WB-6. Unknown requests.**
-  - A run id the factory does not hold gets 404 with `the factory holds no run <id>`: `show` refused it (exit 1, last
-    stderr line `factory: there is no run <id>`, FR-146). Any other failure of `show` is not a 404.
+  - A refusal is the factory's exit 1 with the refusal as the last non-blank stderr line (`uv run` may write lines
+    before it). `show`'s refusal of the run is a 404; `status`'s and `codebases`' refusal of a missing database is an
+    empty list (WB-32); any other failure is neither. A run id the factory does not hold gets 404 with
+    `the factory holds no run <id>`: `show` refused it (stderr line `factory: there is no run <id>`, FR-146).
   - Any other path gets 404 with `no such page`.
 - **WB-7. The workbench changes nothing.**
   - The workbench itself runs only the commands named in WB-3 to WB-5, WB-17 to WB-19, WB-24, WB-28 and WB-31, plus
@@ -124,7 +130,7 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
   | Method and path | Answer |
   |---|---|
   | GET `/` | the page |
-  | GET `/api/runs` | `{"runs":[{"id","codebase","branch","state","outcome"}]}` |
+  | GET `/api/runs` | `{"runs":[{"id","codebase","branch","state","outcome","waiting","stands"}]}` |
   | GET `/api/runs/<id>/files` | `{"tree": folder}`, where a folder is `{"name","folders":[folder],"files":[{"name","path","change"}]}`, and `change` is null for a codebase's file |
   | GET `/api/runs/<id>/file?path=` | `{"path","before","after"}` |
   | GET `/api/runs/<id>/story` | WB-25 |
@@ -147,6 +153,7 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     newest run. (Q720, operator, 2026-12-18.)
   - A request names a codebase by the query parameter `codebase`, exactly as listed.
   - Any other value, an absent one included, gets 404 `no codebase "<value>" among the factory's runs`.
+  - On a factory with no database, the list is empty (WB-32).
 - **WB-18. A codebase's files.**
   - They come from `git ls-tree -r --name-only -z HEAD`, run in the codebase. They are decoded as UTF-8 with
     `errors="replace"`.
@@ -188,6 +195,9 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     does not include that line.
   - A run's file names nothing on screen.
   - The operator's entry shows `(<path>, lines <first> to <last>)`, `(<path>, line <n>)` or `(<path>)` beside its text.
+  - The run list and the codebases are read again at least every 30 seconds, and nothing else is: a chosen run's
+    story, files and step are not reread. A refresh is skipped while the last one's reads are still out. A reply with
+    an error leaves either list as last drawn.
 
 ## A coordinator that ends (features/a-coordinator-that-ends.feature)
 
@@ -303,7 +313,8 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
 - **WB-31. A codebase's runs.**
   - `GET /api/codebases/runs?codebase=<path>` runs exactly
     `uv run --project <clone> python -m factory status --target <path> --json --read-only`, once per request. It gives
-    `{"codebase": <path>, "runs": [{"id","codebase","branch","state","outcome","asked","date"}]}`: every run the
+    `{"codebase": <path>, "runs": [{"id","codebase","branch","state","outcome","waiting","stands","asked","date"}]}`:
+    every run the
     factory holds on that codebase, newest first by `id`. `asked` is the run's whole request. `date` is the UTC day of
     its `created_at`, as `YYYY-MM-DD`.
   - A `codebase` that is absent, empty or not an absolute path gets 404
@@ -312,5 +323,16 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     not be relaxed. A codebase the factory holds no run on gets the same 404.
   - The token is checked first (WB-2).
   - The page: each codebase in the left column (WB-17) has a Runs link. Choosing it shows that codebase's runs in the
-    main area, each with its number, the first line of what it was asked, its outcome or state as the run list shows
-    it, and its date. Choosing a run opens it as the run list does (WB-26).
+    main area, each with its number, the first line of what it was asked, its badge as the run list shows it (WB-3),
+    and its date. Choosing a run opens it as the run list does (WB-26).
+
+## A first look (features/a-first-look.feature)
+
+- **WB-32. A factory with no runs yet.**
+  - When `status` or `codebases` refuses because the factory has no database (exit 1, last non-blank stderr line
+    `factory: there is no factory database in <home> to read`, FR-146), the workbench reads it as no runs and no
+    codebases.
+  - `/api/runs` and `/api/codebases` then answer 200 with empty lists. A codebase's runs, files or file get their 404s
+    (WB-31, WB-17). The factory is not changed.
+  - With no runs, the run list says `The factory has no runs yet. Ask the coordinator to start one.` A reply with an
+    error never reads as no runs.

@@ -2,6 +2,38 @@
 
 ## Unreleased
 
+- **A first look: an empty factory, runs appearing, and what a waiting run waits for (WB-3, WB-6, WB-17, WB-21,
+  WB-31, WB-32).** Three things the operator meets in the browser on a fresh install.
+  - **An empty factory opens cleanly.** A factory that has never run has no database, and `status` and `codebases`
+    refuse to read it (FR-146). The workbench reads that refusal as no runs and no codebases: `/api/runs` and
+    `/api/codebases` answer 200 with empty lists, and the run list says `The factory has no runs yet. Ask the
+    coordinator to start one.` Any other failure is still a server error. The factory is not changed. A codebase's
+    runs, files and file keep their 404s (WB-32).
+  - **A run the coordinator starts appears without a reload.** The run list and the codebases are read again every
+    10 seconds, so a new run shows within 30 (WB-21). Nothing else is read again: a chosen run's story, files and step
+    stay as they are. A refresh is skipped while the last one's reads are still out, and a reply with an error leaves
+    either list as it was drawn.
+  - **A waiting run's badge says what it waits for.** Each run in `/api/runs` and a codebase's runs gives `waiting`
+    and `stands`. A run waiting for answers, agreement or approval reads "waiting for answers", "waiting for agreement"
+    or "waiting for approval"; a paused dialogue reads "paused". Any other run keeps its outcome or state (WB-3).
+  - Where it lives: `_refusal`, `_is_no_database` and `Factory._listing` in `workbench/factory.py` (WB-6's refusal
+    matching now lives there, in one place); `Run.stands` in `workbench/factory.py`; `_run_json` in `workbench/web.py`;
+    `runBadge`, `showRuns`, `showCodebases` and `refreshLists` in `workbench/page.html`. The specification's WB-3, WB-6,
+    WB-16, WB-17, WB-21 and WB-31 are amended, and WB-32 is new under "A first look".
+  - To see it: `pytest tests/workbench/test_a_first_look.py tests/workbench/test_runs.py`.
+  - Measured by the run's tests, after the build (attempt 2): `1365 passed, 67 skipped, 5 deselected, 1 warning in
+    355.43s (0:05:55)`. This run adds 238 lines of tests, within the budget of 300, and removes or rewrites 6; no test
+    file is deleted. Smells: none recorded. Coverage is not measured on this codebase.
+  - Not done here, and in `docs/backlog.md`:
+    - On a factory with no database, a run's story, files or step gets a server error rather than WB-6's 404, because
+      `show` gets the same refusal; the test fake hides this.
+    - `/api/costs` on a factory with no database is still a server error, so the Costs page does not say it has no
+      costs yet.
+    - The page refreshes the lists while its tab is hidden, and redraws both even when nothing changed.
+    - A non-JSON server error makes a refresh log an unhandled rejection each tick, because `ask` reads the reply as
+      JSON whatever its status.
+    - `storyBadge` still says "waiting" where the run list says what the run waits for.
+
 - **A codebase's runs (WB-31).** Each codebase in the left column has a Runs link. It lists every run the factory holds
   on that codebase, newest first, each with its number, the first line of what it was asked, its outcome or state, and
   the UTC day it began. Choosing a run opens it as the run list does. The page reads
