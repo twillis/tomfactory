@@ -5,9 +5,9 @@ import pytest
 from story_records import run_record, step_record
 
 REFUSED = {"error": "refused"}
-NO_RUN_99 = {"error": "no run 99 among the factory's recent runs"}
+NO_RUN_99 = {"error": "the factory holds no run 99"}
 NO_SUCH_PAGE = {"error": "no such page"}
-NO_CODEBASE = 'no codebase "{}" among the factory\'s recent runs'
+NO_CODEBASE = 'no codebase "{}" among the factory\'s runs'
 NOT_COMMITTED = '"{}" is not among the codebase\'s files'
 FILES, FILE = "/api/codebases/files?codebase=", "/api/codebases/file?codebase="
 
@@ -38,7 +38,7 @@ FILES, FILE = "/api/codebases/files?codebase=", "/api/codebases/file?codebase="
     ("/api/runs/7/story", 403, REFUSED),
     ("/api/runs/7/story?token=S3CRET", 403, REFUSED),
     ("/api/runs/7/story?token=s3cret&token=s3cret", 403, REFUSED),
-    ("/api/runs/99/story?token=s3cret", 404, NO_RUN_99),  # FakeFactory holds no record 99: running show would raise
+    ("/api/runs/99/story?token=s3cret", 404, NO_RUN_99),  # the fake's show refuses 99 as the factory does: WB-6's 404
     ("/api/runs/seven/story?token=s3cret", 404, NO_SUCH_PAGE),
     ("/api/runs/7/story/plans?token=s3cret", 404, NO_SUCH_PAGE),
     ("/api/costs", 403, REFUSED),
@@ -55,6 +55,27 @@ def test_a_request_that_cannot_be_answered_is_refused_or_not_found(start, factor
     assert (reply.status, json.loads(reply.body)) == (status, body)
     if status == 403:
         assert factory.calls == []
+
+
+NO_RUN_ON = 'the factory holds no run on the codebase "{}"'
+CODEBASE_RUNS = "/api/codebases/runs?token=s3cret&codebase="
+
+
+@pytest.mark.parametrize(("target", "status", "body", "asked"), [
+    ("/api/codebases/runs?codebase=/work/app", 403, REFUSED, False),  # the token is checked first
+    ("/api/codebases/runs?token=s3cret", 404, {"error": NO_RUN_ON.format("")}, False),
+    (CODEBASE_RUNS, 404, {"error": NO_RUN_ON.format("")}, False),
+    (CODEBASE_RUNS + "work/app", 404, {"error": NO_RUN_ON.format("work/app")}, False),  # not an absolute path
+    (CODEBASE_RUNS + "--limit", 404, {"error": NO_RUN_ON.format("--limit")}, False),  # never passed on as an option
+    (CODEBASE_RUNS + "/nowhere", 404, {"error": NO_RUN_ON.format("/nowhere")}, True),
+])
+@pytest.mark.fr("WB-31")
+@pytest.mark.fr("WB-2")
+def test_a_codebase_s_runs_are_refused_without_the_token_and_not_found_without_an_absolute_held_path(
+        start, factory, target, status, body, asked):
+    reply = start("s3cret").answer(target)
+    assert (reply.status, json.loads(reply.body)) == (status, body)
+    assert bool(factory.calls) == asked
 
 
 MESSAGES = "/api/conversation/messages?token=s3cret"
@@ -113,7 +134,7 @@ STEP_70 = "/api/runs/7/steps/70?token=s3cret"
     ("GET", "/api/runs/7/steps/70", 403, REFUSED),
     ("GET", "/api/runs/7/steps/70?token=S3CRET", 403, REFUSED),
     ("GET", "/api/runs/7/steps/70?token=s3cret&token=s3cret", 403, REFUSED),
-    ("GET", "/api/runs/99/steps/70?token=s3cret", 404, NO_RUN_99),  # no record 99: running show would raise
+    ("GET", "/api/runs/99/steps/70?token=s3cret", 404, NO_RUN_99),  # the fake's show refuses 99 as the factory does
     ("GET", "/api/runs/seven/steps/70?token=s3cret", 404, NO_SUCH_PAGE),
     ("GET", "/api/runs/7/steps/seventy?token=s3cret", 404, NO_SUCH_PAGE),
     ("GET", "/api/runs/7/steps?token=s3cret", 404, NO_SUCH_PAGE),

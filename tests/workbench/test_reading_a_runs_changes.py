@@ -43,7 +43,8 @@ def _started(ctx, start, token):
 @given("the factory also has run 6, which ended accepted")
 def _run_6(factory, tmp_path):
     factory.runs.insert(0, {"id": 6, "target": str(tmp_path / "other"), "branch": "factory/6-older",
-                            "base_commit": "0" * 40, "state": "done", "outcome": "accepted"})
+                            "base_commit": "0" * 40, "state": "done", "outcome": "accepted",
+                            "request": "An older change.", "created_at": "2026-12-16T09:00:00Z"})
 
 
 @given("run 7's branch has been deleted from the codebase")
@@ -169,6 +170,7 @@ def _codebase_unchanged(ctx, codebase):
 @then("the factory's records are as they were")
 def _factory_only_read(ctx, factory, tmp_path):
     clone = str(tmp_path / "factory")
-    status_command = ["uv", "run", "--project", clone, "python", "-m", "factory", "status", "--json", "--read-only"]
-    assert factory.calls and all(call == status_command for call in factory.calls)
+    uv_run = ["uv", "run", "--project", clone, "python", "-m", "factory"]
+    reads = [[*uv_run, "status", "--json", "--read-only"], [*uv_run, "show", "7", "--json", "--read-only"]]
+    assert factory.calls and all(call in reads for call in factory.calls)
     assert snapshot(tmp_path / "factory") == ctx["factory_snapshot"]

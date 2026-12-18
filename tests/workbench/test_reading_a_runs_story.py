@@ -145,8 +145,9 @@ def _shows_waiting(ctx):
 
 @then("it is not found, and nothing about any run is in the reply")
 def _not_found(ctx, factory):
-    assert (ctx["reply"].status, answered(ctx)) == (404, {"error": "no run 99 among the factory's recent runs"})
-    assert not [call for call in factory.calls if "show" in call]
+    assert (ctx["reply"].status, answered(ctx)) == (404, {"error": "the factory holds no run 99"})
+    [call] = factory.calls
+    assert call[call.index("show"):] == ["show", "99", "--json", "--read-only"]
 
 
 @then("it is refused, and nothing about the factory's runs is in the reply")
