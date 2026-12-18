@@ -40,7 +40,7 @@ def open_workbench(words) -> int:
     """Hand the terminal to the workbench for this clone, its page opened in the browser (FR-188)."""
     if shutil.which(WORKBENCH) is None:
         return refuse(f"the workbench is not installed: `{WORKBENCH}` is not on the PATH; "
-                      "install it from the workbench's own clone: uv tool install --editable .")
+                      "it is installed with tomfactory, from its clone: uv tool install --editable .")
     command_line = [WORKBENCH, "serve", "--factory", str(config.CLONE), "--open", *words]
     os.execvp(WORKBENCH, command_line)     # does not return
     return 0

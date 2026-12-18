@@ -4,6 +4,22 @@
 
 ### Added
 
+- **The workbench joined this codebase (by hand, 2026-12-18, the operator's choices).** The operator's page for
+  reviewing runs, built by the factory in its own repository on 2026-12-16 and 17, now lives here: its code in
+  `workbench/`, its tests in `tests/workbench/`, its Gherkin scenarios in `features/` (hand-built), its specification
+  and rulings in `specs/workbench/`, its run records in `docs/runs/`, its README in `docs/workbench.md` and its own
+  changelog until today in `docs/workbench-changelog.md`. One `uv tool install --editable .` installs both commands,
+  `tomfactory` and `tomfactory-workbench`; `tomfactory --web` opens it as before (FR-188, amended).
+  - It came over as one commit; the old repository is kept unchanged as the archive of its 85 step commits.
+  - Its requirements are renamed WB-1 to WB-30, so they cannot be mistaken for the factory's FR-n; its run records
+    from before today still say FR-n, as written.
+  - It still reads the factory only through its `--json --read-only` commands, and the factory imports none of it.
+  - Constitution S8 holds for it too: each plain test carries its WB marker, and each scenario's marker comes from one
+    table in `tests/workbench/conftest.py`, so the operator's feature files stay as written. The whole suite refuses a
+    WB requirement no test names, as it does an FR.
+  - Its backlog is merged into `docs/backlog.md` under "The workbench", with the operator's new idea of 2026-12-18:
+    review why a run leaves so many commits.
+
 - **`factory costs`: what every run cost, for other programs (FR-189).** One line per run that has at least one priced
   step, newest first: its id, target, kind, state, outcome and times; its cost by phase (design, tests and build,
   review and docs) and in total; its newest `change_size` (code, tests, docs and other, each with lines added, lines

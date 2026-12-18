@@ -52,11 +52,13 @@ ROOT =pathlib.Path(__file__).resolve().parent.parent
 
 
 def requirements() -> set[str]:
-    """Every functional requirement, across every feature's specification. They share one numbering."""
+    """Every functional requirement, across every feature's specification, which share one numbering (FR-nnn); and
+    the workbench's, in its own (WB-n, specs/workbench/specification.md, since it joined on 2026-12-18)."""
     found = set()
     for spec in (ROOT / "specs").glob("*/spec.md"):
         found |= set(re.findall(r"^- \*\*(FR-\d{3})\*\*:", spec.read_text(), re.M))
-    return found
+    workbench = (ROOT / "specs" / "workbench" / "specification.md").read_text()
+    return found | set(re.findall(r"^- \*\*(WB-\d+)\.", workbench, re.M))
 
 
 @pytest.hookimpl(tryfirst=True)         # before -m and -k deselect anything
@@ -69,7 +71,7 @@ def pytest_collection_modifyitems(config, items):
     unmarked = [item.nodeid for item in items if item.get_closest_marker("fr") is None]
     if unmarked:
         raise pytest.UsageError(
-            "every test must carry @pytest.mark.fr(\"FR-nnn\"); unmarked:\n  " + "\n  ".join(unmarked))
+            "every test must carry @pytest.mark.fr(\"FR-nnn\") (or \"WB-n\"); unmarked:\n  " + "\n  ".join(unmarked))
     whole = all(pathlib.Path(arg).resolve() in (ROOT, ROOT / "tests") for arg in config.args)
     named = {marker.args[0] for item in items for marker in item.iter_markers("fr")}
     missing = sorted(requirements() - named)

@@ -291,3 +291,27 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
 
 - **Suggestion** — `factory/checks.py` (hand-built) `_judged_break`: a test skipped under its break counts as caught, because `_cases` treats a skip as not held; count a skip as unproven instead. (FR-107: the smell should not be flattered.)
   **Done** by hand on `hand/survivors-send-back`, at the operator's "A" (2026-12-18): a survivor goes to `strengthen_tests` once, a weak Then step in converge too (`weak_then`), and a skip proves nothing.
+
+## The workbench's, before it joined this codebase (2026-12-18)
+
+Entries moved from `docs/backlog.md`, each with the run that answered it.
+
+- Warning: `workbench/web.py` `_files` sends `dataclasses.asdict(folder)`, so `review.Folder`/`TreeFile` field names (and `Change` being a `StrEnum`) are the API; build the tree's JSON explicitly in `web.py`, as `_runs` does. (Answered by 20261217-031611-talking-to-the-coordinator.)
+- Suggestion: write the JSON API (routes, keys, error shape) into `requirements/specification.md`; today it lives only in `web.py` and `page.html`, and a second client is planned. (Answered by 20261217-031611-talking-to-the-coordinator: WB-16.)
+- Suggestion: when the codebase-reading slice comes, lift `folder_tree` out of `workbench/review.py` into its own module keyed by path, so the run's tree and the codebase's tree share one builder and one JSON shape. (Answered by 20261217-110559-reading-the-codebase: `workbench/tree.py`.)
+- When the coordinator ends before its reply's `result` (a crash or a kill), the conversation stays "still replying" until the workbench restarts; say so on the page and let the next message start a coordinator again. (Answered by 20261217-110559-reading-the-codebase: WB-22.)
+- Suggestion: `workbench/page.html` `drawEntry` draws any unknown `kind` as a reply; name `case "reply"` and skip unknown kinds, so a new entry kind (tool results, coordinator errors) does not show as `undefined`. (Answered by 20261217-110559-reading-the-codebase.)
+- Rendering a plan's markdown as markdown, safely, rather than as text. (Answered by 20261217-125438-styling: marked, cleaned by DOMPurify into DOM nodes, with a Source toggle.)
+- Suggestion: `workbench/page.html` `#message button` hard-codes `color: #fff`, which is faint on the dark theme's `#60a5fa`; add an `--on-accent` colour to both themes. (Answered by 20261217-132224-viewer-palette: `--on-accent` in both themes.)
+- Showing when a run and each step started and ended. (Answered in part by 20261217-134603-run-details: the run's start and length; "Showing when each step started and ended" stays.)
+- Suggestion: `workbench/factory.py` `_story_from`, `_smells_found` and `_waiting_from` hold WB-25's rules (newest first, which checks are smells, the words' fallback) while `story.py` holds the rest; keep factory.py to translating keys and move the rules into `story.py`. (Answered in part by 20261217-134603-run-details: the smell rule is `Step.smells`; newest-first and the waiting words' fallback stay.)
+- Suggestion: `workbench/page.html` shows a run's length with `duration` ("3m 05s") but a step's with `stepSeconds` ("30.0", no unit), in the table and the Step tab's Took; use `duration` for both. (Answered by 20261217-143449-polish: `stepDuration` calls `duration`.)
+- Suggestion: `workbench/page.html` formats a cost as `$${x.toFixed(2)}` in both `stepCost` and `drawEntry`'s reply; give WB-15's money format one `dollars(amount)` helper. (Answered by 20261217-163221-costs-page: `dollars`.)
+
+## Closed by hand, 2026-12-18 (the workbench joins)
+
+- ~~**Future, not now**~~ **Done** — "somehow merge the workbench and factory into one so it can be installed as one." Today they
+  are two codebases joined by `tomfactory --web` and the factory's read-only commands (`status`, `show`, `costs`).
+  **Done** by hand on `hand/workbench-in`, at the operator's "a" four times (2026-12-18): one commit, the old
+  repository kept as the archive; its requirements renamed WB-n; the workbench still reads the factory through its
+  `--json --read-only` commands; one `uv tool install --editable .` installs both commands.

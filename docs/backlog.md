@@ -138,3 +138,81 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Suggestion** — `tests/test_narrow_red.py` `test_the_prompts_share_one_term_for_a_guard`: move it, with `GUARD`, to `tests/test_what_agents_are_told.py`, where the parametrised prompt-wording pins live, so prompt wording is pinned in one file and `test_narrow_red.py` tests only red. (S9: each behaviour tested at the level where it lives.)
 - **Suggestion** — `prompts/dialogue_planner.md` and `prompts/plan.md`: the rules under "What every plan says, and does not" are written twice and were both edited again this run; move them into one `prompts/fragments/planning.md` that `factory/driver.py` (hand-built) attaches to both. (S9: one home.)
 - **Suggestion** — `docs/suggestions.md:378`: the OPEN item on the plan check and red disagreeing over passing tests is answered by FR-176 and this run; mark it answered, naming this run. (Docs match the code.)
+
+## The workbench (joined this codebase 2026-12-18; its requirements are WB-n in `specs/workbench/`)
+
+### From the operator, 2026-12-17 (the next challenge, not yet asked for)
+
+- **Challenge** — comprehension without overwhelm. His words: "making it so the human can navigate and comprehend
+  the massive amount of data that they would deal in comprehending a code base and the runs on it. And at the same
+  time not be overwhelmed by it." The workbench now shows nearly everything the factory records (story, stages,
+  checks, every agent's prompt and reply, diffs, costs); the open question is what to show first, what to fold, and
+  how to get from a question to the few things that answer it. Start from the problem with him, not a feature list.
+
+- **Idea** (the operator, 2026-12-18, while deciding how the workbench's history would join this codebase): review
+  why a run leaves so many commits. His words: "i would also like to review why so many commits at some point. seems
+  more noisy than i would like at least as far as comprehension". A run commits once per writing step (FR-103), about
+  six commits and a merge; the workbench's 12 runs left 85 commits in two days. One direction to weigh with him: a run
+  merges as one commit on main, its step commits kept on its branch or in its run record. Start from the problem.
+
+### Tidies
+
+- Choosing runs older than the factory's default 10 (`--limit`).
+- A clear reply when the factory command or git fails, or when `--factory` is not a clone.
+- Showing binary files as such rather than as replaced text.
+- Showing renames as renames rather than as deleted plus added.
+- Suggestion: `workbench/review.py` builds `Codebase(run.codebase)` itself; give `Review` a codebase-opening callable, as `Factory` takes `run_command`, so git sits behind a seam like the factory does.
+- Suggestion: `workbench/review.py` reruns the factory's `uv run` status command and the whole diff on every request, file clicks included; read them once per run choice (or cache briefly) when latency shows.
+- A run id of non-ASCII digits (such as `²`) passes `isdigit()` in `web.py` but fails `int()`, so the request crashes
+  instead of getting the 404 for no such page (run 245's review; untested edge).
+- A clear reply when `claude` is not on the PATH or `<clone>/orchestrator/factory.md` is missing; today it gives a server error.
+- Showing a `result` whose subtype is not `success` as the coordinator's error; today it ends the reply like any other.
+- Starting a new conversation from the page; `conversation.json` grows without bound.
+- Showing tool results that succeeded; only errors are shown today.
+- Warning: `workbench/conversation.py` reads `home.load()` only at construction, so a workbench started before another one's conversation overwrites it (and may begin a new session) once it takes the lock; reload the kept conversation in `_start_coordinator` after `claim_coordinator()` succeeds.
+- Warning: `workbench/coordinator.py` `events_from`/`_read` raise on an unexpected block inside a matched line (a non-dict block, a `tool_use` without `name`), and so does a failing `on_event`; the reader thread then dies quietly and the conversation stays "still replying"; match the blocks by pattern too and keep the reader alive per line.
+- Warning: `workbench/conversation.py` builds the entry dicts that are at once the stored `conversation.json` format, the WB-14 JSON and the SSE event kinds; give entries their own types there, serialise them in `home.py` (with a format version) and in `web.py`, so neither contract moves with the other.
+- A message sent in the moment the coordinator is ending reaches a program that will not answer it (an `ended` entry follows), or gets a server error if the pipe is already closed.
+- A coordinator that ends on the very first message, before Claude Code has kept its session, is resumed with `--resume`, which may fail; the factory's coordinator command is then never sent again.
+- In `on_screen.lines`, JSON `true` passes as the integer 1 (`workbench/web.py` `_on_screen`).
+- Naming a run's file, and which side of it, on screen when asking the coordinator about a diff.
+- A codebase with no commits, a path that is not UTF-8, or a submodule entry makes git fail, so the server errors (see "A clear reply when the factory command or git fails").
+- Warning: `workbench/reading.py` and `workbench/review.py` each look a name up in `factory.recent_runs()` and build `Codebase(...)` themselves, so git is now opened in two layers; give both one codebase-opening seam (the `Review` suggestion above, widened) before a third reader comes.
+- Suggestion: `tests/workbench/test_reading_the_codebase.py` imports `ask`, `answered`, `shown_paths` and `snapshot` from the test module `test_reading_a_runs_changes.py`; move them into a helper beside `tests/talking.py` so one scenario module's glue is not another's API.
+- Suggestion: `workbench/cli.py` still names the program `workbench` (`prog="workbench"`); name it `tomfactory-workbench` now that it is a command.
+- With `--open` and no browser to open, `webbrowser.open` returns False and nothing is said (`workbench/cli.py` `main`); say that the page could not be opened (the address is printed either way).
+- Suggestion: `workbench/cli.py` `main` spells the page's address (`/?token=`) while `workbench/web.py` `_has_token` owns the query name; let `web.py` build the address so the token's name lives in one layer.
+- Suggestion: `tests/workbench/test_starting.py` and `tests/workbench/test_starting_the_workbench.py` each define the same fake `make_server` and assert the same printed line; move the fake and `PAGE` into one test helper and keep the printed-line check in one place.
+- A step whose `ended_at` is null in a run that has ended is shown as still going; say that it never finished.
+- `workbench/story.py` `Stories.story` repeats `Review._run`'s lookup among the recent runs; give `Factory` one `recent_run(id)` that both use.
+- A `factory show` record missing a key measured on 2026-12-17 gives a server error (see "A clear reply when the factory command or git fails").
+- Showing when each step started and ended.
+- Warning: `workbench/page.html` `showStory` shows its answer and resets `onScreen` whenever the slow `show` reply lands, so a file or codebase chosen meanwhile (or a second run) is hidden behind a stale story; draw it only if its run is still the one last chosen.
+- Suggestion: `workbench/factory.py` `_story_from` and `_waiting_from` hold WB-25's rules (plans newest first, the waiting words' fallback) while `story.py` holds the rest; keep factory.py to translating keys and move those rules into `story.py`.
+- Showing the factory clone's folder name in the page's header; no API reply gives the clone's path today (run 251 left it out, as its tidy allowed no JSON change).
+- A run in the run list shows its state as a 'still going' badge; telling a run that waits for the operator apart there needs `/api/runs` to say so (the story already does, from `waiting`).
+- `tests/workbench/test_story.py` `test_the_page_has_a_place_for_the_story_asks_for_it_and_draws_nothing_as_html` is named for WB-26's old 'everything as text'; since run 251 the story's markdown is rendered through DOMPurify, so rename it to what it checks (no `innerHTML` in the page).
+- Subresource integrity (`integrity` hashes) for the scripts the page loads from the CDN: Monaco's loader, marked and DOMPurify.
+- Warning: `workbench/page.html` `aboutFromBranch` parses the factory's branch naming (`factory/YYYYMMDD-HHMMSS-name`) in the page; have `/api/runs` give each run's `about` (and its codebase's `name`), built in `story.py`/`factory.py`, so a change to the factory's branch names touches one Python function, not the client.
+- Warning: `workbench/page.html` `drawPlans` decides which plan version was built from (`approved` or `agreed`, else newest), a story rule in the client; have the story JSON mark the built version (in `story.py`) and let the page only open it.
+- Suggestion: `workbench/page.html` `storyBadge` repeats `runBadge`'s outcome-or-state choice; after its `waiting` check let it return `runBadge(story.run)`.
+- Suggestion: `workbench/page.html` `currentOnScreen` reads `#code`'s `hidden` to tell rendered from source; keep the codebase file's view in a variable set by `showCodebaseFileView` and its toggle, so a later pane change cannot alter what is sent as on screen.
+- Warning: `workbench/page.html` `renderMarkdown` uses DOMPurify's default configuration, which keeps `id`/`name` attributes and `<style>`/`<form>` elements, so a plan or `.md` file can capture `getElementById("entries")`, `"on-screen"` or `"message-error"` (the story precedes them) and restyle the page; pass `SANITIZE_NAMED_PROPS: true` and `FORBID_TAGS: ["style", "form", "input", "textarea", "button"]` there.
+- Warning: `workbench/page.html` needs the marked and DOMPurify tags to run before Monaco's AMD `loader.js`, and `renderMarkdown` silently falls back to source when either global is missing; keep the three CDN pins in one table beside `MONACO` and show a notice when markdown cannot be rendered, so a reordered tag or a library's next major without a UMD global is seen, and fixed in one place.
+- Suggestion: `workbench/page.html` gives the diff and read-only editors the same `readOnly`, `automaticLayout`, `minimap` and `wordWrap` options in two places; hold them in one `EDITOR_OPTIONS` beside `monacoTheme` so the next editor-wide change is one edit.
+- Suggestion: `workbench/page.html` sets the main area's state by hand in six places (`showOnly`'s panes and tab selection, then `#tabs`, `#tab-changes` and `#file-bar` in `chooseRun`, `showCodebaseFiles`, `showSides`, `showCodebaseFile` and `showCodebaseFileView`); give it one `showMainArea({ pane, tabs, changesOpen, fileBar })` fed by one record of what was last chosen, so the next pane (a run's `.md` rendered) is one edit and a late reply (the `showStory` warning above, and `showSides` too) can be dropped there.
+- Warning: `workbench/page.html` `monacoColours` passes the `:root` colours to Monaco unchecked and builds the selection as `${accent}33`, so a palette edit to `rgb()`, `oklch()`, `color-mix()` or 3-digit hex silently breaks the editor's theme; check each value against `#rrggbb` in `pageColour` and leave a key out (Monaco inherits it) when it does not match.
+- `workbench/page.html` `showStep` draws its answer whenever the `show` reply lands, like `showStory`; draw it only if its run and step are still the ones last chosen (see the `showStory` warning).
+- A failed check that is a smell shows twice in the steps table, as a failed check and as a Smell row; keep one.
+- A step's `produced` that is not a JSON object, or a prompt with `## ` in an indented code block, is shown as is or split there.
+- Each step chosen reruns the whole `show` (tens to hundreds of KB); keep the last run's record briefly if clicking through steps is slow.
+- Suggestion: `workbench/web.py` `_step_detail_json` repeats `_step_json`'s nine step fields by hand; build both from one `_step_facts_json(step)` so WB-25's and WB-27's step cannot drift when a field is added.
+- Suggestion: `workbench/page.html` tells a code step by `persona === null` in `stepFacts` and `drawProduced`; read the factory's `kind` in `factory.py` into a `Step` property and give it in WB-25/WB-27, so the factory giving a code step a persona changes one Python line.
+- Suggestion: `workbench/page.html` `GROUP_NAMES` holds the stage groups' words in the client while the plans' words (`SETTLED_IN_WORDS`) live in `story.py`; give stage groups their words in `story.py` too, so a second client does not repeat them.
+- A run in the costs table older than the factory's recent runs opens to WB-6's 404 in the story; goes with "Choosing runs older than the factory's default 10 (`--limit`)".
+- A run's date in the costs is its UTC day; show the operator's local day.
+- The costs do not show the factory's `other` lines or each part's file counts.
+- Sorting or filtering the costs table.
+- Warning: `workbench/web.py` `_run_cost_json` takes `created_at.date()`, which is the UTC day only because the factory writes a trailing `Z`; give `RunCost` a `day` property in `costs.py` that converts to UTC first, so WB-29's rule lives in the domain and survives an offset in the factory's timestamps.
+- Suggestion: the factory's three phase names are spelled in `factory.py`, `costs.py` (three fields), `web.py` and `page.html` (`COST_COLUMNS`, `costNumbers`); hold them as one ordered `phases` mapping on `RunCost` and give WB-29 a phases list, so a phase added or renamed by the factory is one edit in `factory.py`.
+- Suggestion: `workbench/page.html` writes `badge(outcome, OUTCOME_KINDS[outcome] ?? "neutral")` in `runBadge`, `storyBadge` and `drawCostRow`; give it one `outcomeBadge(outcome)` beside `badge`.
