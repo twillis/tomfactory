@@ -276,3 +276,9 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
   run 255's break check found it still passes with `snapshot()` opening `BEGIN IMMEDIATE` (a write lock) instead of
   `BEGIN`; make it fail then, e.g. a second connection that writes while a snapshot is open must not be blocked.
   **Closed** by run `20261218-114044-two-warnings`: split into `test_a_snapshot_sees_one_moment_and_takes_no_write_lock_read_only_or_not` (parametrised; the writable holder blocks `gw.update` under `BEGIN IMMEDIATE`) and `test_a_snapshot_and_a_transaction_join`.
+
+## Closed by hand, 2026-12-18
+
+- ~~**Warning**~~ **Done** — `factory/checks.py` (hand-built) `tests_caught_breaks`: take out its `try/except sandbox.Unavailable` and the comment "a smell is not guarded by the driver as a check is", leaving only `tried = [...]`; `driver._smells` now guards every smell, so the comment is false and the guard is a second home. (S9: one home.)
+  **Done** by hand after run 257's merge, at the operator's word ("Merge"): the guard and its comment are gone;
+  a smell whose sandbox is unavailable is now reported by `driver._smells` (FR-107).

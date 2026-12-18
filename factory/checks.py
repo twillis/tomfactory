@@ -715,11 +715,8 @@ def tests_caught_breaks(ctx) -> CheckResult:
         return CheckResult(False, "no break was proposed, so no new test was tried")
     code = [name for name in run_files(ctx.checkout) if not under(name, settings.test_paths)]
     since = time.time_ns()      # later than any break an earlier pass through `test` made (Q699, 2026-12-14)
-    try:
-        tried = [(entry, *_tried(ctx, entry, code, since, number))
-                 for number, entry in enumerate(proposed, start=1)]
-    except sandbox.Unavailable as refused:     # a smell is not guarded by the driver as a check is
-        return CheckResult(False, f"the breaks were not tried: the tests could not be contained: {refused}")
+    tried = [(entry, *_tried(ctx, entry, code, since, number))      # the driver guards a smell's sandbox (FR-107)
+             for number, entry in enumerate(proposed, start=1)]
     made = [entry["test"] for entry, how, _ in tried if how != "unproven"]     # a break that proved nothing tried none
     unbroken = _unnamed(needing, made) if needing is not None else []
     return _breaks_said(tried, unbroken, needing)

@@ -132,5 +132,4 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## From run 20261218-114044-two-warnings (smells guarded in the driver; the snapshot's write lock tested)
 
-- **Warning** (for the operator at merge) — `factory/checks.py` (hand-built) `tests_caught_breaks`: take out its `try/except sandbox.Unavailable` and the comment "a smell is not guarded by the driver as a check is", leaving only `tried = [...]`; `driver._smells` now guards every smell, so the comment is false and the guard is a second home. (S9: one home.)
 - **Suggestion** — `factory/driver.py` `_smells`: a smell that could not be contained is recorded as `passed=False` and emitted as "found", the same as a real finding; give `CheckResult` a way to say "not measured" so the run record, the events and a later rule that sends a `tests_caught_breaks` survivor back (the "To decide" above) do not count a missing sandbox as a finding. (FR-107: report what was measured.)
