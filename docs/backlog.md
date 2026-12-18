@@ -157,12 +157,11 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ### Tidies
 
-- Choosing runs older than the factory's default 10 (`--limit`).
 - A clear reply when the factory command or git fails, or when `--factory` is not a clone.
 - Showing binary files as such rather than as replaced text.
 - Showing renames as renames rather than as deleted plus added.
 - Suggestion: `workbench/review.py` builds `Codebase(run.codebase)` itself; give `Review` a codebase-opening callable, as `Factory` takes `run_command`, so git sits behind a seam like the factory does.
-- Suggestion: `workbench/review.py` reruns the factory's `uv run` status command and the whole diff on every request, file clicks included; read them once per run choice (or cache briefly) when latency shows.
+- Suggestion: `workbench/review.py` reruns the factory's whole `uv run` show command (tens to hundreds of KB, only to learn the run's codebase, branch and base commit) and the whole diff on every request, file clicks included; read them once per run choice (or cache briefly) when latency shows. Goes with "Each step chosen reruns the whole `show`".
 - A run id of non-ASCII digits (such as `²`) passes `isdigit()` in `web.py` but fails `int()`, so the request crashes
   instead of getting the 404 for no such page (run 245's review; untested edge).
 - A clear reply when `claude` is not on the PATH or `<clone>/orchestrator/factory.md` is missing; today it gives a server error.
@@ -177,14 +176,13 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - In `on_screen.lines`, JSON `true` passes as the integer 1 (`workbench/web.py` `_on_screen`).
 - Naming a run's file, and which side of it, on screen when asking the coordinator about a diff.
 - A codebase with no commits, a path that is not UTF-8, or a submodule entry makes git fail, so the server errors (see "A clear reply when the factory command or git fails").
-- Warning: `workbench/reading.py` and `workbench/review.py` each look a name up in `factory.recent_runs()` and build `Codebase(...)` themselves, so git is now opened in two layers; give both one codebase-opening seam (the `Review` suggestion above, widened) before a third reader comes.
+- Warning: `workbench/reading.py` and `workbench/review.py` each build `Codebase(...)` themselves, so git is now opened in two layers; give both one codebase-opening seam (the `Review` suggestion above, widened) before a third reader comes.
 - Suggestion: `tests/workbench/test_reading_the_codebase.py` imports `ask`, `answered`, `shown_paths` and `snapshot` from the test module `test_reading_a_runs_changes.py`; move them into a helper beside `tests/talking.py` so one scenario module's glue is not another's API.
 - Suggestion: `workbench/cli.py` still names the program `workbench` (`prog="workbench"`); name it `tomfactory-workbench` now that it is a command.
 - With `--open` and no browser to open, `webbrowser.open` returns False and nothing is said (`workbench/cli.py` `main`); say that the page could not be opened (the address is printed either way).
 - Suggestion: `workbench/cli.py` `main` spells the page's address (`/?token=`) while `workbench/web.py` `_has_token` owns the query name; let `web.py` build the address so the token's name lives in one layer.
 - Suggestion: `tests/workbench/test_starting.py` and `tests/workbench/test_starting_the_workbench.py` each define the same fake `make_server` and assert the same printed line; move the fake and `PAGE` into one test helper and keep the printed-line check in one place.
 - A step whose `ended_at` is null in a run that has ended is shown as still going; say that it never finished.
-- `workbench/story.py` `Stories.story` repeats `Review._run`'s lookup among the recent runs; give `Factory` one `recent_run(id)` that both use.
 - A `factory show` record missing a key measured on 2026-12-17 gives a server error (see "A clear reply when the factory command or git fails").
 - Showing when each step started and ended.
 - Warning: `workbench/page.html` `showStory` shows its answer and resets `onScreen` whenever the slow `show` reply lands, so a file or codebase chosen meanwhile (or a second run) is hidden behind a stale story; draw it only if its run is still the one last chosen.
@@ -209,10 +207,13 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - Suggestion: `workbench/web.py` `_step_detail_json` repeats `_step_json`'s nine step fields by hand; build both from one `_step_facts_json(step)` so WB-25's and WB-27's step cannot drift when a field is added.
 - Suggestion: `workbench/page.html` tells a code step by `persona === null` in `stepFacts` and `drawProduced`; read the factory's `kind` in `factory.py` into a `Step` property and give it in WB-25/WB-27, so the factory giving a code step a persona changes one Python line.
 - Suggestion: `workbench/page.html` `GROUP_NAMES` holds the stage groups' words in the client while the plans' words (`SETTLED_IN_WORDS`) live in `story.py`; give stage groups their words in `story.py` too, so a second client does not repeat them.
-- A run in the costs table older than the factory's recent runs opens to WB-6's 404 in the story; goes with "Choosing runs older than the factory's default 10 (`--limit`)".
 - A run's date in the costs is its UTC day; show the operator's local day.
 - The costs do not show the factory's `other` lines or each part's file counts.
 - Sorting or filtering the costs table.
-- Warning: `workbench/web.py` `_run_cost_json` takes `created_at.date()`, which is the UTC day only because the factory writes a trailing `Z`; give `RunCost` a `day` property in `costs.py` that converts to UTC first, so WB-29's rule lives in the domain and survives an offset in the factory's timestamps.
 - Suggestion: the factory's three phase names are spelled in `factory.py`, `costs.py` (three fields), `web.py` and `page.html` (`COST_COLUMNS`, `costNumbers`); hold them as one ordered `phases` mapping on `RunCost` and give WB-29 a phases list, so a phase added or renamed by the factory is one edit in `factory.py`.
 - Suggestion: `workbench/page.html` writes `badge(outcome, OUTCOME_KINDS[outcome] ?? "neutral")` in `runBadge`, `storyBadge` and `drawCostRow`; give it one `outcomeBadge(outcome)` beside `badge`.
+- A codebase's runs page with about 150 runs reads every run's steps through `status --target --json` (about 2 s by the 2026-12-18 measurements); if that is slow, give `--brief` each run's target, branch and `created_at` and read that instead.
+- Warning: `workbench/review.py` `codebase_runs` holds the absolute-path check that keeps a value such as `--limit` from reaching `status --target` as an option, while `workbench/factory.py` `status_command` builds the argv; have `status_command` pass `--target=<path>` as one word, so no later caller of `Factory.codebase_runs` can reopen it.
+- Suggestion: move `Review.codebase_runs` from `workbench/review.py` (a run's files and sides) into `workbench/reading.py` beside `_codebase`, so the reads keyed by a codebase, and their 404s, live in one class.
+- Suggestion: `factory/operations.py` `_runs` resolves `--target` again, so a path `factory codebases` gave back is missed once it crosses a symlink made since; match the stored target as given as well as resolved.
+- Suggestion: `workbench/web.py` `_costs` has `codebases =[` (a space lost in this run); restore it.

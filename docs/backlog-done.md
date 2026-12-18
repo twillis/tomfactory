@@ -315,3 +315,10 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
   **Done** by hand on `hand/workbench-in`, at the operator's "a" four times (2026-12-18): one commit, the old
   repository kept as the archive; its requirements renamed WB-n; the workbench still reads the factory through its
   `--json --read-only` commands; one `uv tool install --editable .` installs both commands.
+
+## Closed by run 20261218-160207-codebase-runs
+
+- Choosing runs older than the factory's default 10 (`--limit`). (Answered by 20261218-160207-codebase-runs: each codebase's Runs page lists every run on it (WB-31, FR-190), and any run opens by its id through `show`.)
+- `workbench/story.py` `Stories.story` repeats `Review._run`'s lookup among the recent runs; give `Factory` one `recent_run(id)` that both use. (Answered by 20261218-160207-codebase-runs: both use `Factory.run(id)`, through `show`; `_require_recent` is gone.)
+- A run in the costs table older than the factory's recent runs opens to WB-6's 404 in the story; goes with "Choosing runs older than the factory's default 10 (`--limit`)". (Answered by 20261218-160207-codebase-runs: WB-6 now refuses only a run the factory does not hold.)
+- Warning: `workbench/web.py` `_run_cost_json` takes `created_at.date()`, which is the UTC day only because the factory writes a trailing `Z`; give `RunCost` a `day` property in `costs.py` that converts to UTC first, so WB-29's rule lives in the domain and survives an offset in the factory's timestamps. (Answered by 20261218-160207-codebase-runs: `web.py` `_day_json` converts to UTC first and is the one home of a run's day for WB-29 and WB-31; the plan kept it in the web layer as formatting.)
