@@ -413,3 +413,14 @@ def test_an_answer_to_an_ended_run_resume_would_refuse_is_refused_before_anythin
     asked = open_store(home).query("questions", {"run_id": run.id})
     assert asked and all(q.answer is None for q in asked)        # the question or batch still waits
     assert launched == []
+
+
+@pytest.mark.fr("FR-093")
+def test_a_new_codebase_starts_on_the_sprint_cycle_with_its_scenarios_kept_for_the_operator(tmp_path, monkeypatch):
+    import tomllib
+    monkeypatch.setattr(operations.speckit, "install", lambda path: None)
+    plain = operations.init_target(tmp_path / "plain")
+    with_spec_kit = operations.init_target(tmp_path / "with-spec-kit", spec_kit=True)
+    assert tomllib.loads((plain / ".factory.toml").read_text())["cycle"] == "sprint"
+    assert tomllib.loads((plain / ".factory.toml").read_text())["hand_built"] == ["features/"]
+    assert tomllib.loads((with_spec_kit / ".factory.toml").read_text())["cycle"] == "auto"

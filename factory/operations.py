@@ -157,7 +157,7 @@ def get_run(run_id=None) -> dict:
 
 
 def init_target(path, spec_kit=False) -> pathlib.Path:
-    """Create a new target codebase: a git repository with the default settings committed.
+    """Create a new target codebase: a git repository with the default settings committed, on the sprint cycle.
 
     With `spec_kit`, spec kit is set up in it too, and the planner will write spec kit's
     own specification and plan documents there.
@@ -178,7 +178,9 @@ def init_target(path, spec_kit=False) -> pathlib.Path:
             speckit.install(path)
         except speckit.SpecKitError as problem:
             raise Refused(str(problem)) from None
-    (path / ".factory.toml").write_text(config.DEFAULT_FACTORY_TOML)
+    # A new codebase talks its requests through (the sprint cycle), unless spec kit was set up for it.
+    chosen = {"hand_built": config.NEW_CODEBASE_HAND_BUILT} | ({} if spec_kit else {"cycle": config.NEW_CODEBASE_CYCLE})
+    (path / ".factory.toml").write_text(config.factory_toml(**chosen))
     (path / ".gitignore").write_text(config.DEFAULT_GITIGNORE)
     (path / "README.md").write_text(f"# {path.name}\n\nBuilt by the factory, one request at a time.\n")
     git("add", "-A")

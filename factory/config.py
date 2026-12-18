@@ -110,11 +110,17 @@ def _toml(value) -> str:
     return json.dumps(list(value) if isinstance(value, tuple) else value)       # TOML reads these as JSON writes them
 
 
-DEFAULT_FACTORY_TOML = (
-    "# How the factory works on this codebase. Read from the commit a run starts at,\n"
-    "# never from a run's checkout, so an agent cannot change what \"passing\" means.\n"
-    + "".join(f"{f'{s.name} = {_toml(s.default)}':<31} # {s.metadata['says']}\n" for s in fields(TargetConfig)
-              if not s.metadata.get("unlisted")))
+def factory_toml(**chosen) -> str:
+    """The settings file of a codebase, from the defaults, with each of `chosen` in place of its default."""
+    return ("# How the factory works on this codebase. Read from the commit a run starts at,\n"
+            "# never from a run's checkout, so an agent cannot change what \"passing\" means.\n"
+            + "".join(f"{f'{s.name} = {_toml(chosen.get(s.name, s.default))}':<31} # {s.metadata['says']}\n"
+                      for s in fields(TargetConfig) if not s.metadata.get("unlisted")))
+
+
+DEFAULT_FACTORY_TOML = factory_toml()
+NEW_CODEBASE_CYCLE = "sprint"       # what init-target chooses for a new codebase (the operator's "A", 2026-12-18)
+NEW_CODEBASE_HAND_BUILT = ("features/",)    # its Gherkin scenarios: the operator's, no run's (2026-12-18)
 
 
 def home(create=True) -> pathlib.Path:

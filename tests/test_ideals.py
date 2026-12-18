@@ -3,7 +3,7 @@ import pytest
 
 from factory import cli, config, operations, records
 from factory.store import open_store
-from tests.conftest import BUILD, drive_with, git, PLAN, script
+from tests.conftest import BUILD, drive_with, git, make_target, PLAN, script
 from tests.fake_agent import FakeAgent
 
 IDEAL = "Well-defined layers with explicit interfaces between them."
@@ -78,7 +78,7 @@ def test_a_broken_ideal_can_never_be_accepted(cycle, home):
 @pytest.mark.fr("FR-021")
 def test_conflicts_the_plan_states_are_shown_to_the_operator(cycle, home, capsys, monkeypatch):
     conflicted = dict(PLAN, conflicts=["The request wants one file; the ideals want layers."])
-    target = operations.init_target(home.parent / "conflict-target")
+    target = make_target(home.parent / "conflict-target")
     drive_with(FakeAgent([{"envelope": conflicted}]))
     run = operations.request("One file please", target)
     assert operations.plan(run.id).conflicts == conflicted["conflicts"]

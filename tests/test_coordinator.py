@@ -139,7 +139,7 @@ def test_web_refuses_when_the_workbench_is_not_installed_and_starts_nothing(laun
 @pytest.mark.fr("FR-188")
 @pytest.mark.parametrize("says", ["tomfactory --web", "tomfactory-workbench", "installed with tomfactory"])
 def test_the_readme_says_how_to_open_the_workbench_and_that_it_is_installed_with_tomfactory(says):
-    assert says in flat(section(read("README.md"), "### The quickest way: `tomfactory`"))
+    assert says in flat(section(read("README.md"), "## Start"))
 
 
 # ---- the playbook and the README ----
@@ -168,5 +168,5 @@ def test_the_playbook_speaks_of_the_operator_not_he_him_or_his():
 
 @pytest.mark.fr("FR-186")
 @pytest.mark.parametrize("says", ["uv tool install --editable .", "tomfactory status", "operator.md"])
-def test_the_readme_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
-    assert says in flat(section(read("README.md"), "## Driving it from Claude Code"))
+def test_the_manual_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
+    assert says in flat(section(read("docs/manual.md"), "## Driving it from Claude Code"))

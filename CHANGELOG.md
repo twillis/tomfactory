@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Changed
+
+- **The README says how it works today, and starts with `tomfactory --web`.** It is now a short start: Linux only,
+  what to install, `tomfactory --web` from the folder your code lives in, and what happens in a run, in plain words.
+  Everything else (the commands, every step, the settings, how it is built and kept) moved, as it was, to
+  `docs/manual.md`, which the coordinator now reads for the commands. A new codebase starts on the sprint cycle
+  (FR-093 amended): `factory init-target` writes `cycle = "sprint"` unless spec kit is set up, and lists `features/`
+  in `hand_built`. Gherkin is the default: every change starts with its scenarios, drafted by the coordinator and
+  kept as the operator's (the playbook's "Acceptance scenarios").
+
 ### Fixed
 
 - **A test named in a sentence is found by its whole name (FR-176, FR-185).** Red's `already_true` and the breaks

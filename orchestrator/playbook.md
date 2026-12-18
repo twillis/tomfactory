@@ -189,10 +189,14 @@ check's points as written").
 
 ## Acceptance scenarios (Gherkin)
 
+- Every change starts with its scenarios: Gherkin is the default, on every codebase (the operator's word,
+  2026-12-18). A tidy or a spike adds no behaviour, so it has none.
 - A codebase's scenarios are its operator's executable specification, in `features/*.feature`, listed in its
-  `hand_built` so no run changes them; a run writes only their pytest-bdd glue under `tests/` (target_b's
-  RE5, 2026-12-03, the pilot).
-- Refine a change by writing its scenarios with the operator first, one question at a time; then measure each Then
+  `hand_built` so no run changes them (`factory init-target` lists `features/`); a run writes only their glue under
+  the tests, with the codebase's Gherkin runner (pytest-bdd for Python; for another language, the first run that
+  needs one asks for it). The pilot was target_b's RE5, 2026-12-03.
+- Draft the change's scenarios yourself from the operator's words, settle the routine ones, and bring the operator
+  the draft and only the calls that are theirs, one question at a time; then measure each Then
   against the running app before the request: a scenario that does not hold yet is either the change to build or a
   wording for the operator to fix (RE5's "240,000.00", where the app said "240000.00": the operator ruled the app
   changes).
