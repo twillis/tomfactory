@@ -131,6 +131,13 @@ def _not_waiting_badges(ctx):
     shown = runs_shown(ctx)
     assert (shown[5]["stands"], shown[6]["stands"]) == ("working", "accepted")
     assert (shown[5]["waiting"], shown[6]["waiting"]) == (None, None)
+    # the page's badge draws those words for a run not waiting: the outcome's badge and the still-going badge
+    drawn = [line.strip() for line in function_text(ctx["page"].body.decode(), "runBadge").splitlines()]
+    drawing = [line for line in drawn if "badge(" in line]
+    outcome = [line for line in drawing if "OUTCOME_KINDS[run.outcome]" in line]
+    going = [line for line in drawing if line.startswith("return badge(") and '"going"' in line]
+    assert outcome and going
+    assert all("badge(run.stands," in line for line in outcome + going), drawing
 
 
 @pytest.mark.fr("WB-21")
