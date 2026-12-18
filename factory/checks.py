@@ -580,11 +580,11 @@ def _run_alone(ctx, judge) -> CheckResult | None:
         return alone
     if alone.passed and (alone.failing or {}).get("count"):
         holding = _unnamed(_holding(ctx), _already_true(ctx))
-        if holding:      # FR-176: each new test fails, unless the test writer named it as pinning what is there
+        if holding:      # FR-176: each new test fails, unless the test writer named it as a guard
             return replace(alone, passed=False, note=(
                 "these new tests pass before anything was built, so they do not describe the change: "
-                + ", ".join(holding[:FAILING_KEPT]) + ". Make each fail before the build, or, where it pins behaviour "
-                "already there that the plan names, list it in already_true with why"))
+                + ", ".join(holding[:FAILING_KEPT]) + ". Make each fail before the build, or, where the plan marks "
+                "it as a guard on existing behaviour, list it in already_true with why"))
         return replace(alone, note="the run's test files, run alone, fail: " + ", ".join(paths))
     return None
 
@@ -644,8 +644,8 @@ def _known_before(ctx) -> set | None:
 
 
 def _already_true(ctx) -> list[str]:
-    """What the run's test writer named in `already_true`: new tests that pin behaviour already there, which
-    the plan names, and so pass before the build (FR-176). Each entry is a test's name, or a name and why. Every attempt's
+    """What the run's test writer named in `already_true`: new tests the plan marks as a guard on existing
+    behaviour, and so pass before the build (FR-176). Each entry is a test's name, or a name and why. Every attempt's
     names count: a test writer sent back names only what red named last, not what it named before (target_c run 214)."""
     if ctx.store is None or ctx.run is None:
         return []
