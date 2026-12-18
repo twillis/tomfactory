@@ -257,3 +257,20 @@ def test_the_prompts_share_one_term_for_a_guard(prompt, says, gone):
     assert [phrase for phrase in says if phrase not in told] == [], f"{prompt} does not say it"
     assert [phrase for phrase in gone if phrase in told] == [], f"{prompt} still says the old wording"
 
+
+
+VITEST = "tests/greeting.test.ts::any other method or path > POST / is refused with 404 'not found'"
+
+
+@pytest.mark.fr("FR-176", "FR-185")
+@pytest.mark.parametrize("entry, named", [
+    # A runner that names tests in sentences (Vitest, measured 2026-12-18): the whole name or id names the test.
+    ("any other method or path > POST / is refused with 404 'not found'", True),
+    (VITEST, True),
+    # Only the whole sentence: its first word, or another test's sentence, names nothing.
+    ("any", False),
+    ("any other method or path > GET /index.html is refused with 404 'not found'", False),
+])
+def test_a_test_named_in_a_sentence_is_named_by_the_whole_sentence(entry, named):
+    from factory.checks import _unnamed
+    assert (_unnamed([VITEST], [entry]) == []) is named

@@ -658,9 +658,12 @@ def _unnamed(holding, named) -> list[str]:
     """The holding tests no entry of `named` names: an entry names a test by its full id, as the report spells it or
     as pytest does (`tests/test_x.py::test_y`), its name, or its name without the parameters (so `test_x` names every
     `test_x[...]`). An entry with words after its name, "test_x[a], [b]" or "test_x (all 8 cases)", names it by its
-    first word without the parameters, so every case of that test (target_c run 213)."""
+    first word without the parameters, so every case of that test (target_c run 213). An entry that is the whole name
+    or id names it first, as a runner that names tests in sentences spells them (Vitest's "suite > it does x")."""
     def names(test, entry):
         name = test.rsplit("::", 1)[-1]
+        if entry.strip() in (test, name):
+            return True
         entry, *words = entry.strip().split(maxsplit=1)
         entry = entry.rstrip(",;").replace(".py::", "::").replace("/", ".")
         if words:
