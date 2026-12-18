@@ -127,17 +127,10 @@ class Stories:
         self.factory = factory
 
     def story(self, run_id: int) -> Story:
-        self._require_recent(run_id)
         return self.factory.run_story(run_id)
 
     def step(self, run_id: int, step_id: int) -> StepDetail:
-        self._require_recent(run_id)
         for detail in self.factory.step_details(run_id):
             if detail.step.id == step_id:
                 return detail
         raise NotFound(f"no step {step_id} among run {run_id}'s steps")
-
-    def _require_recent(self, run_id: int) -> None:
-        recent_ids = [run.id for run in self.factory.recent_runs()]
-        if run_id not in recent_ids:
-            raise NotFound(f"no run {run_id} among the factory's recent runs")

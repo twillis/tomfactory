@@ -201,7 +201,7 @@ def resolved_workflow(target, commit, run_kind="change") -> list:
 
 def workflow(target, run_kind="change") -> list:
     """The workflow a run on `target` would use now (`factory workflow`), each agent step showing the effort it starts at."""
-    target = pathlib.Path(target).resolve()
+    target = config.target_key(target)
     try:
         commit = workspace.head_of(target)
     except workspace.WorkspaceError as problem:
@@ -224,7 +224,7 @@ def request(text, target, attempts=3, run_kind="change", ref=None) -> dict:
     if ref is not None and not REF.fullmatch(ref):
         raise Refused(f"a ref is a short slug: lower-case letters, digits and hyphens, 1 to 48 of them, starting"
                       f" with a letter or digit (as sc-123 or 10a-sign-in); not {ref!r}")
-    target = pathlib.Path(target).resolve()
+    target = config.target_key(target)
     try:
         base = workspace.head_of(target)
         settings = config.read_target_config(target, base)
@@ -680,13 +680,24 @@ class Brief:
 
 
 BRIEF_WORDS = 20
+RECENT_RUNS = 10    # how many runs status gives when asked for neither a limit nor a codebase
 
 
-def brief(limit=10, read_only=False) -> list[Brief]:
-    """The most recent runs, newest first, each with what a board needs (`factory status --brief`)."""
+def _runs(store, limit, target):
+    """The runs newest first: the newest `limit`; with no limit, every one on `target`, or the newest RECENT_RUNS
+    when there is no target either (FR-190). Those on `target` are chosen in the query."""
+    if limit is None and target is None:
+        limit = RECENT_RUNS
+    where = None if target is None else {"target": str(config.target_key(target))}
+    return store.query("runs", where, order="-id", limit=limit)
+
+
+def brief(limit=None, read_only=False, target=None) -> list[Brief]:
+    """The runs newest first (the most recent `limit`, or every one on `target`), each with what a board needs
+    (`factory status --brief`)."""
     store = _reading(read_only)
     return [Brief(run.id, run.state, run.outcome, _first_words(run.request), run.current_step, stages(store, run))
-            for run in store.query("runs", order="-id", limit=limit)]
+            for run in _runs(store, limit, target)]
 
 
 def _first_words(text) -> str:
@@ -694,12 +705,22 @@ def _first_words(text) -> str:
     return " ".join(words[:BRIEF_WORDS]) + (" …" if len(words) > BRIEF_WORDS else "")
 
 
-def status(limit=10, read_only=False) -> list[RunView]:
-    """The most recent runs, newest first, each with its steps so far and its stages."""
+def status(limit=None, read_only=False, target=None) -> list[RunView]:
+    """The runs newest first (the most recent `limit`, or every one on `target`), each with its steps so far and its
+    stages."""
     store = _reading(read_only)
     return [RunView(run, [], store.query("steps", {"run_id": run.id}), [],
                     store.query("questions", {"run_id": run.id}), dialogue.waiting(store, run), stages(store, run))
-            for run in store.query("runs", order="-id", limit=limit)]
+            for run in _runs(store, limit, target)]
+
+
+def codebases(read_only=False) -> list[str]:
+    """Every codebase the factory holds a run on, once each, in the order of its newest run (`factory codebases`,
+    FR-191)."""
+    store = _reading(read_only)
+    newest_first = store.query("runs", order="-id", columns=["target"])
+    targets = [run.target for run in newest_first]
+    return list(dict.fromkeys(targets))    # the first appearance of each, so the order of its newest run
 
 
 def show(run_id=None, step=None, read_only=False) -> RunView:

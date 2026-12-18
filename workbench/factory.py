@@ -1,5 +1,5 @@
-"""The factory, as seen through its read-only status (WB-3), show (WB-24) and its costs (WB-28) commands and its
-coordinator command (WB-11)."""
+"""The factory, as seen through its read-only status (WB-3, WB-31), show (WB-24), codebases (WB-17) and costs (WB-28)
+commands and its coordinator command (WB-11)."""
 
 import json
 import subprocess
@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from workbench.costs import ChangeSize, Part, RunCost
+from workbench.errors import NotFound
 from workbench.story import Check, PlanVersion, Question, Stage, Step, StepDetail, Story, Waiting
 
 
@@ -19,6 +20,8 @@ class Run:
     base_commit: str
     state: str
     outcome: str | None
+    asked: str                      # the run's request
+    started_at: datetime | None     # its created_at
 
 
 def run_command(args: list[str]) -> str:
@@ -34,17 +37,34 @@ class Factory:
     def _uv_run(self) -> list[str]:
         return ["uv", "run", "--project", str(self.clone)]
 
-    def status_command(self) -> list[str]:
-        return [*self._uv_run(), "python", "-m", "factory", "status", "--json", "--read-only"]
+    def status_command(self, target: str | None = None) -> list[str]:
+        """The status command: the newest 10 runs (WB-3), or every run on `target` (WB-31)."""
+        if target is None:
+            return [*self._uv_run(), "python", "-m", "factory", "status", "--json", "--read-only"]
+        return [*self._uv_run(), "python", "-m", "factory", "status", "--target", target, "--json", "--read-only"]
 
     def show_command(self, run_id: int) -> list[str]:
         return [*self._uv_run(), "python", "-m", "factory", "show", str(run_id), "--json", "--read-only"]
 
+    def codebases_command(self) -> list[str]:
+        return [*self._uv_run(), "python", "-m", "factory", "codebases", "--json", "--read-only"]
+
     def recent_runs(self) -> list[Run]:
         """The factory's recent runs, newest (highest id) first."""
-        entries = json.loads(self.run_command(self.status_command()))
-        runs = [_run_from(entry["run"]) for entry in entries]
-        return sorted(runs, key=lambda run: run.id, reverse=True)
+        return _runs_from(self.run_command(self.status_command()))
+
+    def codebase_runs(self, codebase: str) -> list[Run]:
+        """Every run the factory holds on one codebase, newest (highest id) first (WB-31)."""
+        return _runs_from(self.run_command(self.status_command(codebase)))
+
+    def codebases(self) -> list[Path]:
+        """Every codebase the factory holds a run on, in the order of each one's newest run (WB-17)."""
+        paths = json.loads(self.run_command(self.codebases_command()))
+        return [Path(path) for path in paths]
+
+    def run(self, run_id: int) -> Run:
+        """Any run the factory holds, by its id; NotFound if it holds none (WB-6)."""
+        return _run_from(self._show(run_id)["run"])
 
     def costs_command(self) -> list[str]:
         return [*self._uv_run(), "python", "-m", "factory", "costs", "--json", "--read-only"]
@@ -64,7 +84,17 @@ class Factory:
         return tuple(_step_detail_from(step) for step in record["steps"])
 
     def _show(self, run_id: int) -> dict:
-        return json.loads(self.run_command(self.show_command(run_id)))
+        """The factory's whole record of one run. Only show's own refusal of this run is NotFound (WB-6, FR-146); any
+        other failure is raised as it was."""
+        try:
+            return json.loads(self.run_command(self.show_command(run_id)))
+        except subprocess.CalledProcessError as failure:
+            # The refusal is the last line: `uv run` may write a warning and build lines before it.
+            said = [line for line in (failure.stderr or "").splitlines() if line.strip()]
+            refusal = said[-1] if said else ""
+            if failure.returncode == 1 and refusal == f"factory: there is no run {run_id}":
+                raise NotFound(f"the factory holds no run {run_id}") from None
+            raise
 
     def coordinator_prompt(self, words: str) -> str:
         """The factory's coordinator command with the operator's words (WB-11), read from the clone."""
@@ -84,6 +114,13 @@ def _without_front_matter(text: str) -> str:
     return text
 
 
+def _runs_from(output: str) -> list[Run]:
+    """The runs in status's output, newest (highest id) first."""
+    entries = json.loads(output)
+    runs = [_run_from(entry["run"]) for entry in entries]
+    return sorted(runs, key=lambda run: run.id, reverse=True)
+
+
 def _run_from(run: dict) -> Run:
     return Run(
         id=run["id"],
@@ -92,6 +129,8 @@ def _run_from(run: dict) -> Run:
         base_commit=run["base_commit"],
         state=run["state"],
         outcome=run["outcome"],
+        asked=run["request"],
+        started_at=_moment(run["created_at"]),
     )
 
 

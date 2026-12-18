@@ -373,6 +373,9 @@ so. (SQLite may still keep its own `factory.db-shm` beside the database.)
 
 No step's prompt or what it produced is in it, so it does not grow with them; `factory status --json` has them all.
 `factory status --limit 30` gives the 30 most recent runs, in either form (10 by default).
+`factory status --target <path>` gives every run on that codebase, newest first (with `--limit`, only the newest of
+them), and `factory codebases` lists every codebase the factory holds a run on, by its newest run (FR-190, FR-191).
+Both take `--json` and `--read-only`.
 
 `factory show --json`, and each run in `factory status --json`, carries `stages`: the run's progress, for a reader
 such as the viewer to draw without a copy of the workflows (FR-145). It is the main path of the run's own workflow, left to
