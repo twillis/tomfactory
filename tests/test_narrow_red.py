@@ -194,7 +194,7 @@ PINNED = "import pytest\n\n\n@pytest.mark.parametrize('n', [1, 2])\ndef test_pin
     # One new test fails and another already holds: red names the one that holds and sends the tests back.
     (MIXED, [], False, "pass before anything was built, so they do not describe the change: "
                        "tests.test_new::test_new_already_holds"),
-    # The test writer named it as pinning behaviour already there, by name or as {test, why}: red passes.
+    # The test writer named it as a guard on existing behaviour, by name or as {test, why}: red passes.
     (MIXED, ["test_new_already_holds"], True, "fail"),
     (MIXED, [{"test": "test_new_already_holds", "why": "the plan pins it"}], True, "fail"),
     (MIXED, ["tests.test_new::test_new_already_holds"], True, "fail"),
