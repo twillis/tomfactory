@@ -76,6 +76,8 @@
   #views, #runs, #codebases { list-style: none; padding: 0; margin: 0 0 0.5rem; }
   #views li, #runs li, #codebases li { padding: 0.3rem 0.5rem; border-radius: 6px; cursor: pointer; }
   #views li:hover, #runs li:hover, #codebases li:hover, #tree .file:hover { background: var(--hover); }
+  #runs li.empty { cursor: default; color: var(--muted); }
+  #runs li.empty:hover { background: none; }
   #codebases li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .run-head { display: flex; align-items: center; gap: 0.4rem; }
   .run-number { font-weight: 600; }
@@ -336,10 +338,11 @@
     return `$${amount.toFixed(2)}`;
   }
 
-  // A run in the list has its outcome once it has one; until then it has its state, as still going.
+  // A run's badge says how it stands (WB-3): what it waits for, else its outcome, else its state, as still going.
   function runBadge(run) {
-    if (run.outcome !== null) return badge(run.outcome, OUTCOME_KINDS[run.outcome] ?? "neutral");
-    return badge(run.state, "going");
+    if (run.waiting !== null) return badge(run.stands, "waiting");
+    if (run.outcome !== null) return badge(run.stands, OUTCOME_KINDS[run.outcome] ?? "neutral");
+    return badge(run.stands, "going");
   }
 
   // ---- Markdown.
@@ -393,11 +396,15 @@
 
   // ---- Lists and files.
 
+  const NO_RUNS_YET = "The factory has no runs yet. Ask the coordinator to start one.";
+
   async function showRuns() {
     const list = document.getElementById("runs");
     const answer = await ask("/api/runs");
+    if (answer.error) return;
     list.replaceChildren();
-    for (const run of answer.runs || []) {
+    if (answer.runs.length === 0) list.append(element("li", NO_RUNS_YET, "empty"));
+    for (const run of answer.runs) {
       const head = element("div", undefined, "run-head");
       head.append(
         element("span", `#${run.id}`, "run-number"),
@@ -415,8 +422,9 @@
   async function showCodebases() {
     const list = document.getElementById("codebases");
     const answer = await ask("/api/codebases");
+    if (answer.error) return;
     list.replaceChildren();
-    for (const codebase of answer.codebases || []) {
+    for (const codebase of answer.codebases) {
       const runsLink = element("span", "Runs", "codebase-runs-link");
       runsLink.title = `Every run on ${codebase}`;
       runsLink.addEventListener("click", (event) => {
@@ -1296,14 +1304,29 @@
 
   // ---- Start-up.
 
+  // The run list and the codebases are read again every REFRESH_SECONDS, so a run the coordinator starts appears
+  // without a reload (WB-21). Nothing else is read again: a chosen run's story, files and step stay as they are.
+  // A tick is skipped while the last refresh's two reads are still out, so slow replies never pile up.
+  const REFRESH_SECONDS = 10;
+  let refreshing = false;
+  async function refreshLists() {
+    if (refreshing) return;
+    refreshing = true;
+    try {
+      await Promise.all([showRuns(), showCodebases()]);
+    } finally {
+      refreshing = false;
+    }
+  }
+  setInterval(refreshLists, REFRESH_SECONDS * 1000);
+
   document.getElementById("tab-story").addEventListener("click", () => showOnly("story"));
   document.getElementById("tab-changes").addEventListener("click", () => showOnly("diff"));
   document.getElementById("tab-step").addEventListener("click", () => showOnly("step"));
   document.getElementById("choose-costs").addEventListener("click", showCosts);
   document.getElementById("message").addEventListener("submit", sendMessage);
   listenToConversation();
-  showRuns();
-  showCodebases();
+  refreshLists();
 </script>
 </body>
 </html>

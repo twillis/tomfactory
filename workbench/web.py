@@ -184,7 +184,7 @@ class App:
 
 def _run_json(run: Run) -> dict:
     return {"id": run.id, "codebase": str(run.codebase), "branch": run.branch, "state": run.state,
-            "outcome": run.outcome}
+            "outcome": run.outcome, "waiting": _waiting_json(run.waiting), "stands": run.stands}
 
 
 def _folder_json(folder: Folder) -> dict:
