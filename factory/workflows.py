@@ -28,7 +28,8 @@ STEPS: list[Step] = [
          inputs=("request", "plan", "what_it_uses", "test_paths", "limits", "failure"),
          envelope={"summary": "text", "test_files": "list", "edge_cases": "list"}),
 
-    Step("red", "code", on_pass="build", checks=("tests_fail_first",), on_fail=Rework("write_tests"),
+    Step("red", "code", on_pass="build", checks=("tests_fail_first", "scenarios_bound"),
+         on_fail=Rework("write_tests"),
          commit_after=True),
 
     # The builder may not touch a test. One it finds no build can pass goes to the test writer (FR-097): once for
@@ -48,7 +49,7 @@ STEPS: list[Step] = [
          inputs=("request", "plan", "test_paths", "limits", "failure", "defective_tests", "failing_tests"),
          envelope={"summary": "text", "mended": "list"}),
 
-    Step("test", "code", on_pass="propose_breaks", checks=("tests_pass",), smells=("coverage_holds",),
+    Step("test", "code", on_pass="propose_breaks", checks=("tests_pass", "scenarios_pass"), smells=("coverage_holds",),
          on_fail=Rework("build"),
          commit_after=True),
 

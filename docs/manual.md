@@ -899,6 +899,22 @@ test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=tes
 test_report = "test-report.xml"     # and add it to .gitignore
 ```
 
+### The operator's scenarios: run, and passing
+
+The scenarios in a codebase's hand-built feature files are the operator's, and a run is done only when each one
+passes (FR-192). The factory reads which ran from the Cucumber JSON report the codebase's Gherkin runner writes
+(pytest-bdd: `--cucumberjson=<path>`; cucumber-js, cucumber-jvm, godog and behave write it too), never from test
+names. Red sends the tests back while a scenario has no test that runs it; the test step after the build sends the
+build back until every one passed, each step of it. A scenario tagged `@wip`, or in a feature tagged `@wip`, is
+written ahead of its run and is left out until that run takes the tag off. A codebase that names no
+`scenario_report` is not checked, and its record says so.
+
+```toml
+test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml --cucumberjson=scenarios.json"
+red_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml --cucumberjson=scenarios.json {paths}"
+scenario_report = "scenarios.json"     # and add it to .gitignore
+```
+
 A failed setup's whole output, standard error included, is in `.factory-logs/setup.log` in the checkout,
 which the agents read as they read the test report (FR-181).
 

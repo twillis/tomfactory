@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Added
+
+- **A run is done only when the operator's scenarios pass (FR-192).** Every scenario in a hand-built feature file
+  must be run by a test and pass: red sends the tests back while one has no test, and the test step after the build
+  sends the build back until each passes. It reads the Cucumber JSON report every Gherkin runner writes, named by
+  the new `scenario_report` setting, so it holds for any language. Scenarios tagged `@wip` are written ahead of
+  their run and left out until then. Before, a feature file with no glue was never collected, and a run could end
+  accepted with a scenario never run.
+  - Where it lives: `scenarios_bound` and `scenarios_pass` in `factory/checks.py`, on `red` and `test` in
+    `factory/workflows.py` (hand-built).
+
 ### Changed
 
 - **The README says how it works today, and starts with `tomfactory --web`.** It is now a short start: Linux only,

@@ -474,7 +474,8 @@ def _failing(ctx) -> dict | None:
 def _tests_judged(ctx, judge, argv=None) -> CheckResult:
     """Run the tests (or `argv`, run as they are), then let `judge(exit code)` say (passed, note). Output and
     containment are kept, and so is the coverage the run measured, if the codebase measures it (FR-110)."""
-    for report in (ctx.target_config.coverage_report, ctx.target_config.test_report):
+    settings = ctx.target_config
+    for report in (settings.coverage_report, settings.test_report, settings.scenario_report):
         if report:      # a report left by an earlier run must not pass for this one's
             (ctx.checkout.path / report).unlink(missing_ok=True)
     try:
@@ -531,7 +532,132 @@ def baseline(ctx) -> CheckResult:
     judged = _tests_judged(ctx, lambda code: (True, "no prior tests") if code == none else
                            (True, "") if code == 0 else (False, "the existing tests were already failing"))
     cases = _cases(ctx)
+    judged = replace(judged, scenarios=sorted(ran)) if (ran := _scenarios_run(ctx)) is not None else judged
     return replace(judged, known=sorted({_short(test) for test, _ in cases})) if cases is not None else judged
+
+
+# ---- the operator's scenarios (FR-192) ----
+# Each scenario in a hand-built feature file is the operator's, named "<feature file>: <title>". The codebase's
+# Gherkin runner writes a Cucumber JSON report (every runner can: pytest-bdd, cucumber-js, cucumber-jvm, godog,
+# behave), which names each scenario it ran, by its file and title, and how each step went. A scenario tagged @wip
+# is written ahead of its run, and is left out until that run takes the tag off.
+
+@register("scenarios_bound")
+def scenarios_bound(ctx) -> CheckResult:
+    """Every scenario of the operator's has a test that runs it (FR-192): the scenario report red's tests wrote, or
+    the baseline's, names it. A scenario no test binds is never run, so it could never stop a run."""
+    wanted, unread = _scenarios_wanted(ctx)
+    if unread:
+        return unread
+    ran = (_scenarios_run(ctx) or {}).keys() | set(_scenarios_before(ctx))
+    missing = [name for name in wanted if name not in ran]
+    if missing:
+        return CheckResult(False, "these scenarios of the operator's have no test that runs them: "
+                           + "; ".join(missing[:FAILING_KEPT]) + ". Bind each with the codebase's Gherkin runner, "
+                           "so its scenario report names it")
+    return CheckResult(True, f"each of the operator's {len(wanted)} scenarios has a test")
+
+
+@register("scenarios_pass")
+def scenarios_pass(ctx) -> CheckResult:
+    """Every scenario of the operator's ran with the whole suite and each of its steps passed (FR-192): the run is
+    done only when they pass. A skipped or undefined step is not a pass."""
+    wanted, unread = _scenarios_wanted(ctx)
+    if unread:
+        return unread
+    ran = _scenarios_run(ctx) or {}
+    wrong = [f"{name} ({'not run' if name not in ran else 'did not pass'})" for name in wanted if not ran.get(name)]
+    if wrong:
+        return CheckResult(False, "these scenarios of the operator's do not pass: " + "; ".join(wrong[:FAILING_KEPT]))
+    return CheckResult(True, f"each of the operator's {len(wanted)} scenarios passes")
+
+
+TAG_LATER = "@wip"      # a scenario written ahead of its run: left out until that run takes the tag off
+SCENARIO = re.compile(r"^\s*(?:Scenario(?: Outline| Template)?|Example):\s*(.+?)\s*$")
+
+
+def _scenarios_wanted(ctx) -> tuple[list[str], CheckResult | None]:
+    """The operator's scenarios a run must run, and, where it cannot tell which ran, the result saying so."""
+    wanted = _operator_scenarios(ctx)
+    if not wanted:
+        return wanted, CheckResult(True, "the codebase has no operator scenarios")
+    if not ctx.target_config.scenario_report:
+        return wanted, CheckResult(True, f"not checked: the codebase has {len(wanted)} operator scenarios and no"
+                                   " scenario_report setting to read which ran")
+    if _scenarios_run(ctx) is None:
+        return wanted, CheckResult(False, f"the tests wrote no scenario report at {ctx.target_config.scenario_report},"
+                                   " so which of the operator's scenarios ran cannot be read")
+    return wanted, None
+
+
+def _operator_scenarios(ctx) -> list[str]:
+    """The scenarios in the codebase's hand-built feature files, but those tagged @wip, as "<file>: <title>"."""
+    root = ctx.checkout.path
+    return list(dict.fromkeys(name for file in _feature_files(ctx) for name in
+                              _untagged(file, (root / file).read_text("utf-8", "replace"))))
+
+
+def _feature_files(ctx) -> list[str]:
+    """The codebase's hand-built feature files, from its root."""
+    root = ctx.checkout.path
+    return sorted({file.relative_to(root).as_posix() for entry in ctx.target_config.hand_built
+                   for file in ([root / entry] if entry.endswith(".feature") else (root / entry).rglob("*.feature"))
+                   if file.is_file()})
+
+
+def _untagged(path, text):
+    """Each scenario of one feature file not tagged @wip, itself or by its feature, as "<path>: <title>"."""
+    tags, of_feature = [], []
+    for line in text.splitlines():
+        words = line.strip()
+        if words.startswith("@"):
+            tags += words.split("#")[0].split()
+        elif words.startswith("Feature:"):
+            of_feature, tags = tags, []
+        elif match := SCENARIO.match(line):
+            if TAG_LATER not in of_feature + tags:
+                yield f"{path}: {match.group(1)}"
+            tags = []
+        elif words and not words.startswith("#"):
+            tags = []
+
+
+def _scenarios_run(ctx) -> dict[str, bool] | None:
+    """Each scenario the scenario report names, as "<file>: <title>", and whether every step of it passed (an
+    outline's examples each count); None where the codebase names no report, or it is missing or cannot be read."""
+    report = ctx.target_config.scenario_report
+    try:
+        features = json.loads((ctx.checkout.path / report).read_text()) if report else None
+    except (OSError, ValueError):
+        return None
+    if not isinstance(features, list):
+        return None
+    ran, files = {}, _feature_files(ctx)
+    for feature in features:
+        for element in feature.get("elements") or []:
+            if element.get("type", "scenario") != "scenario":
+                continue        # a Background is reported beside its scenarios
+            name = f"{_feature_file(ctx, feature.get('uri'), files)}: {element.get('name', '')}"
+            steps = element.get("steps") or []
+            passed = bool(steps) and all((step.get("result") or {}).get("status") == "passed" for step in steps)
+            ran[name] = ran.get(name, True) and passed
+    return ran
+
+
+def _feature_file(ctx, uri, files) -> str:
+    """A report's feature file, as one of `files` names it from the codebase's root, as runners spell it differently:
+    pytest-bdd from the test file (`tests/../features/x.feature`) or from its features folder (`x.feature`), others
+    from the root or in full. A path no file ends with is kept as it is."""
+    path = os.path.normpath(str(uri or "").removeprefix("file://"))
+    path = pathlib.Path(os.path.relpath(path, ctx.checkout.path) if os.path.isabs(path) else path).as_posix()
+    return next((file for file in files if file == path or file.endswith("/" + path)), path)
+
+
+def _scenarios_before(ctx) -> list[str]:
+    """The operator's scenarios the run's baseline report already ran, as `baseline` kept them."""
+    step = _latest_step(ctx, KNOWN_TESTS_FROM)
+    return next((check["scenarios"] for check in (step.checks if step else None) or []
+                 if check.get("scenarios") is not None), [])
 
 
 @register("tests_fail_first")

@@ -201,7 +201,11 @@ check's points as written").
   wording for the operator to fix (RE5's "240,000.00", where the app said "240000.00": the operator ruled the app
   changes).
 - Commit the scenarios before requesting the run. A feature file with no glue is not collected, so it does not fail
-  the baseline; the run's glue makes it fail at red and the build makes it pass.
+  the baseline; the run's glue makes it fail at red and the build makes it pass. The factory holds the run to them
+  (FR-192): red sends the tests back while a scenario has no test, and `test` sends the build back until every one
+  passes, read from the Cucumber report its `scenario_report` names (pytest-bdd: `--cucumberjson=<path>` on both
+  `test_command` and `red_command`). Scenarios written ahead of their run carry `@wip`, which leaves them out; the
+  request of the run that builds them says to take the tag off.
 - A scenario that already has glue is different: rewording it on main before its run makes main's baseline fail, and
   the run stops before it builds (target_c E8, run 212, 2026-12-04). Reword it in the run's request and change the
   feature file at merge, or mark its glue expected to fail (non-strict xfail) on main with the run named to remove it.

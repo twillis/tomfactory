@@ -27,7 +27,7 @@ NARROW = "python -m pytest -q -p no:cacheprovider --junitxml=red-report.xml {pat
 def red(tmp_path):
     """The red check over a fresh checkout: `committed` is the codebase as the run found it, `written` what the test
     writer left (None deletes a file), `settings` what its .factory.toml adds."""
-    def run(written, committed=None, settings=None, already_true=None, named_before=()):
+    def run(written, committed=None, settings=None, already_true=None, named_before=(), check="tests_fail_first"):
         codebase = {"tests/test_old.py": OLD, **(committed or {})}
         target = commit_files(operations.init_target(tmp_path / "target"), codebase)
         checkout = Workspace.create(target, tmp_path / "ws", "factory/1-red", git(target, "rev-parse", "HEAD"))
@@ -51,7 +51,9 @@ def red(tmp_path):
                                checkout=checkout, target_config=target_config, changed=set(), envelope=None,
                                before="", stderr_file=open(tmp_path / "stderr.txt", "w"),
                                on_child=lambda group: None, timeout=60, store=written_by)
-        return checks.get("tests_fail_first")(context)
+        if check != "tests_fail_first":     # a later check reads the reports its step's run of the tests left
+            checks.get("tests_pass" if check == "scenarios_pass" else "tests_fail_first")(context)
+        return checks.get(check)(context)
     return run
 
 
@@ -274,3 +276,53 @@ VITEST = "tests/greeting.test.ts::any other method or path > POST / is refused w
 def test_a_test_named_in_a_sentence_is_named_by_the_whole_sentence(entry, named):
     from factory.checks import _unnamed
     assert (_unnamed([VITEST], [entry]) == []) is named
+
+
+# ---- the operator's scenarios (FR-192) ----
+
+GREETING = ("Feature: Greeting\n  Scenario: The page says hello\n    Then it says hello\n\n"
+            "  {tag}\n  Scenario: The page says goodbye\n    Then it says goodbye\n")
+HELLO = "features/greeting.feature: The page says hello"
+GOODBYE = "features/greeting.feature: The page says goodbye"
+
+
+def glue(holds):
+    """A test that runs the hello scenario with pytest-bdd, its Then step holding or not."""
+    return ("from pytest_bdd import scenario, then\n\n\n"
+            "@scenario('../features/greeting.feature', 'The page says hello')\n"
+            f"def test_hello():\n    pass\n\n\n@then('it says hello')\ndef _():\n    assert {holds}\n")
+
+
+BDD = " -p pytest_bdd.plugin --cucumberjson=scenarios.json"     # the fake codebases load no plugin unasked
+REPORTED = {"test_command": STRICT["test_command"] + BDD,
+            "red_command": NARROW + BDD, "test_report": "red-report.xml",
+            "scenario_report": "scenarios.json", "hand_built": ("features/",)}
+
+
+@pytest.mark.fr("FR-192")
+@pytest.mark.parametrize("check, tag, committed, written, settings, passes, says", [
+    # Bound by the run's glue; goodbye, tagged @wip, is written ahead of its run and asks for nothing yet.
+    ("scenarios_bound", "@wip", {}, {"tests/test_new.py": glue(False)}, {}, True, "1 scenarios has a test"),
+    # No glue: the scenario is named, and the test writer is sent back to bind it.
+    ("scenarios_bound", "@wip", {}, {"tests/test_new.py": NEW_FAILS}, {}, False, HELLO),
+    # Without the tag, the scenario written ahead is the operator's now, and wants its test.
+    ("scenarios_bound", "", {}, {"tests/test_new.py": glue(False)}, {}, False, GOODBYE),
+    # Bound before the run: the baseline's report ran it, though red runs only the run's own files.
+    ("scenarios_bound", "@wip", {"tests/test_hello.py": glue(True)}, {"tests/test_new.py": NEW_FAILS}, {}, True,
+     "has a test"),
+    # pytest-bdd told to read features from their folder names the file from there (`greeting.feature`).
+    ("scenarios_bound", "@wip", {"pytest.ini": "[pytest]\nbdd_features_base_dir = features/\n"},
+     {"tests/test_new.py": glue(False).replace("../features/greeting.feature", "greeting.feature")}, {}, True,
+     "1 scenarios has a test"),
+    # A codebase that names no scenario report is not checked, and says so.
+    ("scenarios_bound", "@wip", {}, {"tests/test_new.py": NEW_FAILS}, {"scenario_report": ""}, True, "not checked"),
+    # With the whole suite at `test`: the run is done only when they pass.
+    ("scenarios_pass", "@wip", {}, {"tests/test_new.py": glue(True)}, {}, True, "1 scenarios passes"),
+    ("scenarios_pass", "@wip", {}, {"tests/test_new.py": glue(False)}, {}, False, HELLO + " (did not pass)"),
+    ("scenarios_pass", "@wip", {}, {"tests/test_new.py": NEW_PASSES}, {}, False, HELLO + " (not run)"),
+])
+def test_the_operators_scenarios_are_each_run_by_a_test_and_pass(red, check, tag, committed, written, settings, passes,
+                                                                  says):
+    result = red(written, committed={"features/greeting.feature": GREETING.format(tag=tag), **committed},
+                 settings={**REPORTED, **settings}, already_true=[], check=check)
+    assert result.passed is passes and says in result.note
