@@ -1,6 +1,6 @@
-# Run 258
+# Run 258: accepted
 
-*A change run, started 2026-12-18 13:47 UTC.*
+*A change run, started 2026-12-18 13:47 UTC, took 42m 43s, an estimated $2.83 of agent time.*
 
 ## The request
 
@@ -161,3 +161,277 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 ## Where it conflicts with them
 
 - The ask says 'in the prompts only', but constitution S8 requires the new test to name a requirement it covers, so the plan adds one sentence to FR-176 in the spec (not a hand-built file and not code); the constitution wins.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- All four prompts now carry the wording the request and plan asked for: both planner prompts require marking each test as new behaviour or a guard on existing behaviour and explain why that is not a prediction, the plan check blocks on a new-behaviour test that cannot fail and raises only unmarked guards, and the test writer's already_true names the tests the plan marks as a guard on existing behaviour.
+- The rule 'Do not predict which tests fail before the build' is kept in both planner prompts, and plan.md keeps its tail sentence.
+- The one parametrised test is the one the plan designed; all four rows failed before the build and pass after it, and all four breaks were caught.
+- No hand-built file and no code was changed; the one change outside the prompts and tests is the planned sentence in FR-176.
+- At merge, consider rewording FR-176's parenthesis ('the plan says pin behaviour already there') to the shared term and making its added sentence say the plan check blocks on a new-behaviour test that cannot fail; the plan left both as they are and the backlog records them.
+- At merge, consider rewording factory/checks.py:586-587 (hand-built) from 'that the plan names' to 'that the plan marks as a guard on existing behaviour'.
+- Smell: the FR-176 line in specs/001-near-loop-factory/spec.md is 1261 characters, over the 120-character limit.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- The new test holds the shared term in a module-level constant GUARD that the rows build their phrases from; this applies the architect's note 'hold the shared term in one module-level constant', which was not taken into the plan.
+- The module docstring of tests/test_narrow_red.py was extended to name FR-176's prompt wording; this applies the plan check's note about the docstring, which was not taken into the plan.
+- The architect added a backlog entry to move the planning rules shared by dialogue_planner.md and plan.md into one fragment; this applies the architect's note saying it would do so, which was not taken into the plan.
+- The architect added four further backlog entries (FR-176 wording, factory/checks.py's send-back wording, the test's placement, docs/suggestions.md:378); the plan said only that the architect closes none, which still holds.
+- The CHANGELOG entry carries more than the plan named ('Where it lives', 'To see it', 'Not done here', the measured test result); its headline and content match the plan.
+
+### Architect's warnings
+
+- In specs/001-near-loop-factory/spec.md FR-176, reword the parenthesis 'the new tests the plan says pin behaviour already there' to the new term, and make the added sentence say the plan check raises an unmarked guard as a point and blocks on a test marked new behaviour that cannot fail before the build; as written the spec carries two terms and omits the blocking rule.
+
+### Architect's suggestions
+
+- In factory/checks.py (hand-built) lines 586-587 and the _already_true docstring, change 'pins behaviour already there that the plan names' to 'that the plan marks as a guard on existing behaviour', so red and the test writer's prompt use one term (operator's edit).
+- Move test_the_prompts_share_one_term_for_a_guard and GUARD from tests/test_narrow_red.py to tests/test_what_agents_are_told.py, where the parametrised prompt-wording pins live (S9: tested once, at the level where it lives).
+- Move the shared rules under 'What every plan says, and does not' in prompts/dialogue_planner.md and prompts/plan.md into one prompts/fragments/planning.md that factory/driver.py (hand-built) attaches to both (S9: one home).
+- Mark the OPEN item at docs/suggestions.md:378 (plan check and red disagreeing over passing tests) answered by FR-176 and run 20261218-134743-guards-not-predictions.
+
+## What changed
+
+Added a 'Changed' entry to CHANGELOG.md (FR-176) saying the planner, the plan check and the test writer now share one term, 'guard on existing behaviour'. A planned test is marked new behaviour (fails before the build) or a guard on existing behaviour (passes before it), and the test writer's already_true names the guards. The plan check raises an unmarked guard as a point and still blocks on a new-behaviour test that cannot fail before the build. The rule against predicting failing tests stands. The entry records the factory's measured test result (1100 passed, 67 skipped, 5 deselected, 1 warning), the 24 added lines against the budget of 300, and the spec line at :400 that is over 120 characters. It notes two things left open: factory/checks.py (hand-built) lines 586-587 still say 'that the plan names', and FR-176's parenthesis in the spec still uses the old wording. No code, tests, prompts or spec were changed, and docs/backlog.md was not touched.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:400 (1261)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `1100 passed, 67 skipped, 5 deselected, 1 warning in 339.34s (0:05:39)`
+- Lines of tests this run added: 24; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 1; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:400 (1261)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+..............................FFFF                                       [100%]
+=================================== FAILURES ===================================
+___________ test_the_prompts_share_one_term_for_a_guard[the planner] ___________
+
+prompt = 'dialogue_planner.md'
+says = ('new behaviour or a guard on existing behaviour', 'not a prediction', 'Do not predict which tests fail before the build')
+gone = ()
+
+    @pytest.mark.fr("FR-176")
+    @pytest.mark.parametrize("prompt, says, gone", [
+        pytest.param("dialogue_planner.md", PLANNER_SAYS, (), id="the planner"),
+        pytest.param("plan.md", PLANNER_SAYS, (), id="the one-shot planner"),
+        pytest.param("dialogue_check.md",
+                     (f"has not marked it a {GUARD}", "marks new behaviour", "is still blocking",
+                      "Do not ask the plan to list which tests fail"),
+                     ("unless the plan names it as existing behaviour",), id="the plan check"),
+        pytest.param("write_tests.md", (f"the plan marks as a {GUARD}",),
+                     ("the plan says pins behaviour already there",), id="the test writer"),
+    ])
+    def test_the_prompts_share_one_term_for_a_guard(prompt, says, gone):
+        told = " ".join((config.PROMPTS_DIR / prompt).read_text().split())
+>       assert [phrase for phrase in says if phrase not in told] == [], f"{prompt} does not say it"
+E       AssertionError: dialogue_planner.md does not say it
+E       assert ['new behavio...a prediction'] == []
+E         
+E         Left contains 2 more items, first extra item: 'new behaviour or a guard on existing behaviour'
+E         Use -v to get more diff
+
+tests/test_narrow_red.py:257: AssertionError
+______ test_the_prompts_share_one_term_for_a_guard[the one-shot planner] _______
+
+prompt = 'plan.md'
+says = ('new behaviour or a guard on existing behaviour', 'not a prediction', 'Do not predict which tests fail before the build')
+gone = ()
+
+    @pytest.mark.fr("FR-176")
+    @pytest.mark.parametrize("prompt, says, gone", [
+        pytest.param("dialogue_planner.md", PLANNER_SAYS, (), id="the planner"),
+        pytest.param("plan.md", PLANNER_SAYS, (), id="the one-shot planner"),
+        pytest.param("dialogue_check.md",
+                     (f"has not marked it a {GUARD}", "marks new behaviour", "is still blocking",
+                      "Do not ask the plan to list which tests fail"),
+                     ("unless the plan names it as existing behaviour",), id="the plan check"),
+        pytest.param("write_tests.md", (f"the plan marks as a {GUARD}",),
+                     ("the plan says pins behaviour already there",), id="the test writer"),
+    ])
+    def test_the_prompts_share_one_term_for_a_guard(prompt, says, gone):
+        told = " ".join((config.PROMPTS_DIR / prompt).read_text().split())
+>       assert [phrase for phrase in says if phrase not in told] == [], f"{prompt} does not say it"
+E       AssertionError: plan.md does not say it
+E       assert ['new behavio...a prediction'] == []
+E         
+E         Left contains 2 more items, first extra item: 'new behaviour or a guard on existing behaviour'
+E         Use -v to get more diff
+
+tests/test_narrow_red.py:257: AssertionError
+_________ test_the_prompts_share_one_term_for_a_guard[the plan check] __________
+
+prompt = 'dialogue_check.md'
+says = ('has not marked it a guard on existing behaviour', 'marks new behaviour', 'is still blocking', 'Do not ask the plan to list which tests fail')
+gone = ('unless the plan names it as existing behaviour',)
+
+    @pytest.mark.fr("FR-176")
+    @pytest.mark.parametrize("prompt, says, gone", [
+        pytest.param("dialogue_planner.md", PLANNER_SAYS, (), id="the planner"),
+        pytest.param("plan.md", PLANNER_SAYS, (), id="the one-shot planner"),
+        pytest.param("dialogue_check.md",
+                     (f"has not marked it a {GUARD}", "marks new behaviour", "is still blocking",
+                      "Do not ask the plan to list which tests fail"),
+                     ("unless the plan names it as existing behaviour",), id="the plan check"),
+        pytest.param("write_tests.md", (f"the plan marks as a {GUARD}",),
+                     ("the plan says pins behaviour already there",), id="the test writer"),
+    ])
+    def test_the_prompts_share_one_term_for_a_guard(prompt, says, gone):
+        told = " ".join((config.PROMPTS_DIR / prompt).read_text().split())
+>       assert [phrase for phrase in says if phrase not in told] == [], f"{prompt} does not say it"
+E       AssertionError: dialogue_check.md does not say it
+E       assert ['has not mar...h tests fail'] == []
+E         
+E         Left contains 4 more items, first extra item: 'has not marked it a guard on existing behaviour'
+E         Use -v to get more diff
+
+tests/test_narrow_red.py:257: AssertionError
+_________ test_the_prompts_share_one_term_for_a_guard[the test writer] _________
+
+prompt = 'write_tests.md'
+says = ('the plan marks as a guard on existing behaviour',)
+gone = ('the plan says pins behaviour already there',)
+
+    @pytest.mark.fr("FR-176")
+    @pytest.mark.parametrize("prompt, says, gone", [
+        pytest.param("dialogue_planner.md", PLANNER_SAYS, (), id="the planner"),
+        pytest.param("plan.md", PLANNER_SAYS, (), id="the one-shot planner"),
+        pytest.param("dialogue_check.md",
+                     (f"has not marked it a {GUARD}", "marks new behaviour", "is still blocking",
+                      "Do not ask the plan to list which tests fail"),
+                     ("unless the plan names it as existing behaviour",), id="the plan check"),
+        pytest.param("write_tests.md", (f"the plan marks as a {GUARD}",),
+                     ("the plan says pins behaviour already there",), id="the test writer"),
+    ])
+    def test_the_prompts_share_one_term_for_a_guard(prompt, says, gone):
+        told = " ".join((config.PROMPTS_DIR / prompt).read_text().split())
+>       assert [phrase for phrase in says if phrase not in told] == [], f"{prompt} does not say it"
+E       AssertionError: write_tests.md does not say it
+E       assert ['the plan ma...ng behaviour'] == []
+E         
+E         Left contains one more item: 'the plan marks as a guard on existing behaviour'
+E         Use -v to get more diff
+
+tests/test_narrow_red.py:257: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_narrow_red.py::test_the_prompts_share_one_term_for_a_guard[the planner]
+FAILED tests/test_narrow_red.py::test_the_prompts_share_one_term_for_a_guard[the one-shot planner]
+FAILED tests/test_narrow_red.py::test_the_prompts_share_one_term_for_a_guard[the plan check]
+FAILED tests/test_narrow_red.py::test_the_prompts_share_one_term_for_a_guard[the test writer]
+4 failed, 30 passed in 12.08s
+```
+
+### After the build
+
+```text
+........................................................................ [  6%]
+........................................................................ [ 12%]
+........................................................................ [ 18%]
+........................................................................ [ 24%]
+........................................................................ [ 30%]
+........................................................................ [ 37%]
+........................................................................ [ 43%]
+........................................................................ [ 49%]
+......................................................................ss [ 55%]
+ss....................................ssssssssssssssssssssssssssssssssss [ 61%]
+sssss..........ssssssssssssssssssssssss................................. [ 67%]
+........................................................................ [ 74%]
+........................................................................ [ 80%]
+........................................................................ [ 86%]
+........................................................................ [ 92%]
+........................................................................ [ 98%]
+...............                                                          [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/258/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 6347 non-blank lines; 11 of its 559 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (36), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18), factory/dialogue.py:close_round (17)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1100 passed, 67 skipped, 5 deselected, 1 warning in 339.34s (0:05:39)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.2 | $0.16 |
+| dialogue_planner | 1 | standard | passed | 1.5 | $0.51 |
+| dialogue_architect | 1 | standard | passed | 0.5 | $0.23 |
+| dialogue_check | 1 | standard | passed | 1.1 | $0.48 |
+| baseline | 1 | - | passed | 5.7 | $0.00 |
+| write_tests | 1 | standard | passed | 0.5 | $0.23 |
+| red | 1 | - | passed | 0.2 | $0.00 |
+| build | 1 | standard | passed | 0.7 | $0.43 |
+| test | 1 | - | passed | 5.7 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.3 | $0.16 |
+| try_breaks | 1 | - | passed | 0.9 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.6 | $0.33 |
+| document | 1 | light | passed | 0.3 | $0.01 |
+| converge | 1 | standard | passed | 0.6 | $0.28 |
+| retro | 1 | light | passed | 0.9 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 19.5 minutes of steps, $2.83.
+Waiting for the operator, and between steps: 23.2 minutes.
+The dialogue's speakers: $1.38 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `edc7612 Plan: a test is marked new behaviour or a guard on existing behaviour`
+- `580604b Tests: One parametrised FR-176 test over the four prompts, in…`
+- `0df0abb Build: The planner prompts (dialogue_planner.md, plan.md) now require…`
+- `8c95105 Backlog: Sound wording change: one shared term across planner, plan…`
+- `537af4b Docs: Added a 'Changed' entry to CHANGELOG.md (FR-176) saying the…`
+- `a7924ca Retro: Every step passed first time for $2.82 and 18.6 recorded…`
