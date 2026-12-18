@@ -1,7 +1,8 @@
 """Reading without side effects, and a brief status for a board (FR-146, FR-147).
 
-`factory show`, `factory status` and `factory costs` (FR-189) take `--read-only`: the home's database is opened
-read-only, nothing is reconciled or migrated, and a home this version would have to change is refused, saying why.
+`factory show`, `factory status` (with `--target`, FR-190), `factory costs` (FR-189) and `factory codebases`
+(FR-191) take `--read-only`: the home's database is opened read-only, nothing is reconciled or migrated, and a home this
+version would have to change is refused, saying why.
 `factory status --brief` gives each recent run as a board needs it, without the steps' prompts or bodies, so it does
 not grow with them.
 """
@@ -11,8 +12,8 @@ import sqlite3
 import pytest
 
 from factory import cli, driver, operations, proc, records
-from factory.store import VERSION, open_store
-from tests.conftest import drive_with, script
+from factory.store import VERSION, Gateway, open_store
+from tests.conftest import drive_with, make_target, script
 from tests.fake_agent import FakeAgent
 
 
@@ -40,16 +41,20 @@ def orphaned(home, target, fake_notify, monkeypatch):
 # ---- FR-146: --read-only reads and changes nothing ----
 
 @pytest.mark.fr("FR-146")
-@pytest.mark.parametrize("command", [["show", "--json", "--read-only"], ["status", "--json", "--read-only"],
-                                     ["status", "--brief", "--read-only"], ["show", "--read-only"],
-                                     ["status", "--read-only"], ["costs", "--json", "--read-only"],
-                                     ["costs", "--read-only"]])
+@pytest.mark.parametrize(("command", "expected"), [
+    (["show", "--json", "--read-only"], "{id}"), (["status", "--json", "--read-only"], "{id}"),
+    (["status", "--brief", "--read-only"], "{id}"), (["show", "--read-only"], "{id}"),
+    (["status", "--read-only"], "{id}"), (["costs", "--json", "--read-only"], "{id}"),
+    (["costs", "--read-only"], "{id}"),
+    (["status", "--target", "{target}", "--json", "--read-only"], "{id}"),      # FR-190
+    (["codebases", "--json", "--read-only"], "{target}"),                       # FR-191
+])
 def test_a_read_only_read_leaves_a_run_whose_driver_died_as_it_was_and_the_database_unchanged(
-        home, orphaned, capsys, monkeypatch, command):
+        home, target, orphaned, capsys, monkeypatch, command, expected):
     monkeypatch.setattr(driver, "end_run", lambda *args: pytest.fail("a run was ended, its processes stopped"))
     before = database(home)
-    assert cli.main(command) == 0
-    assert str(orphaned.id) in capsys.readouterr().out
+    assert cli.main([part.format(target=target) for part in command]) == 0
+    assert expected.format(id=orphaned.id, target=target.resolve()) in capsys.readouterr().out
     assert database(home) == before
     assert open_store(home).get("runs", orphaned.id).state == "planning"      # not ended as interrupted
 
@@ -143,3 +148,92 @@ def test_status_brief_does_not_grow_with_what_the_steps_were_asked(home, target,
     assert len(capsys.readouterr().out) == small
     cli.main(["status", "--json"])
     assert len(capsys.readouterr().out) > 200_000                          # the full form carries them
+
+
+# ---- FR-190: status --target, every run on one codebase; FR-191: codebases ----
+
+def ended_runs(*targets):
+    """One run on each target in turn, each abandoned before the next is asked for. Returns their ids."""
+    ids = []
+    for on in targets:
+        ids.append(a_run(on).id)
+        operations.abandon(ids[-1])
+    return ids
+
+
+@pytest.fixture
+def two_codebases(home, target, fake_notify, tmp_path):
+    """Codebase A (the target) with 12 runs, then codebase B with 1. Returns A, B, A's ids and B's id."""
+    other = make_target(tmp_path / "other")
+    on_a = ended_runs(*[target] * 12)
+    [on_b] = ended_runs(other)
+    return target, other, on_a, on_b
+
+
+@pytest.mark.fr("FR-190")
+@pytest.mark.parametrize(("args", "inside_a", "expected"), [
+    (["--target", "{a}", "--json"], False, lambda a, b: a[::-1]),
+    (["--target", "{a}", "--brief"], False, lambda a, b: a[::-1]),
+    (["--target", "{a}", "--json", "--limit", "3"], False, lambda a, b: a[::-1][:3]),
+    (["--target", ".", "--json"], True, lambda a, b: a[::-1]),  # resolved as a submitted target is
+    (["--brief"], False, lambda a, b: sorted([*a, b], reverse=True)[:10]),  # without --target, the newest 10
+])
+def test_status_with_a_target_gives_every_run_on_it_newest_first_unless_limited(
+        two_codebases, capsys, monkeypatch, args, inside_a, expected):
+    a, b, on_a, on_b = two_codebases
+    if inside_a:
+        monkeypatch.chdir(a)
+    capsys.readouterr()
+    assert cli.main(["status", *[arg.format(a=a) for arg in args], "--read-only"]) == 0
+    given = json.loads(capsys.readouterr().out)
+    assert [entry.get("run", entry)["id"] for entry in given] == expected(on_a, on_b)
+
+
+@pytest.mark.fr("FR-190")
+def test_status_with_a_target_the_factory_holds_no_run_on_gives_none(two_codebases, tmp_path, capsys):
+    capsys.readouterr()
+    assert cli.main(["status", "--target", str(tmp_path / "nowhere"), "--json", "--read-only"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+
+
+@pytest.mark.fr("FR-190")
+def test_status_with_a_target_chooses_its_runs_in_the_query_and_reads_no_other_run(two_codebases, monkeypatch):
+    a, b, on_a, on_b = two_codebases
+    queried, real = [], Gateway.query
+
+    def spy(self, table, where=None, *args, **kwargs):
+        rows = real(self, table, where, *args, **kwargs)
+        queried.append((table, where, rows))
+        return rows
+
+    monkeypatch.setattr(Gateway, "query", spy)
+    operations.status(target=a, read_only=True)
+    runs_read = [row for table, _, rows in queried if table == "runs" for row in rows]
+    assert runs_read and str(b.resolve()) not in [row.get("target") for row in runs_read]
+    assert {where["run_id"] for table, where, _ in queried if table == "steps"} == set(on_a)
+
+
+@pytest.mark.fr("FR-191")
+@pytest.mark.parametrize(("submitted", "args", "expected"), [
+    ("", ["--json"], []),
+    ("ABA", ["--json"], ["A", "B"]),
+    ("AB", ["--json"], ["B", "A"]),             # with ABA: in the order of each one's newest run
+    ("AB", [], ["B", "A"]),                     # one path per line
+])
+def test_codebases_gives_each_target_once_in_the_order_of_its_newest_run(
+        home, target, fake_notify, tmp_path, capsys, submitted, args, expected):
+    codebase = {"A": target, "B": make_target(tmp_path / "other")}
+    open_store(home)
+    ended_runs(*[codebase[letter] for letter in submitted])
+    capsys.readouterr()
+    assert cli.main(["codebases", *args, "--read-only"]) == 0
+    out = capsys.readouterr().out
+    paths = [str(codebase[letter].resolve()) for letter in expected]
+    assert (json.loads(out) if args else out.splitlines()) == paths
+
+
+@pytest.mark.fr("FR-146")
+def test_show_of_a_run_the_factory_does_not_hold_ends_with_its_refusal_line(home, capsys):
+    open_store(home)
+    assert cli.main(["show", "999", "--json", "--read-only"]) == 1
+    assert capsys.readouterr().err.splitlines()[-1] == "factory: there is no run 999"

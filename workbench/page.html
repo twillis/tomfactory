@@ -102,7 +102,7 @@
   /* The main area: one pane at a time, filling it. */
   #view { display: flex; flex-direction: column; min-width: 0; }
   .pane { flex: 1; min-height: 0; }
-  #story, #rendered, #step, #costs { overflow: auto; padding: 1rem 1.5rem; box-sizing: border-box; }
+  #story, #rendered, #step, #costs, #codebase-runs { overflow: auto; padding: 1rem 1.5rem; box-sizing: border-box; }
   #story > *, #rendered > *, #step > * { max-width: 60rem; }
   #tabs, #file-bar { display: flex; border-bottom: 1px solid var(--rule); padding: 0 1rem; }
   #file-bar { justify-content: flex-end; padding: 0.3rem 1rem; }
@@ -209,6 +209,15 @@
   .costs-table th.number { text-align: right; }
   .costs-table tr.rejected td:first-child { box-shadow: inset 3px 0 0 var(--bad); }
 
+  /* A codebase's runs. */
+  .codebase-runs-link { font-size: var(--size-small); color: var(--accent); }
+  .codebase-runs-link:hover { text-decoration: underline; }
+  #codebase-runs > h2 { font-size: var(--size-title); font-weight: 600; margin: 0 0 0.5rem; }
+  .codebase-run-list { list-style: none; padding: 0; margin: 0; max-width: 60rem; }
+  .codebase-run-list li { padding: 0.3rem 0.5rem; border-radius: 6px; cursor: pointer; }
+  .codebase-run-list li:hover { background: var(--hover); }
+  .codebase-run-asked { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* The conversation. */
   #conversation {
     display: flex; flex-direction: column; padding: 0 0.75rem 0.75rem; box-sizing: border-box;
@@ -265,6 +274,7 @@
   <div id="story" class="pane" hidden></div>
   <div id="step" class="pane" hidden></div>
   <div id="costs" class="pane" hidden></div>
+  <div id="codebase-runs" class="pane" hidden></div>
 </main>
 <aside id="conversation">
   <h2>Coordinator</h2>
@@ -407,7 +417,14 @@
     const answer = await ask("/api/codebases");
     list.replaceChildren();
     for (const codebase of answer.codebases || []) {
-      const item = element("li", folderName(codebase));
+      const runsLink = element("span", "Runs", "codebase-runs-link");
+      runsLink.title = `Every run on ${codebase}`;
+      runsLink.addEventListener("click", (event) => {
+        event.stopPropagation();
+        showCodebaseRuns(codebase);
+      });
+      const item = element("li", undefined, "run-head");
+      item.append(element("span", folderName(codebase), "run-codebase"), runsLink);
       item.title = codebase;
       item.addEventListener("click", () => showCodebaseFiles(codebase));
       list.append(item);
@@ -543,9 +560,9 @@
   prefersDark.addEventListener("change", () => monacoReady.then(useMonacoTheme));
 
   // The main area shows one pane at a time: a run's file as a diff in #diff, a codebase's file read-only in #code
-  // or rendered in #rendered, a run's story in #story, one of its steps in #step, or the runs' costs in #costs
-  // (WB-21, WB-26, WB-27, WB-30).
-  const PANES = ["diff", "code", "rendered", "story", "step", "costs"];
+  // or rendered in #rendered, a run's story in #story, one of its steps in #step, the runs' costs in #costs, or
+  // a codebase's runs in #codebase-runs (WB-21, WB-26, WB-27, WB-30, WB-31).
+  const PANES = ["diff", "code", "rendered", "story", "step", "costs", "codebase-runs"];
 
   function showOnly(id) {
     for (const pane of PANES) document.getElementById(pane).hidden = pane !== id;
@@ -1012,15 +1029,21 @@
 
   // ---- The costs.
 
-  // What each run cost, by codebase (WB-30). The pane is shown before asking, so a late reply cannot cover a pane
-  // chosen in the meantime.
-  async function showCosts() {
+  // Leaving the run last chosen for a page of its own: its story, step, tabs and file bar are cleared, and nothing is
+  // on screen.
+  function leaveRun() {
     document.getElementById("story").replaceChildren();
     document.getElementById("step").replaceChildren();
     document.getElementById("tabs").hidden = true;
     document.getElementById("file-bar").hidden = true;
     onScreen = null;
     showOnScreen();
+  }
+
+  // What each run cost, by codebase (WB-30). The pane is shown before asking, so a late reply cannot cover a pane
+  // chosen in the meantime.
+  async function showCosts() {
+    leaveRun();
     showOnly("costs");
     const answer = await ask("/api/costs");
     const place = document.getElementById("costs");
@@ -1033,6 +1056,35 @@
       return;
     }
     place.replaceChildren(element("h2", "Costs"), ...answer.codebases.flatMap(drawCodebaseCosts));
+  }
+
+  // ---- A codebase's runs.
+
+  // Every run the factory holds on one codebase, newest first (WB-31). Choosing one opens it as the run list does.
+  async function showCodebaseRuns(codebase) {
+    leaveRun();
+    showOnly("codebase-runs");
+    const answer = await ask("/api/codebases/runs", { codebase });
+    const place = document.getElementById("codebase-runs");
+    if (answer.error) {
+      place.replaceChildren(element("p", answer.error, "error"));
+      return;
+    }
+    const heading = element("h2", folderName(answer.codebase));
+    heading.title = answer.codebase;
+    const list = element("ul", undefined, "codebase-run-list");
+    list.append(...answer.runs.map(drawCodebaseRun));
+    place.replaceChildren(heading, list);
+  }
+
+  function drawCodebaseRun(run) {
+    const firstLine = run.asked.split("\n")[0];
+    const asked = element("span", firstLine, "codebase-run-asked");
+    asked.title = run.asked;
+    const item = element("li", undefined, "run-head");
+    item.append(element("span", `#${run.id}`, "run-number"), asked, runBadge(run), element("span", run.date ?? ""));
+    item.addEventListener("click", () => chooseRun(run.id));
+    return item;
   }
 
   function drawCodebaseCosts(entry) {

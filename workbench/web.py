@@ -5,13 +5,14 @@ import json
 import queue
 import secrets
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 from workbench.conversation import Conversation, Refused
 from workbench.costs import ChangeSize, CodebaseCosts, Costs, RunCost, Trend, Window
 from workbench.errors import NotFound
+from workbench.factory import Run
 from workbench.on_screen import Lines, OnScreen
 from workbench.reading import Reading
 from workbench.review import Review
@@ -108,6 +109,8 @@ class App:
                 return self._codebase_files(query.get("codebase", [""])[0])
             case ("GET", ["", "api", "codebases", "file"]):
                 return self._codebase_file(query.get("codebase", [""])[0], query.get("path", [""])[0])
+            case ("GET", ["", "api", "codebases", "runs"]):
+                return self._codebase_runs(query.get("codebase", [""])[0])
             case ("GET", ["", "api", "costs"]):
                 return self._costs()
             case ("GET", ["", "api", "conversation"]):
@@ -124,11 +127,7 @@ class App:
         return Reply(200, "text/html; charset=utf-8", page)
 
     def _runs(self) -> Reply:
-        runs = [
-            {"id": run.id, "codebase": str(run.codebase), "branch": run.branch, "state": run.state,
-             "outcome": run.outcome}
-            for run in self.review.runs()
-        ]
+        runs = [_run_json(run) for run in self.review.runs()]
         return _json_reply(200, {"runs": runs})
 
     def _files(self, run_id: int) -> Reply:
@@ -155,8 +154,14 @@ class App:
         found = self.reading.text(codebase, path)
         return _json_reply(200, {"path": found.path, "text": found.text})
 
+    def _codebase_runs(self, codebase: str) -> Reply:
+        """Every run the factory holds on one codebase (WB-31), each with what it was asked and the day it began."""
+        found = self.review.codebase_runs(codebase)
+        runs = [{**_run_json(run), "asked": run.asked, "date": _day_json(run.started_at)} for run in found]
+        return _json_reply(200, {"codebase": codebase, "runs": runs})
+
     def _costs(self) -> Reply:
-        codebases = [_codebase_costs_json(costs) for costs in self.costs.by_codebase()]
+        codebases =[_codebase_costs_json(costs) for costs in self.costs.by_codebase()]
         return _json_reply(200, {"codebases": codebases})
 
     def _take_message(self, body: bytes) -> Reply:
@@ -175,6 +180,11 @@ class App:
         except Refused as refusal:
             return _json_reply(409, {"error": str(refusal)})
         return _json_reply(202, {"entry": entry})
+
+
+def _run_json(run: Run) -> dict:
+    return {"id": run.id, "codebase": str(run.codebase), "branch": run.branch, "state": run.state,
+            "outcome": run.outcome}
 
 
 def _folder_json(folder: Folder) -> dict:
@@ -212,6 +222,13 @@ def _moment_json(moment: datetime | None) -> str | None:
     if moment is None:
         return None
     return moment.isoformat()
+
+
+def _day_json(moment: datetime | None) -> str | None:
+    """A run's day: the UTC day of its moment, as YYYY-MM-DD (WB-29, WB-31)."""
+    if moment is None:
+        return None
+    return moment.astimezone(timezone.utc).date().isoformat()
 
 
 def _stage_json(stage: Stage) -> dict:
@@ -294,7 +311,7 @@ def _window_json(window: Window) -> dict:
 def _run_cost_json(run: RunCost) -> dict:
     return {
         "id": run.id,
-        "date": run.created_at.date().isoformat(),
+        "date": _day_json(run.created_at),
         "kind": run.kind,
         "outcome": run.outcome_or_state,
         "total": run.total,

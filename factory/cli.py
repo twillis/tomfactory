@@ -86,16 +86,24 @@ def build_parser() -> argparse.ArgumentParser:
 
     read_only = {"action": "store_true", "help": "read the home as it is and change nothing: no run is reconciled"
                                                   " and the database is not brought up to date (FR-146)"}
-    sub = command("status", print_status, "What each recent run is doing, one line per run.")
+    sub = command("status", print_status,
+                  "What each run is doing, one line per run: the newest 10, or those asked for.")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--brief", action="store_true", help="JSON, each run with only what a board needs (FR-147)")
-    sub.add_argument("--limit", type=int, default=10, help="how many of the most recent runs (default 10)")
+    sub.add_argument("--limit", type=int, default=None,
+                     help="how many runs, newest first (default 10, or every one with --target)")
+    sub.add_argument("--target", metavar="path",
+                     help="only the runs on this codebase, every one unless --limit is given (FR-190)")
     sub.add_argument("--read-only", **read_only)
     sub = with_run(command("show", print_run, "A whole run: every step, what it was asked and what it produced."))
     sub.add_argument("--step", type=int, metavar="id", help="show one step record in full")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--read-only", **read_only)
     sub = command("costs", print_costs, "What every run cost, by phase, newest first (FR-189).")
+    sub.add_argument("--json", action="store_true")
+    sub.add_argument("--read-only", **read_only)
+    sub = command("codebases", print_codebases,
+                  "Every codebase the factory holds a run on, by its newest run (FR-191).")
     sub.add_argument("--json", action="store_true")
     sub.add_argument("--read-only", **read_only)
     sub = command("watch", watch, "Follow a run as it happens, until it waits for you or ends.")
@@ -243,10 +251,11 @@ def stop(args):
     run = operations.stop(args.run_id)
     print(ended(run))
 
+
 def print_status(args):
     if args.brief:
-        return print_json(operations.brief(args.limit, args.read_only))
-    views = operations.status(args.limit, args.read_only)
+        return print_json(operations.brief(args.limit, args.read_only, args.target))
+    views = operations.status(args.limit, args.read_only, args.target)
     if args.json:
         return print_json(views)
     for view in views:
@@ -310,6 +319,14 @@ def print_costs(args):
         lines = f"+{code['added']} −{code['removed']}" if code else "—"
         columns = "  ".join(f"{amount:>8}" for amount in dollars)
         print(f"{cost.id:>4}  {cost.outcome or cost.state:17}  {columns}  {lines}")
+
+
+def print_codebases(args):
+    paths = operations.codebases(args.read_only)
+    if args.json:
+        return print_json(paths)
+    for path in paths:
+        print(path)
 
 
 def print_step(view):

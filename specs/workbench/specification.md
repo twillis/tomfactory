@@ -17,24 +17,28 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     first.
 - **WB-3. The runs.**
   - Runs are read by running exactly `uv run --project <clone> python -m factory status --json --read-only`.
-  - Each entry's `run` object gives `id`, `target`, `branch`, `base_commit`, `state` and `outcome`.
-  - Runs are listed newest first, ordered by `id`, highest first.
+  - Each entry's `run` object gives `id`, `target`, `branch`, `base_commit`, `state`, `outcome`, `request` and
+    `created_at`.
+  - Runs are listed newest first, ordered by `id`, highest first. The list is the factory's newest 10.
 - **WB-4. A run's files.**
   - If the run's branch is not in its codebase, reply 404 with `run <id>'s branch "<branch>" is not in the codebase`
     and no files.
   - Otherwise the files come from `git diff --name-status --no-renames -z <base_commit> <branch> --`.
   - Kinds: `A` is added, `D` is deleted, any other letter is changed.
   - The files are shown as a folder tree. In each folder, the subfolders and the files are each sorted by name.
+  - The run's codebase, branch and base commit are read with `show` (WB-24), so any run the factory holds is found.
 - **WB-5. A file's two sides.**
   - Before is `git show <base_commit>:<path>`; after is `git show <branch>:<path>`. Both are decoded as UTF-8 with
     `errors="replace"`.
   - An added file's before and a deleted file's after are `""`, and git is not asked for them.
   - A path that is not among the run's changes gets 404 with `"<path>" is not among run <id>'s changes`.
+  - The run's codebase, branch and base commit are read with `show` (WB-24), so any run the factory holds is found.
 - **WB-6. Unknown requests.**
-  - A run id not among the factory's recent runs gets 404 with `no run <id> among the factory's recent runs`.
+  - A run id the factory does not hold gets 404 with `the factory holds no run <id>`: `show` refused it (exit 1, last
+    stderr line `factory: there is no run <id>`, FR-146). Any other failure of `show` is not a 404.
   - Any other path gets 404 with `no such page`.
 - **WB-7. The workbench changes nothing.**
-  - The workbench itself runs only the commands named in WB-3 to WB-5, WB-18, WB-19, WB-24 and WB-28, plus
+  - The workbench itself runs only the commands named in WB-3 to WB-5, WB-17 to WB-19, WB-24, WB-28 and WB-31, plus
     `git show-ref --verify --quiet refs/heads/<branch>`.
   - It reads `<clone>/orchestrator/factory.md` (WB-11).
   - It writes nothing to the factory or the codebase. It writes only in its own home (WB-9).
@@ -128,6 +132,7 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
   | GET `/api/codebases` | `{"codebases":[<path>]}` (WB-17) |
   | GET `/api/codebases/files?codebase=` | `{"tree": folder}` (WB-18) |
   | GET `/api/codebases/file?codebase=&path=` | `{"path","text"}` (WB-19) |
+  | GET `/api/codebases/runs?codebase=` | WB-31 |
   | GET `/api/costs` | WB-29 |
   | GET `/api/conversation` | WB-14 |
   | POST `/api/conversation/messages` | WB-13, WB-20 |
@@ -137,10 +142,11 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
 ## Reading the codebase beside the coordinator (features/reading-the-codebase.feature)
 
 - **WB-17. The codebases.**
-  - The codebases are the distinct `run.target` paths of the factory's recent runs (WB-3), each once.
-  - They are in the order of each codebase's newest run.
+  - The codebases are every target the factory holds a run on, read with
+    `uv run --project <clone> python -m factory codebases --json --read-only` (FR-191), each once, in the order of its
+    newest run. (Q720, operator, 2026-12-18.)
   - A request names a codebase by the query parameter `codebase`, exactly as listed.
-  - Any other value, an absent one included, gets 404 `no codebase "<value>" among the factory's recent runs`.
+  - Any other value, an absent one included, gets 404 `no codebase "<value>" among the factory's runs`.
 - **WB-18. A codebase's files.**
   - They come from `git ls-tree -r --name-only -z HEAD`, run in the codebase. They are decoded as UTF-8 with
     `errors="replace"`.
@@ -176,6 +182,7 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     - the story of the run last chosen (WB-26), in the Monaco area's place until one of its files is chosen
     - a step of that run (WB-27), in a Step tab beside the story
     - the costs of the runs, by codebase (WB-30), in the main area when Costs is chosen
+    - a codebase's runs (WB-31), in the main area when its Runs link is chosen
     - the conversation
   - Lines selected in a codebase's file are the lines on screen. A selection that ends at column 1 of a later line
     does not include that line.
@@ -207,9 +214,9 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
 
 - **WB-24. A run's story is read.**
   - It is read by running exactly `uv run --project <clone> python -m factory show <id> --json --read-only`, once for
-    each `GET /api/runs/<id>/story` and each `GET /api/runs/<id>/steps/<step_id>`.
+    each `GET /api/runs/<id>/story`, `/steps/<step_id>`, `/files` and `/file`, and `status` is not run for them.
   - The page asks once each time a run is chosen.
-  - A run id not among the factory's recent runs (WB-3) gets WB-6's 404, and `show` is not run.
+  - A run the factory does not hold gets WB-6's 404.
 - **WB-25. What the story holds.**
   - `{"run": {"id","asked","state","outcome","reason","target","branch","kind","attempt_limit","started","ended"},
     "waiting": null | {"for","says"}, "plans": [{"version","settled","comment","text"}],
@@ -250,8 +257,8 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     `{"id","name","persona","attempt","result","seconds","cost_usd","failure","checks","asked","produced"}`.
     `checks` is as in WB-25. `asked` is the step's prompt, `""` for a step the factory ran itself (`persona` null).
     `produced` is the factory's object as given.
-  - A step id not among that run's steps gets 404 `no step <step_id> among run <id>'s steps`. A run not among the
-    recent runs gets WB-6's 404, and `show` is not run.
+  - A step id not among that run's steps gets 404 `no step <step_id> among run <id>'s steps`. A run the factory
+    does not hold gets WB-6's 404.
   - The page shows it in a Step tab:
     - its facts and checks
     - **Asked**, folded at each `## ` line outside a fenced block, each section closed, with its size, rendered as
@@ -290,3 +297,20 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     100 lines and questions.
   - Numbers are right-aligned and money is `$0.00`. A rejected run is marked in the bad colour at its left edge.
   - Choosing a run opens its story (WB-26).
+
+## Reading a codebase's runs (features/reading-a-codebases-runs.feature)
+
+- **WB-31. A codebase's runs.**
+  - `GET /api/codebases/runs?codebase=<path>` runs exactly
+    `uv run --project <clone> python -m factory status --target <path> --json --read-only`, once per request. It gives
+    `{"codebase": <path>, "runs": [{"id","codebase","branch","state","outcome","asked","date"}]}`: every run the
+    factory holds on that codebase, newest first by `id`. `asked` is the run's whole request. `date` is the UTC day of
+    its `created_at`, as `YYYY-MM-DD`.
+  - A `codebase` that is absent, empty or not an absolute path gets 404
+    `the factory holds no run on the codebase "<value>"`, and the factory is not asked. Requiring an absolute path also
+    keeps a value such as `--limit` or `-h` from reaching `status --target <value>` as an option, so the check must
+    not be relaxed. A codebase the factory holds no run on gets the same 404.
+  - The token is checked first (WB-2).
+  - The page: each codebase in the left column (WB-17) has a Runs link. Choosing it shows that codebase's runs in the
+    main area, each with its number, the first line of what it was asked, its outcome or state as the run list shows
+    it, and its date. Choosing a run opens it as the run list does (WB-26).

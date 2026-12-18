@@ -23,6 +23,11 @@ SCENARIOS = {
     "Only the operator's own browser, with the token, is answered": ("WB-2",),
     "The workbench listens on this machine only": ("WB-1",),
     "Reviewing changes nothing": ("WB-7",),
+    # reading-a-codebases-runs.feature (its token scenario shares its name, and WB-2, with the one above)
+    "The run list still shows only the newest runs": ("WB-3",),
+    "A codebase's page lists every run on it, newest first": ("WB-31",),
+    "An older run opens like any other": ("WB-4", "WB-5", "WB-24"),
+    "A codebase the factory has no run on is not found": ("WB-31",),
     # reading-a-runs-steps.feature
     "The story shows the run's facts": ("WB-25", "WB-26"),
     "The story shows each stage of the run, who did it, how it stands and how many tries it took": ("WB-25", "WB-26"),
@@ -146,7 +151,7 @@ def codebase(tmp_path):
     return repo
 
 
-class FakeFactory:  # the factory's status, show and costs commands: canned JSON, every call recorded
+class FakeFactory:  # the factory's status, show, codebases and costs commands: canned JSON, every call recorded
     def __init__(self, runs: list[dict], records: dict[int, dict] | None = None, costs: list[dict] | None = None):
         self.runs, self.records, self.costs, self.calls = runs, records or {}, costs or [], []
 
@@ -154,16 +159,35 @@ class FakeFactory:  # the factory's status, show and costs commands: canned JSON
         self.calls.append(list(args))
         if "costs" in args:
             return json.dumps(self.costs)
+        if "codebases" in args:
+            newest_first = sorted(self.runs, key=lambda run: run["id"], reverse=True)
+            return json.dumps(list(dict.fromkeys(run["target"] for run in newest_first)))
         if "show" in args:
-            run_id = int(args[args.index("show") + 1])
-            return json.dumps(self.records[run_id])
-        return json.dumps([{"run": run} for run in self.runs])
+            return json.dumps(self._show(args, int(args[args.index("show") + 1])))
+        return json.dumps([{"run": run} for run in self._status(args)])
+
+    def _show(self, args: list[str], run_id: int) -> dict:
+        held = [{"run": run} for run in self.runs if run["id"] == run_id]
+        if run_id not in self.records and not held:
+            raise subprocess.CalledProcessError(1, args, output="", stderr=f"factory: there is no run {run_id}\n")
+        return self.records.get(run_id) or held[0]
+
+    def _status(self, args: list[str]) -> list[dict]:
+        """In the order held: those on --target, the newest --limit (default: all with --target, else 10)."""
+        runs, limit = self.runs, None if "--target" in args else 10
+        if "--target" in args:
+            runs = [run for run in runs if run["target"] == args[args.index("--target") + 1]]
+        if "--limit" in args:
+            limit = int(args[args.index("--limit") + 1])
+        kept = sorted((run["id"] for run in runs), reverse=True)[:limit]
+        return [run for run in runs if run["id"] in kept]
 
 
 @pytest.fixture
 def factory(codebase):
     return FakeFactory([{"id": 7, "target": str(codebase.path), "branch": codebase.branch, "title": "greet",
-                         "base_commit": codebase.base_commit, "state": "done", "outcome": "accepted"}])
+                         "base_commit": codebase.base_commit, "state": "done", "outcome": "accepted",
+                         "request": "Greet the world.", "created_at": "2026-12-17T09:00:00Z"}])
 
 
 @pytest.fixture

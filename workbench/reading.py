@@ -19,10 +19,8 @@ class Reading:
         self.factory = factory
 
     def codebases(self) -> list[Path]:
-        """Each codebase the factory's recent runs worked on, once, in the order of its newest run."""
-        targets = [run.codebase for run in self.factory.recent_runs()]
-        # dict.fromkeys keeps the first appearance of each path, in order.
-        return list(dict.fromkeys(targets))
+        """Each codebase the factory holds a run on, once, in the order of its newest run."""
+        return self.factory.codebases()
 
     def files(self, codebase: str) -> Folder:
         committed = self._codebase(codebase).committed_files()
@@ -38,4 +36,4 @@ class Reading:
         for codebase in self.codebases():
             if str(codebase) == given:
                 return Codebase(codebase)
-        raise NotFound(f'no codebase "{given}" among the factory\'s recent runs')
+        raise NotFound(f'no codebase "{given}" among the factory\'s runs')

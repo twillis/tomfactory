@@ -1,7 +1,11 @@
 import json
+from subprocess import CalledProcessError
 
 import pytest
 from story_records import PROMPT, check_record, run_record, step_record
+
+from workbench.errors import NotFound
+from workbench.factory import Factory
 
 START, THREE_LATER = "2026-12-17T10:00:00Z", "2026-12-17T10:00:03Z"
 
@@ -58,9 +62,12 @@ def test_a_step_says_whether_it_passed_failed_or_is_going_and_how_long_it_took(
     (True, True, False),
     (False, False, False),
     (False, True, False),
+    (None, False, False),       # recorded before smells were marked: no `smell` at all
 ])
 def test_only_a_check_marked_as_a_smell_that_did_not_pass_is_shown_as_a_smell(start, factory, smell, passed, shown):
     checks = [check_record("test size", passed, smell, "320 lines")]
+    if smell is None:
+        del checks[0]["smell"]
     [step] = story(start, factory, steps=[step_record("test", 1, True, START, THREE_LATER, 0.1, checks)])["steps"]
     assert step["smells"] == ([{"name": "test size", "note": "320 lines"}] if shown else [])
 
@@ -112,14 +119,37 @@ def test_a_run_s_end_is_shown_in_iso_8601_or_as_null_while_it_runs(start, factor
 
 def commands(tmp_path):
     uv_run = ["uv", "run", "--project", str(tmp_path / "factory"), "python", "-m", "factory"]
-    return [[*uv_run, "status", "--json", "--read-only"], [*uv_run, "show", "7", "--json", "--read-only"]]
+    return [[*uv_run, "show", "7", "--json", "--read-only"]]
 
 
 @pytest.mark.fr("WB-7")
 @pytest.mark.fr("WB-24")
-def test_a_story_reads_the_status_command_and_the_show_command_once_each(start, factory, tmp_path):
+def test_a_story_reads_only_the_show_command_once(start, factory, tmp_path):
     story(start, factory)
     assert factory.calls == commands(tmp_path)
+
+
+UV_SAYS = "warning: `VIRTUAL_ENV=/elsewhere` does not match the project environment path `.venv`\nBuilt factory\n"
+
+
+@pytest.mark.fr("WB-6")
+@pytest.mark.parametrize(("returncode", "stderr", "raised"), [
+    (1, "factory: the database is locked\n", CalledProcessError),
+    (2, "factory: there is no run 7\n", CalledProcessError),  # the words, but not show's refusal's exit code
+    (1, "factory: there is no run 70\n", CalledProcessError),  # another run's refusal
+    (1, UV_SAYS + "factory: there is no run 7\n", NotFound),  # the refusal is the last line, after uv's own
+])
+def test_only_show_s_own_refusal_of_the_run_is_not_found_and_any_other_failure_is_raised_as_it_was(
+        tmp_path, returncode, stderr, raised):
+    def failing(args):
+        raise CalledProcessError(returncode, args, output="", stderr=stderr)
+
+    with pytest.raises(raised) as caught:
+        Factory(tmp_path, run_command=failing).run(7)
+    if raised is NotFound:
+        assert str(caught.value) == "the factory holds no run 7"
+    else:
+        assert caught.value.returncode == returncode
 
 
 def step_reply(start, factory, step_id, *steps):
@@ -161,7 +191,7 @@ def test_a_step_of_another_run_is_not_found_among_this_run_s_steps(start, factor
 
 @pytest.mark.fr("WB-7")
 @pytest.mark.fr("WB-27")
-def test_a_step_reads_the_status_command_and_the_show_command_once_each(start, factory, tmp_path):
+def test_a_step_reads_only_the_show_command_once(start, factory, tmp_path):
     status, _ = step_reply(start, factory, 70, step_record("build", 1, True, START, THREE_LATER, 0.1, step_id=70))
     assert status == 200
     assert factory.calls == commands(tmp_path)

@@ -179,6 +179,17 @@ def _unchanged(ctx, codebase):
     assert snapshot(codebase.path) == ctx["snapshot"]
 
 
+@pytest.mark.fr("WB-17")
+def test_a_codebase_whose_only_run_is_older_than_the_newest_10_is_listed_from_the_factory_s_codebases(
+        start, factory, codebase, tmp_path):
+    run_7 = factory.runs[0]
+    factory.runs[:] = [run_7 | {"id": 1, "target": "/work/old"}] + [run_7 | {"id": n} for n in range(2, 13)]
+    reply = start("s3cret").answer("/api/codebases?token=s3cret")
+    assert (reply.status, json.loads(reply.body)) == (200, {"codebases": [str(codebase.path), "/work/old"]})
+    uv_run = ["uv", "run", "--project", str(tmp_path / "factory"), "python", "-m", "factory"]
+    assert factory.calls == [[*uv_run, "codebases", "--json", "--read-only"]]
+
+
 NOTHING = "nothing on screen"
 
 

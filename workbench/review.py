@@ -1,6 +1,7 @@
 """Reviewing a run: its files as a folder tree and each file's two sides. No HTTP, no JSON."""
 
 from dataclasses import dataclass
+from pathlib import Path
 
 from workbench.codebase import Change, ChangedFile, Codebase
 from workbench.errors import NotFound
@@ -35,11 +36,19 @@ class Review:
         after = "" if changed.change == Change.DELETED else codebase.text_at(run.branch, path)
         return Sides(path, before, after)
 
+    def codebase_runs(self, codebase: str) -> list[Run]:
+        """Every run the factory holds on one codebase, newest first (WB-31). Only an absolute path is passed on, so a
+        value such as "--limit" never reaches the factory as an option."""
+        not_found = NotFound(f'the factory holds no run on the codebase "{codebase}"')
+        if not codebase or not Path(codebase).is_absolute():
+            raise not_found
+        runs = self.factory.codebase_runs(codebase)
+        if not runs:
+            raise not_found
+        return runs
+
     def _run(self, run_id: int) -> Run:
-        for run in self.runs():
-            if run.id == run_id:
-                return run
-        raise NotFound(f"no run {run_id} among the factory's recent runs")
+        return self.factory.run(run_id)
 
     def _changes(self, run: Run) -> list[ChangedFile]:
         codebase = Codebase(run.codebase)

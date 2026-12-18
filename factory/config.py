@@ -252,12 +252,17 @@ def probe_argv(settings: TargetConfig, path) -> list[str]:
     return [word.replace("{path}", str(path)) for word in _argv(settings.probe_command)]
 
 
+def target_key(target) -> pathlib.Path:
+    """A codebase path as the factory keys it: absolute, links resolved (FR-190)."""
+    return pathlib.Path(target).resolve()
+
+
 def codebase_home(target) -> pathlib.Path:
     """The folder the factory keeps for one codebase: what its setup command fetched, and nothing of the operator's.
 
     It stands in for a home directory, so an installer's cache lands in it whatever the language.
     """
-    target = pathlib.Path(target).resolve()
+    target = target_key(target)
     path = home() / "codebases" / f"{target.name}-{hashlib.sha256(str(target).encode()).hexdigest()[:8]}"
     path.mkdir(parents=True, exist_ok=True)
     return path
