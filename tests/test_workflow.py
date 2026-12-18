@@ -49,6 +49,7 @@ def test_every_table_names_only_steps_checks_inputs_personas_and_prompts_that_ex
 @pytest.mark.fr("FR-015")
 @pytest.mark.parametrize("table, path", [
     (workflows.STEPS, ["plan", "baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks",
+                       "check_survivors",
                        "architecture_review",
                       "document", "review", "finish"]),
     (workflows.TIDY_TESTS, ["plan", "baseline", "tidy_tests", "test", "architecture_review", "review", "finish"]),

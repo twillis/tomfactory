@@ -592,6 +592,13 @@ def _run_alone(ctx, judge) -> CheckResult | None:
 def _cases(ctx) -> list[tuple[str, bool]] | None:
     """Each test the test report names, as (its id, whether it held: neither failed, erred nor was skipped); None
     where there is no report or it cannot be read."""
+    outcomes = _case_outcomes(ctx)
+    return None if outcomes is None else [(test, how == "held") for test, how in outcomes]
+
+
+def _case_outcomes(ctx) -> list[tuple[str, str]] | None:
+    """Each test the test report names, as (its id, "held" | "failed" | "skipped"), an error counted as failed; None
+    where there is no report or it cannot be read."""
     report = ctx.target_config.test_report
     try:
         cases = list(ElementTree.parse(ctx.checkout.path / report).getroot().iter("testcase")) if report else None
@@ -599,8 +606,12 @@ def _cases(ctx) -> list[tuple[str, bool]] | None:
         return None
     if cases is None:
         return None
-    return [("::".join(part for part in (case.get("classname"), case.get("name")) if part),
-             not any(child.tag in ("failure", "error", "skipped") for child in case)) for case in cases]
+
+    def how(case):
+        tags = {child.tag for child in case}
+        return "failed" if tags & {"failure", "error"} else "skipped" if "skipped" in tags else "held"
+    return [("::".join(part for part in (case.get("classname"), case.get("name")) if part), how(case))
+            for case in cases]
 
 
 def _short(test) -> str:
@@ -698,7 +709,7 @@ def tests_caught_breaks(ctx) -> CheckResult:
     """Each break the run's breaker proposed is made in turn, the run's test files run alone with the codebase's red
     command, and the checkout put back at its last commit before the next (FR-185). A smell (FR-107): found when a
     test held under its break, a break proved nothing, a new test was given no break that did, or none was caught.
-    The operator's "A", 2026-12-14: measured before it may send work back."""
+    What survived is kept as data, for `no_test_survived` to send back (the operator's "A", 2026-12-18)."""
     settings = ctx.target_config
     if not (settings.red_command and settings.test_report):
         return CheckResult(True, "breaks are not tried on this codebase: it names no red_command and test_report")
@@ -780,7 +791,8 @@ def _unusable(ctx, entry, code) -> str:
 
 def _judged_break(ctx, test) -> tuple[str, str]:
     """The run's test files run alone with a break made, and how the test it names went: caught when a case the
-    name covers failed, erred or was skipped; survived when every one held (FR-185).
+    name covers failed or erred; survived when every one held. A skip proves nothing: the test did not run, so a
+    break it was skipped under is unproven, not caught (FR-185).
 
     Each run deletes and replaces the test step's report, so after `try_breaks` the report on disk is the last
     break's, not `test`'s. Nothing after `test` reads it today; a step that does must not rely on it."""
@@ -788,14 +800,18 @@ def _judged_break(ctx, test) -> tuple[str, str]:
     ran = _tests_judged(ctx, lambda code: (True, ""), config.red_argv(ctx.target_config, paths))
     if not ran.passed:      # its setup failed, or it did not finish in time
         return "unproven", ran.note.splitlines()[0]
-    cases = _cases(ctx)
+    cases = _case_outcomes(ctx)
     if cases is None:
         return "unproven", "the tests wrote no report the factory can read"
-    covered = [held for case, held in cases if not _unnamed([case], [test])]
+    covered = [how for case, how in cases if not _unnamed([case], [test])]
     if not covered:
         return "unproven", ("the test report names no such test (if a helper among the run's test files fails when"
                             " run alone, name the test files in test_files)")
-    return ("survived", "") if all(covered) else ("caught", "")
+    if "failed" in covered:
+        return "caught", ""
+    if "skipped" in covered:
+        return "unproven", "the test was skipped under its break, so it did not run"
+    return "survived", ""
 
 
 def _breaks_said(tried, unbroken, needing) -> CheckResult:
@@ -813,8 +829,9 @@ def _breaks_said(tried, unbroken, needing) -> CheckResult:
     def broken(entry):
         return f"{entry['find'][:BREAK_SHOWN]!r} -> {entry['replace'][:BREAK_SHOWN]!r}"
 
-    survived = [f"{named(entry)}, broken by {broken(entry)} ({entry.get('why') or 'no reason given'})"
-                for entry, how, _ in tried if how == "survived"]
+    survivors = [{"test": named(entry), "break": broken(entry), "why": entry.get("why") or "no reason given"}
+                 for entry, how, _ in tried if how == "survived"]
+    survived = [f"{each['test']}, broken by {each['break']} ({each['why']})" for each in survivors]
     unproven = [f"{named(entry)} ({why})" for entry, how, why in tried if how == "unproven"]
     caught = sum(how == "caught" for _, how, _ in tried)
     said = [f"{len(tried)} breaks tried: {caught} caught, {len(survived)} survived, {len(unproven)} proved nothing"]
@@ -826,7 +843,27 @@ def _breaks_said(tried, unbroken, needing) -> CheckResult:
         said.append("these new tests were given no break that proved anything: "
                     + ", ".join(unbroken[:FAILING_KEPT]))
     passed = not survived and not unproven and not unbroken and (caught > 0 or needing == [])
-    return CheckResult(passed, ". ".join(said))
+    return CheckResult(passed, ". ".join(said), survived=survivors)
+
+
+SURVIVORS_FROM = "try_breaks"     # the step whose break check `no_test_survived` reads
+
+
+@register("no_test_survived")
+def no_test_survived(ctx) -> CheckResult:
+    """No test held under the break of what it claims, in the latest pass through the breaks (FR-185). Failed, it
+    sends the run to strengthen_tests, once; the break check's other findings are its own smell and send nothing
+    back, because a break that proved nothing is the breaker's miss, not the test's (the operator's "A", 2026-12-18).
+    """
+    step = _latest_step(ctx, SURVIVORS_FROM)
+    found = next((check for check in (step.checks if step is not None else None) or []
+                  if check.get("name") == BREAKS_CHECK), None)
+    survivors = (found or {}).get("survived") or []
+    if not survivors:
+        return CheckResult(True, "no test held under its break")
+    told = [f"- {each['test']}: still passes with {each['break']}, which should fail it because {each['why']}"
+            for each in survivors]
+    return CheckResult(False, "these tests still pass with what they claim broken:\n" + "\n".join(told))
 
 
 # ---- readability: a flag on functions hard to follow (FR-148) ----

@@ -141,8 +141,8 @@ in your `operator.md`.
 
 ## How a run flows
 
-A run is one attempt to carry out one request. It goes through twelve steps. Seven are done
-by an agent, each with its own persona. Five are done by plain code.
+A run is one attempt to carry out one request. It goes through thirteen steps. Seven are done
+by an agent, each with its own persona. Six are done by plain code.
 
 | # | Step | Done by | What it does | What it may change |
 |---|------|---------|--------------|--------------------|
@@ -154,11 +154,12 @@ by an agent, each with its own persona. Five are done by plain code.
 | 5 | `build` | agent: code writer | Makes the tests pass | anything except tests |
 | 6 | `test` | code | Runs the tests. They must **pass** | nothing |
 | 7 | `propose_breaks` | agent: reviewer | Proposes, for each new test, one small edit to the run's code that should make it fail. **Advisory** | nothing |
-| 8 | `try_breaks` | code | Makes each break in turn, runs the run's test files, puts the code back; a test that still passes is a **smell** (FR-185), never a reason to fail | nothing |
-| 9 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
-| 10 | `document` | agent: documenter | Writes an account of what changed, stating figures only from what the factory measured (the record's "What the factory measured") | documentation only |
-| 11 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals | nothing |
-| 12 | `finish` | code | Ends the run as accepted | nothing |
+| 8 | `try_breaks` | code | Makes each break in turn, runs the run's test files, puts the code back; what it finds is a **smell** (FR-185) | nothing |
+| 9 | `check_survivors` | code | A test that still passed with what it claims broken sends the run to `strengthen_tests` (agent: test writer, test files only), **once**; then `test` and the breaks again. Found again, it is told to the review, not chased | nothing |
+| 10 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
+| 11 | `document` | agent: documenter | Writes an account of what changed, stating figures only from what the factory measured (the record's "What the factory measured") | documentation only |
+| 12 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals | nothing |
+| 13 | `finish` | code | Ends the run as accepted | nothing |
 
 On a codebase that chooses the sprint cycle (below), step 1 is a dialogue instead: rounds of `dialogue_analyst`,
 `dialogue_planner`, `dialogue_architect` and `dialogue_check`, each asking you its own few short questions, until the

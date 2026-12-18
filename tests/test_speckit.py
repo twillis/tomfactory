@@ -163,7 +163,8 @@ def test_a_whole_run_on_a_spec_kit_target_follows_spec_kits_stages(home, kit_tar
     assert run.outcome == "accepted", run.reason
     steps = open_store(home).query("steps", {"run_id": run.id})
     assert [s.name for s in steps] == ["specify", "clarify", "plan", "tasks", "analyze", "baseline", "write_tests",
-                                       "red", "build", "test", "propose_breaks", "try_breaks", "architecture_review",
+                                       "red", "build", "test", "propose_breaks", "try_breaks", "check_survivors",
+                                       "architecture_review",
                                        "document", "converge", "retro", "finish"]
     assert [s.persona for s in steps if s.persona] == ["analyst", "analyst", "planner", "planner", "reviewer",
                                                        "test_writer", "code_writer", "reviewer", "architect",
@@ -209,7 +210,8 @@ def test_converge_sorts_differences_and_only_unbuilt_work_returns_to_the_build(h
     run, waits = to_the_end(kit_target, fake, REQUEST)
     assert run.outcome == "accepted" and waits == 1                 # a detail and unbuilt work never return to the operator
     names = [s.name for s in open_store(home).query("steps", {"run_id": run.id})]
-    assert names[-10:] == ["converge", "build", "test", "propose_breaks", "try_breaks", "architecture_review",
+    assert names[-11:] == ["converge", "build", "test", "propose_breaks", "try_breaks", "check_survivors",
+                           "architecture_review",
                            "document", "converge", "retro", "finish"]
     assert names.count("converge") == 2 and names.count("build") == 2 and names.count("specify") == 1
     assert "T002 is not done: no farewell" in fake.calls[11]["prompt"]          # the code writer is told what is unbuilt

@@ -282,3 +282,12 @@ order I would take it in: the single judging mechanism and failure-kind vocabula
 - ~~**Warning**~~ **Done** — `factory/checks.py` (hand-built) `tests_caught_breaks`: take out its `try/except sandbox.Unavailable` and the comment "a smell is not guarded by the driver as a check is", leaving only `tried = [...]`; `driver._smells` now guards every smell, so the comment is false and the guard is a second home. (S9: one home.)
   **Done** by hand after run 257's merge, at the operator's word ("Merge"): the guard and its comment are gone;
   a smell whose sandbox is unavailable is now reported by `driver._smells` (FR-107).
+
+- **To do (his "A")** — converge sends a weak Then step (FR-175) to `mend_tests` instead of only reporting it; a hand-built change to `factory/engine.py` and `factory/workflows.py`, and FR-059 amended to name the route.
+  **Done** by hand on `hand/survivors-send-back`, at the operator's "A" (2026-12-18): a survivor goes to `strengthen_tests` once, a weak Then step in converge too (`weak_then`), and a skip proves nothing.
+
+- **To decide** (the operator's "A", 2026-12-14) — after a few runs of FR-185, judge how fair the breaks are and whether a survivor of `tests_caught_breaks` should send work back.
+  **Done** by hand on `hand/survivors-send-back`, at the operator's "A" (2026-12-18): a survivor goes to `strengthen_tests` once, a weak Then step in converge too (`weak_then`), and a skip proves nothing.
+
+- **Suggestion** — `factory/checks.py` (hand-built) `_judged_break`: a test skipped under its break counts as caught, because `_cases` treats a skip as not held; count a skip as unproven instead. (FR-107: the smell should not be flattered.)
+  **Done** by hand on `hand/survivors-send-back`, at the operator's "A" (2026-12-18): a survivor goes to `strengthen_tests` once, a weak Then step in converge too (`weak_then`), and a skip proves nothing.

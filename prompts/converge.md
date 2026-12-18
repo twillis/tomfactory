@@ -66,9 +66,9 @@ Find the operator's Then steps as "The operator's acceptance scenarios", below, 
 
 For each such Then step whose function asserts less than its sentence claims (a weaker comparison, a different
 thing read, or nothing), put in `reasons` a sentence naming the Then step and saying what its sentence claims that
-the function does not assert, as a finding for the operator at merge. It is not unbuilt work: the glue is under
-the test paths, which the code writer may not change. It does not change the verdict. Given and When steps are not
-judged here.
+the function does not assert. It is not unbuilt work: the glue is under the test paths, which the code writer may
+not change. Where there is no unbuilt work, it makes the verdict `weak_then`: the test writer strengthens the glue,
+once. Given and When steps are not judged here.
 
 ## Smells
 
@@ -84,13 +84,17 @@ unbuilt work.
 
 Then give one verdict:
 
-- `accept` if there is no unbuilt work. Everything else is recorded, and the run is accepted.
+- `accept` if there is no unbuilt work and no Then step asserts less than its sentence. Everything else is
+  recorded, and the run is accepted.
 - `rework` if there is unbuilt work. It goes back to the build once; if you find unbuilt
   work again, the run is accepted and the work is left for the sprint review.
+- `weak_then` if there is no unbuilt work, but a Then step's glue asserts less than its sentence (under
+  Acceptance scenarios, above). The tests go to the test writer once; found again, the run is accepted and
+  the finding is left for the operator at merge.
 
 In your reply's JSON object:
 
-- `verdict`: accept or rework
+- `verdict`: accept, rework or weak_then
 - `unbuilt`: each thing the approved documents ask for that is missing
 - `details`: each difference that is only an implementation detail
 - `requirement_changes`: each difference that changes what is required

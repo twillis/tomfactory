@@ -58,7 +58,7 @@ uv run python -m factory approve
 uv run python -m factory show
 ```
 
-**Expect**: outcome `accepted` with a reason; steps in order `plan`, `baseline`, `write_tests`, `red`, `build`, `test`, `propose_breaks`, `try_breaks`, `architecture_review`, `document`, `review`, `finish`; the `red` step shows failing tests and the `test` step shows the same tests passing; every agent step names its persona, with the test writer and the code writer on different steps; the `write_tests` step lists the edge cases it considered; a branch name is printed. Checking out that branch in `../tomfactory-viewer` and following its documentation starts an app that shows the hello page.
+**Expect**: outcome `accepted` with a reason; steps in order `plan`, `baseline`, `write_tests`, `red`, `build`, `test`, `propose_breaks`, `try_breaks`, `check_survivors`, `architecture_review`, `document`, `review`, `finish`; the `red` step shows failing tests and the `test` step shows the same tests passing; every agent step names its persona, with the test writer and the code writer on different steps; the `write_tests` step lists the edge cases it considered; a branch name is printed. Checking out that branch in `../tomfactory-viewer` and following its documentation starts an app that shows the hello page.
 
 **Proves**: SC-001, SC-002, SC-003, SC-004, SC-006, SC-012.
 

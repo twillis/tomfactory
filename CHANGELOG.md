@@ -113,6 +113,19 @@
 
 ### Changed
 
+- **A test that survives its break is strengthened, once (FR-185, FR-175, FR-059; by hand, the operator's "A",
+  2026-12-18).** After seven runs of the breaks as advice (66 of 69 caught; the one survivor, run 255's snapshot test,
+  a real gap), a survivor now sends the run back. After `try_breaks`, the new code step `check_survivors` sends a run
+  whose latest pass left a test standing to `strengthen_tests` (the test writer, tests only, told each survivor and
+  its break), then `test` and the breaks again. Once a run: found again, it goes on and the review is told. A break
+  that proved nothing never sends a run back. In converge, a Then step whose glue asserts less than its sentence
+  gives the new verdict `weak_then`, to the same step, once.
+  - A test skipped under its break now proved nothing, where it counted as caught.
+  - The break check keeps its survivors as data (`CheckResult.survived`), which `no_test_survived` reads.
+  - Where it lives: `check_survivors` and `strengthen_tests` in `factory/workflows.py`, `no_test_survived` and
+    `_case_outcomes` in `factory/checks.py`, `prompts/strengthen_tests.md`, `prompts/converge.md`, and
+    `tests/test_survivors.py`.
+
 - **A smell that cannot be contained is reported as not run, and the other smells still run (FR-107).** Before, a smell
   whose sandbox was unavailable (`readable`, `shapes`, or any smell that runs a program) raised out of the step. Now
   `driver._smells` guards each smell: one that cannot be contained is recorded as a smell whose note says it could not

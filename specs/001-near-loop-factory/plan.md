@@ -211,7 +211,7 @@ data           store, config  ◄── operations, driver
 1. `factory request` calls `operations.request`, which records the run, creates its checkout, snapshots the factory's personas, prompts, code and ideals, and launches the driver in the background.
 2. The driver runs the run's current step as `contracts/workflow.md` "How the driver uses this" lists: fingerprint, start a step record, call the adapter for an agent step, apply the checks, undo on a guard failure, commit if the entry says so, complete the record, ask `next_step`.
 3. On `Wait` (after `plan`) it stores the plan version, sets `awaiting_approval`, notifies, and exits.
-4. `factory approve` launches the driver again at the waiting step's successor. It carries on through `baseline`, `write_tests`, `red`, `build`, `test`, `propose_breaks`, `try_breaks`, `architecture_review`, `document`, `review` and `finish`.
+4. `factory approve` launches the driver again at the waiting step's successor. It carries on through `baseline`, `write_tests`, `red`, `build`, `test`, `propose_breaks`, `try_breaks`, `check_survivors`, `architecture_review`, `document`, `review` and `finish`.
 5. Every ending — accepted, rejected, needs-me, stopped, interrupted — goes through the one `end_run` routine, which sets the outcome and reason, stops any child still recorded, and notifies.
 
 The complete rules are in [contracts/workflow.md](contracts/workflow.md).

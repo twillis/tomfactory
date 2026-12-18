@@ -47,7 +47,7 @@ def test_the_happy_path_from_an_empty_target(cycle):
     assert cycle.notify[-1] == (f"Run {run.id}: accepted", run.reason)
     assert store.get("runs", run.id).outcome == "accepted"                          # still there afterwards
     kinds = [e.kind for e in records.events_after(store, run.id, limit=5000)]
-    assert kinds.count("step_start") == 12 and kinds.count("step_end") == 12
+    assert kinds.count("step_start") == 13 and kinds.count("step_end") == 13
     assert kinds.count("commit") == 4 and kinds.count("check") >= 12 * 2
     assert [e.kind for e in records.events_after(store, run.id, limit=5000)][-1] == "notify"
 
@@ -76,7 +76,8 @@ def test_a_failed_build_is_sent_back_with_the_failure(cycle):
     run, fake, store, _ = cycle(script(build=[wrong, BUILD]))
     assert run.outcome == "accepted"
     assert names(store, run) == ["plan", "baseline", "write_tests", "red", "build", "test", "build", "test",
-                                 "propose_breaks", "try_breaks", "architecture_review", "document", "review", "finish"]
+                                 "propose_breaks", "try_breaks", "check_survivors", "architecture_review",
+                                 "document", "review", "finish"]
     builds = [s for s in store.query("steps", {"run_id": run.id}) if s.name == "build"]
     assert [b.attempt for b in builds] == [1, 2]
     retry = fake.calls[3]["prompt"]
@@ -101,7 +102,8 @@ def test_a_builder_that_reports_a_test_no_build_can_pass_sends_it_to_the_test_wr
     run, fake, store, _ = cycle(script(write_tests=WRONG_TEST, build=[DEFECT, MENDED]))
     assert run.outcome == "accepted"
     assert names(store, run) == ["plan", "baseline", "write_tests", "red", "build", "mend_tests", "test",
-                                 "propose_breaks", "try_breaks", "architecture_review", "document", "review",
+                                 "propose_breaks", "try_breaks", "check_survivors", "architecture_review",
+                                 "document", "review",
                                  "finish"]   # no second build, no red
     mend = fake.calls[3]
     assert mend["persona"].startswith("# Test writer")
@@ -303,7 +305,7 @@ def test_each_step_has_its_persona_and_the_reviewer_sees_only_the_result(cycle):
     personas = {s.name: s.persona for s in store.query("steps", {"run_id": run.id})}
     assert personas == {"plan": "planner", "baseline": None, "write_tests": "test_writer", "red": None,
                         "build": "code_writer", "test": None, "propose_breaks": "reviewer", "try_breaks": None,
-                        "architecture_review": "architect",
+                        "check_survivors": None, "architecture_review": "architect",
                         "document": "documenter", "review": "reviewer", "finish": None}
     assert personas["write_tests"] != personas["build"] != personas["review"]
     by_step = dict(zip(["plan", "write_tests", "build", "propose_breaks", "architecture_review", "document", "review"],
