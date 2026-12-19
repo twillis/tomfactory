@@ -211,7 +211,7 @@ An agent step's prompt is `prompts/<step name>.md` with placeholders written `{{
 | `build` | `request`, `plan`, `constitution`, `ideals`, `test_files`, `limits`, `failure` |
 | `mend_tests` | `request`, `plan`, `test_paths`, `limits`, `failure`, `defective_tests`, `failing_tests` (FR-150) |
 | `architecture_review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `docs_paths` |
-| `document` | `request`, `plan`, `diff`, `docs_paths` |
+| `document` | `request`, `plan`, `diff`, `docs_paths`, `measured` (FR-136), `backlog_file`, `backlog_done_file` (FR-144) |
 | `mend_docs` | `document`'s inputs, and `failure`: the doc and the claim the review named (FR-197) |
 | `propose_breaks` | `request`, `plan`, `diff`, `test_files` (FR-185) |
 | `review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `test_output`, `breaks_found` (FR-185), `docs_paths` (FR-197); `converge` is given them too |
