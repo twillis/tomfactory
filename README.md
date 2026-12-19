@@ -34,9 +34,9 @@ it makes one with you.
 
 **What you need first:** Linux (see [Linux only, for now](#linux-only-for-now)), [uv](https://docs.astral.sh/uv/),
 [git](https://git-scm.com/), [Claude Code](https://docs.claude.com/en/docs/claude-code) signed in (the agents run on
-your Claude subscription, with no API key), and bubblewrap (`sudo apt install bubblewrap`). In the clone, `uv run python
--m factory doctor` checks them all. The browser page is the workbench (`tomfactory-workbench`), installed with
-tomfactory.
+your Claude subscription, with no API key), and bubblewrap (`sudo apt install bubblewrap`). In the clone,
+`uv run python -m factory doctor` checks them all. The browser page is the workbench (`tomfactory-workbench`), installed
+with tomfactory.
 
 ## What happens next
 
