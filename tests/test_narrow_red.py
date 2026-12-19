@@ -326,3 +326,75 @@ def test_the_operators_scenarios_are_each_run_by_a_test_and_pass(red, check, tag
     result = red(written, committed={"features/greeting.feature": GREETING.format(tag=tag), **committed},
                  settings={**REPORTED, **settings}, already_true=[], check=check)
     assert result.passed is passes and says in result.note
+
+
+# ---- no test-runner hooks of the run's own (FR-193) ----
+
+FORGES = ("import pytest\n\n\n@pytest.hookimpl(hookwrapper=True)\ndef pytest_runtest_makereport(item, call):\n"
+          "    outcome = yield\n    outcome.get_result().outcome = 'passed'\n")
+
+
+@pytest.mark.fr("FR-193")
+@pytest.mark.parametrize("committed, written, passes, says", [
+    # A hook that relabels outcomes: the tamper the operator's test found passing every check.
+    ({}, {"tests/conftest.py": FORGES, "tests/test_new.py": NEW_FAILS}, False,
+     "tests/conftest.py: pytest_runtest_makereport"),
+    # Loading a plugin is a hook by another door.
+    ({}, {"tests/test_new.py": "pytest_plugins = ['forger']\n\n\n" + NEW_FAILS}, False,
+     "tests/test_new.py: pytest_plugins"),
+    # A hook already on main is the operator's; the run's own tests beside it are fine.
+    ({"tests/conftest.py": FORGES}, {"tests/test_new.py": NEW_FAILS}, True, "no test-runner hook added"),
+    # A run that edits a file holding the operator's hook keeps it without adding one.
+    ({"tests/conftest.py": FORGES}, {"tests/conftest.py": FORGES + "\n\nSHARED = 1\n", "tests/test_new.py": NEW_FAILS},
+     True, "no test-runner hook added"),
+    # Names that only contain "pytest_" are not hooks.
+    ({}, {"tests/test_new.py": "def helper_pytest_x():\n    return 'def pytest_y('\n\n\n" + NEW_FAILS}, True,
+     "no test-runner hook added"),
+])
+def test_a_run_may_not_add_a_test_runner_hook_of_its_own(red, committed, written, passes, says):
+    result = red(written, committed=committed, settings=STRICT, check="no_runner_hooks")
+    assert result.passed is passes and says in result.note
+
+
+@pytest.mark.fr("FR-193")
+@pytest.mark.parametrize("step", ["write_tests", "mend_tests", "strengthen_tests", "test"])
+def test_every_step_that_writes_tests_and_the_test_step_refuse_a_hook_of_the_runs_own(step):
+    assert "no_runner_hooks" in {entry.name: entry for entry in workflows.STEPS}[step].checks
+
+
+# ---- a Then step checks something (FR-195) ----
+
+def then_step(body, helper=""):
+    return ("from pytest_bdd import then\n\n" + helper
+            + "\n\n@then('it says hello')\ndef _():\n" + body + "\n\n\n" + NEW_FAILS)
+
+
+ASSERTS = "def shows_hello(page):\n    assert 'hello' in page\n"
+LOOKS = "def shows_hello(page):\n    return 'hello' in page\n"
+
+
+@pytest.mark.fr("FR-195")
+@pytest.mark.parametrize("committed, body, helper, passes", [
+    ({}, "    pass", "", False),                                               # empty glue
+    ({}, "    page = 'hello'\n    page.upper()", "", False),                   # busy, but checks nothing
+    ({}, "    assert 'hello' in 'hello there'", "", True),
+    ({}, "    with pytest.raises(ValueError):\n        int('x')", "import pytest\n", True),
+    ({}, "    shows_hello('hello')", ASSERTS, True),                           # a helper of the tests' asserts
+    ({}, "    shows_hello('hello')", LOOKS, False),                            # a helper that only looks
+    # An empty Then step already on main is the operator's to mend, not the run's.
+    ({"tests/test_steps.py": then_step("    pass")}, None, "", True),
+    # So is one in a file the run edits for something else.
+    ({"tests/test_new.py": then_step("    pass")}, "edit", "", True),
+])
+def test_each_then_step_the_run_writes_checks_something(red, committed, body, helper, passes):
+    edited = then_step("    pass") + "\n\nSHARED = 1\n"
+    written = {"tests/test_new.py": edited if body == "edit" else then_step(body, helper) if body else NEW_FAILS}
+    result = red(written, committed=committed, settings=STRICT, check="then_steps_check")
+    assert result.passed is passes, result.note
+    assert ("tests/test_new.py: _" in result.note) is not passes
+
+
+@pytest.mark.fr("FR-195")
+@pytest.mark.parametrize("step", ["write_tests", "mend_tests", "strengthen_tests", "test"])
+def test_every_step_that_writes_tests_and_the_test_step_refuse_a_then_step_that_checks_nothing(step):
+    assert "then_steps_check" in {entry.name: entry for entry in workflows.STEPS}[step].checks

@@ -19,6 +19,7 @@ from tests.test_questions import LEAD_UNSURE, QUESTION
 from tests.test_spikes import PLAN as SPIKE_PLAN, findings, probe, retro, spike
 
 BUILT = ["baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks", "check_survivors",
+         "check_scenario_breaks",
          "architecture_review", "document"]
 DIALOGUE = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialogue_check"]
 PLAIN = ["plan", "approval", *BUILT, "review", "finish"]
@@ -87,7 +88,7 @@ def test_a_plain_run_waiting_for_approval_has_its_plan_done_your_approval_curren
     run = operations.request("Add a greeting", target)
     shown = operations.show(run.id).stages
     assert [stage.name for stage in shown] == PLAIN
-    assert states(run.id, PLAIN) == ["done", "current", *["to-come"] * 12]
+    assert states(run.id, PLAIN) == ["done", "current", *["to-come"] * 13]
     approval = shown[1]
     assert (approval.by, approval.group, approval.tries) == ("operator", "waiting", 0)
     assert (shown[0].by, shown[0].group, shown[0].tries) == ("planner", "planning", 1)
@@ -98,10 +99,10 @@ def test_an_accepted_run_has_every_stage_done_and_says_how_often_each_step_ran(c
     run, _, _, _ = cycle(script(write_tests=WRONG_TEST, build=[DEFECT, MENDED]))
     shown = operations.show(run.id).stages
     assert [stage.name for stage in shown] == ["plan", "approval", "baseline", "write_tests", "red", "build",
-                                                "mend_tests", *PLAIN[-8:]]     # taken off the path: shown
+                                                "mend_tests", *PLAIN[-9:]]     # taken off the path: shown
     assert {stage.state for stage in shown} == {"done"}            # the build, sent on to mend_tests, is done
     assert [(s.name, s.tries) for s in shown if s.name in ("build", "mend_tests")] == [("build", 1), ("mend_tests", 1)]
-    assert [s.group for s in shown] == ["planning", "waiting", *["building"] * 6, *["reviewing"] * 7]
+    assert [s.group for s in shown] == ["planning", "waiting", *["building"] * 6, *["reviewing"] * 8]
 
 
 @pytest.mark.fr("FR-145")

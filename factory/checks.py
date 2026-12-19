@@ -5,6 +5,7 @@ whether it passed and why not. Checks are how code, not an agent, decides whethe
 acceptable. A new check is a function with `@register("name")` above it; the registry
 stamps the name on what it returns. Which checks a step gets is a rule: engine.checks_for.
 """
+import ast
 import fnmatch
 import functools
 import hashlib
@@ -258,6 +259,103 @@ def tests_added(ctx) -> CheckResult:
     added = any(under(name, ctx.target_config.test_paths) for name in written)
     return CheckResult(added, "" if added else
                        f"no test file was written under {', '.join(ctx.target_config.test_paths)}")
+
+
+@register("no_runner_hooks")
+def no_runner_hooks(ctx) -> CheckResult:
+    """The run defines no test-runner hook of its own (FR-193): a hook can relabel a failing test as passing, or rewrite
+    the reports the factory reads, so the suite and every check on it would agree with a lie (the operator's tamper
+    test, 2026-12-18). A hook is a `def pytest_<name>(` or a `pytest_plugins` the run added, in any file it touched;
+    one already on the codebase's main is its operator's. A run that needs a new one says so for the operator, who
+    adds it by hand."""
+    found = []
+    for name in sorted(ctx.checkout.touched_since_base()):
+        file = ctx.checkout.path / name
+        if not file.is_file():
+            continue
+        before = workspace.committed(ctx.checkout.path, ctx.checkout.base_commit, name) or ""
+        added = _hooks(file.read_text("utf-8", "replace")) - _hooks(before)
+        found += [f"{name}: {hook}" for hook in sorted(added)]
+    if found:
+        return CheckResult(False, "the run defines test-runner hooks, which could make the tests and their reports say "
+                           "what did not happen: " + "; ".join(found[:FAILING_KEPT]) + ". Take each out; if the "
+                           "tests truly need one, say so in the summary, for the operator to add by hand")
+    return CheckResult(True, "no test-runner hook added")
+
+
+RUNNER_HOOK = re.compile(r"^\s*(?:async\s+)?def\s+(pytest_\w+)\s*\(|^\s*(pytest_plugins)\s*[:=]", re.M)
+
+
+def _hooks(text) -> set[str]:
+    """The test-runner hooks a file's text defines, by name."""
+    return {defined or plugins for defined, plugins in RUNNER_HOOK.findall(text)}
+
+
+@register("then_steps_check")
+def then_steps_check(ctx) -> CheckResult:
+    """Each Then step the run wrote or changed checks something (FR-195): its body, or a helper it calls from the
+    codebase's tests, holds an `assert`, a `raise`, a `pytest.raises` or `pytest.fail`, or a mock's `assert_...`. A Then
+    step that checks nothing passes whatever was built, and its scenario with it. Python's Then steps, as pytest-bdd
+    and behave write them; a codebase in another language is not read yet."""
+    helpers = _test_functions(ctx)
+    empty = []
+    for name in sorted(n for n in ctx.checkout.touched_since_base() if n.endswith(".py")):
+        file = ctx.checkout.path / name
+        tree = _parsed(file.read_text("utf-8", "replace")) if file.is_file() else None
+        if tree is None:
+            continue
+        before = {ast.dump(node) for node in _then_steps(_parsed(
+            workspace.committed(ctx.checkout.path, ctx.checkout.base_commit, name) or ""))}
+        empty += [f"{name}: {node.name} (line {node.lineno})" for node in _then_steps(tree)
+                  if ast.dump(node) not in before and not _checks_something(node, helpers, set())]
+    if empty:
+        return CheckResult(False, "these Then steps check nothing, so their scenarios pass whatever is built: "
+                           + "; ".join(empty[:FAILING_KEPT]) + ". Make each assert what its sentence claims")
+    return CheckResult(True, "each Then step the run wrote checks something")
+
+
+def _parsed(text) -> ast.Module | None:
+    """A Python file's syntax tree, or None where it cannot be read as Python."""
+    try:
+        return ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+
+
+def _then_steps(tree) -> list:
+    """The functions a `then(...)` decorates: `@then(...)`, `@pytest_bdd.then(...)`, behave's `@then(...)`."""
+    def is_then(decorator):
+        called = decorator.func if isinstance(decorator, ast.Call) else decorator
+        return getattr(called, "id", None) == "then" or getattr(called, "attr", None) == "then"
+    return [node for node in ast.walk(tree or ast.Module(body=[], type_ignores=[]))
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(map(is_then, node.decorator_list))]
+
+
+def _test_functions(ctx) -> dict:
+    """Each function defined in the codebase's tests, by name, for a Then step's helpers."""
+    found = {}
+    for entry in ctx.target_config.test_paths:
+        for file in sorted((ctx.checkout.path / entry).rglob("*.py")):
+            for node in ast.walk(_parsed(file.read_text("utf-8", "replace")) or ast.Module(body=[], type_ignores=[])):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    found.setdefault(node.name, []).append(node)
+    return found
+
+
+def _checks_something(function, helpers, seen) -> bool:
+    """Whether a function, or a helper of the tests' it calls, asserts, raises or fails a test."""
+    for node in ast.walk(function):
+        if isinstance(node, (ast.Assert, ast.Raise)):
+            return True
+        if isinstance(node, ast.Call):
+            called = getattr(node.func, "id", None) or getattr(node.func, "attr", None) or ""
+            if called in ("raises", "fail") or called.startswith("assert"):
+                return True
+            if called in helpers and called not in seen:
+                seen.add(called)
+                if any(_checks_something(helper, helpers, seen) for helper in helpers[called]):
+                    return True
+    return False
 
 
 @register("tests_within_budget")
@@ -857,9 +955,10 @@ def tests_caught_breaks(ctx) -> CheckResult:
     since = time.time_ns()      # later than any break an earlier pass through `test` made (Q699, 2026-12-14)
     tried = [(entry, *_tried(ctx, entry, code, since, number))      # the driver guards a smell's sandbox (FR-107)
              for number, entry in enumerate(proposed, start=1)]
-    made = [entry["test"] for entry, how, _ in tried if how != "unproven"]     # a break that proved nothing tried none
+    made = [entry["test"] for entry, how, *_ in tried if how != "unproven"]    # a break that proved nothing tried none
     unbroken = _unnamed(needing, made) if needing is not None else []
-    return _breaks_said(tried, unbroken, needing)
+    fell = sorted({name for *_, failed in tried for name in failed})     # FR-194: the scenarios some break failed
+    return replace(_breaks_said(tried, unbroken, needing), scenarios=fell)
 
 
 def _needing_breaks(ctx) -> list[str] | None:
@@ -880,15 +979,16 @@ def _proposed_breaks(ctx) -> list:
     return breaks if isinstance(breaks, list) else []
 
 
-def _tried(ctx, entry, code, since, number) -> tuple[str, str]:
-    """One break, made, judged and put back: ("caught" | "survived" | "unproven", why it proved nothing).
+def _tried(ctx, entry, code, since, number) -> tuple[str, str, list]:
+    """One break, made, judged and put back: ("caught" | "survived" | "unproven", why it proved nothing, the operator's
+    scenarios the scenario report says did not pass under it (FR-194)).
 
     Each break gets a modification time of its own, later than `since` and than the file's own, and the file gets
     its original one back. So a language that caches compiled files by time and size (Python does, to the second)
     never runs an earlier break's code, from this pass through `test` or an earlier one."""
     unusable = _unusable(ctx, entry, code)
     if unusable:
-        return "unproven", unusable
+        return "unproven", unusable, []
     file = ctx.checkout.path / entry["file"]
     before = file.stat()
     broken = file.read_bytes().replace(entry["find"].encode(), entry["replace"].encode())
@@ -896,7 +996,9 @@ def _tried(ctx, entry, code, since, number) -> tuple[str, str]:
     try:
         file.write_bytes(broken)
         os.utime(file, ns=(before.st_atime_ns, its_time))
-        return _judged_break(ctx, entry["test"])
+        how, why = _judged_break(ctx, entry["test"])
+        failed = [name for name, passed in (_scenarios_run(ctx) or {}).items() if not passed]
+        return how, why, (failed if how != "unproven" else [])
     finally:
         ctx.checkout.undo()     # from the commit `test` made, not from memory: a factory that stops here loses nothing
         os.utime(file, ns=(before.st_atime_ns, before.st_mtime_ns))
@@ -959,10 +1061,10 @@ def _breaks_said(tried, unbroken, needing) -> CheckResult:
         return f"{entry['find'][:BREAK_SHOWN]!r} -> {entry['replace'][:BREAK_SHOWN]!r}"
 
     survivors = [{"test": named(entry), "break": broken(entry), "why": entry.get("why") or "no reason given"}
-                 for entry, how, _ in tried if how == "survived"]
+                 for entry, how, *_ in tried if how == "survived"]
     survived = [f"{each['test']}, broken by {each['break']} ({each['why']})" for each in survivors]
-    unproven = [f"{named(entry)} ({why})" for entry, how, why in tried if how == "unproven"]
-    caught = sum(how == "caught" for _, how, _ in tried)
+    unproven = [f"{named(entry)} ({why})" for entry, how, why, _ in tried if how == "unproven"]
+    caught = sum(how == "caught" for _, how, *_ in tried)
     said = [f"{len(tried)} breaks tried: {caught} caught, {len(survived)} survived, {len(unproven)} proved nothing"]
     if survived:
         said.append("these tests still pass with what they claim broken: " + "; ".join(survived))
@@ -976,6 +1078,34 @@ def _breaks_said(tried, unbroken, needing) -> CheckResult:
 
 
 SURVIVORS_FROM = "try_breaks"     # the step whose break check `no_test_survived` reads
+
+
+@register("scenarios_caught_breaks")
+def scenarios_caught_breaks(ctx) -> CheckResult:
+    """Each scenario of the operator's the run bound failed under at least one break of the run's code (FR-194): proof
+    that its steps check what they say, which a step that asserts nothing would never give. A scenario the baseline
+    already ran is not asked again, nor one written ahead (@wip). It reads only what the break check recorded, as each
+    break's report was read before the checkout was put back."""
+    wanted = _operator_scenarios(ctx)
+    if not wanted:
+        return CheckResult(True, "the codebase has no operator scenarios")
+    if not ctx.target_config.scenario_report:
+        return CheckResult(True, f"not checked: the codebase has {len(wanted)} operator scenarios and no"
+                           " scenario_report setting to read which ran")
+    step = _latest_step(ctx, SURVIVORS_FROM)
+    found = next((check for check in (step.checks if step is not None else None) or []
+                  if check.get("name") == BREAKS_CHECK), None)
+    if found is None or found.get("scenarios") is None:
+        return CheckResult(True, "not checked: no breaks were tried on this codebase")
+    before, fell = set(_scenarios_before(ctx)), set(found["scenarios"])
+    bound = [name for name in wanted if name not in before]
+    standing = [name for name in bound if name not in fell]
+    if standing:
+        return CheckResult(False, "no break of the run's code made these scenarios of the operator's fail, so nothing "
+                           "shows their steps check what they say: " + "; ".join(standing[:FAILING_KEPT])
+                           + ". Make each Then step assert what its sentence claims, so breaking that behaviour"
+                           " fails it")
+    return CheckResult(True, f"each of the {len(bound)} scenarios the run bound failed under a break of its code")
 
 
 @register("no_test_survived")

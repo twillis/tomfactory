@@ -185,8 +185,9 @@ def test_the_final_reviews_are_told_the_latest_breaks_note():
 def test_breaks_come_after_the_tests_pass_and_advise_the_final_reviews(table):
     def step(name):
         return engine.get(name, table)
-    assert [step(name).on_pass for name in ("test", "propose_breaks", "try_breaks", "check_survivors")] == [
-        "propose_breaks", "try_breaks", "check_survivors", "architecture_review"]
+    assert [step(name).on_pass for name in ("test", "propose_breaks", "try_breaks", "check_survivors",
+                                            "check_scenario_breaks")] == [
+        "propose_breaks", "try_breaks", "check_survivors", "check_scenario_breaks", "architecture_review"]
     proposer = step("propose_breaks")
     assert (proposer.advisory, proposer.capabilities, proposer.may_change, proposer.may_ask) == (
         True, "read", "nothing", False)
@@ -204,3 +205,58 @@ def test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending
     told = " ".join((config.PROMPTS_DIR / f"{prompt}.md").read_text().split())
     for phrase in ("{{breaks_found}}", "still passes under the break the factory made", ruling):
         assert phrase in told, phrase
+
+
+# ---- the operator's scenarios must each fail under a break (FR-194) ----
+
+DOUBLING = "Feature: Doubling\n  Scenario: Two doubles to four\n    Then two doubles to four\n"
+SCENARIO = "features/doubling.feature: Two doubles to four"
+BDD = " -p pytest_bdd.plugin --cucumberjson=scenarios.json"      # the fake codebases load no plugin unasked
+SCENARIOS = {"red_command": NARROWED["red_command"] + BDD, "test_report": "red-report.xml",
+             "scenario_report": "scenarios.json", "hand_built": ("features/",)}
+
+
+def doubling_glue(then):
+    return ("from pytest_bdd import scenario, then\n\nfrom calc import double\n\n\n"
+            "@scenario('../features/doubling.feature', 'Two doubles to four')\ndef test_doubling():\n    pass\n\n\n"
+            f"@then('two doubles to four')\ndef _():\n    assert {then}\n")
+
+
+class WithBreaks(Records):
+    """The records as `check_scenario_breaks` reads them: the break check's result, and the baseline's scenarios."""
+
+    def __init__(self, tried, before=()):
+        super().__init__()
+        self.steps["try_breaks"] = [Row(checks=[{**dataclasses.asdict(tried), "name": checks.BREAKS_CHECK}])]
+        self.steps["baseline"] = [Row(checks=[{"name": "baseline", "scenarios": list(before)}])]
+
+
+@pytest.mark.fr("FR-194")
+@pytest.mark.parametrize("then, before, passes, says", [
+    # Its Then step pins the value, so breaking double() fails the scenario: proof it checks what it says.
+    ("double(2) == 4", (), True, "each of the 1 scenarios the run bound failed under a break"),
+    # A Then step that asserts less than its sentence passes under the break, and the run is stopped.
+    ("double(2) > 0", (), False, SCENARIO),
+    # A scenario the baseline already ran is not the run's to prove again.
+    ("double(2) > 0", (SCENARIO,), True, "each of the 0 scenarios"),
+])
+def test_each_scenario_the_run_bound_fails_under_some_break_of_its_code(breaks, then, before, passes, says):
+    helpers = {"features/doubling.feature": DOUBLING, "tests/test_doubling.py": doubling_glue(then)}
+    tried, checkout = breaks(Records(breaks=[a_break(test="test_doubling")]), settings={**NARROWED, **SCENARIOS},
+                             helpers=helpers)
+    records = WithBreaks(tried, before)
+    settings = dataclasses.replace(config.read_target_config(checkout.path, "HEAD"), **{**NARROWED, **SCENARIOS})
+    context = CheckContext(run=records.run, step=Step("check_scenario_breaks", "code", on_pass="architecture_review"),
+                           checkout=checkout, target_config=settings, changed=set(), envelope=None, before="",
+                           stderr_file=open(checkout.path.parent / "stderr2.txt", "w"), on_child=lambda group: None,
+                           timeout=60, store=records)
+    result = checks.get("scenarios_caught_breaks")(context)
+    assert result.passed is passes and says in result.note, result.note
+
+
+@pytest.mark.fr("FR-194")
+def test_a_scenario_that_never_fails_under_a_break_is_strengthened_once_then_the_run_is_rejected():
+    step = {entry.name: entry for entry in workflows.STEPS}["check_scenario_breaks"]
+    assert step.on_fail.step == "strengthen_tests" and step.on_fail.at_most == 1
+    assert step.on_fail.then == engine.End("rejected", step.on_fail.then.reason)
+    assert "FR-194" in step.on_fail.then.reason

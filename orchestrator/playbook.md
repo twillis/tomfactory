@@ -206,6 +206,11 @@ check's points as written").
   passes, read from the Cucumber report its `scenario_report` names (pytest-bdd: `--cucumberjson=<path>` on both
   `test_command` and `red_command`). Scenarios written ahead of their run carry `@wip`, which leaves them out; the
   request of the run that builds them says to take the tag off.
+- A run may not add a test-runner hook (FR-193): a `conftest.py` hook can relabel a failing test as passing, and the
+  suite and every report would agree. If a run's tests need one, add it on main by hand first.
+- Every Then step a run writes must check something (FR-195), and every scenario a run binds must fail under some
+  break of its code (FR-194), or the run is rejected after one try at strengthening. A rejection there is the factory
+  saying a scenario's steps were not shown to check what they say; read the steps before re-sending.
 - A scenario that already has glue is different: rewording it on main before its run makes main's baseline fail, and
   the run stops before it builds (target_c E8, run 212, 2026-12-04). Reword it in the run's request and change the
   feature file at merge, or mark its glue expected to fail (non-strict xfail) on main with the run named to remove it.

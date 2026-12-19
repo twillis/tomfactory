@@ -35,7 +35,7 @@ def test_a_test_that_survives_its_break_is_strengthened_once_and_the_run_goes_on
     run, fake, store, _ = cycle(script(propose_breaks=[BREAKS, STRENGTHENED, BREAKS]))
     assert run.outcome == "accepted", run.reason
     assert names(store, run)[5:] == ["test", "propose_breaks", "try_breaks", "check_survivors", "strengthen_tests",
-                                     "test", "propose_breaks", "try_breaks", "check_survivors",
+                                     "test", "propose_breaks", "try_breaks", "check_survivors", "check_scenario_breaks",
                                      "architecture_review", "document", "review", "finish"]
     strengthen = next(call for call in fake.calls if call["prompt"].startswith("# Task: strengthen"))
     assert strengthen["persona"].startswith("# Test writer")
@@ -77,7 +77,7 @@ def test_only_a_test_that_survived_its_latest_break_fails_the_survivor_check(rec
 @pytest.mark.fr("FR-185")
 @pytest.mark.parametrize("step, verdict, attempts, goes_to", [
     ("check_survivors", None, {}, Run("strengthen_tests")),
-    ("check_survivors", None, {"strengthen_tests": 1}, Run("architecture_review")),
+    ("check_survivors", None, {"strengthen_tests": 1}, Run("check_scenario_breaks")),
     ("converge", "weak_then", {}, Run("strengthen_tests")),
     ("converge", "weak_then", {"strengthen_tests": 1}, Run("retro")),
 ], ids=["a survivor", "a survivor again", "a weak Then step", "a weak Then step again"])
@@ -94,5 +94,5 @@ def test_the_test_writer_strengthens_only_tests_and_its_work_is_tested_and_broke
     strengthen = engine.get("strengthen_tests", table)
     assert (strengthen.persona, strengthen.may_change, strengthen.on_pass) == ("test_writer", "tests", "test")
     assert engine.get("check_survivors", table).on_fail == Rework("strengthen_tests", at_most=1,
-                                                                  then="architecture_review")
+                                                                  then="check_scenario_breaks")
     assert "strengthen_tests" not in [entry.name for entry in engine.main_path(table)]     # reached only by a route
