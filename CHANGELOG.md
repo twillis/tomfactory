@@ -6,8 +6,9 @@
 
 - **The docs stay true in every merge (FR-197 to FR-201).** The documenter finds what the change made untrue in the docs
   under `docs_paths` and fixes it where it stands, not only writes the changelog entry. Each final review names a doc
-  the change made untrue, with its claim: the documenter is sent back to it once (`mend_docs`), and if the review names
-  one again the run is rejected, saying which doc. The suite checks that the README and the manual name only the
+  the change made untrue, with its claim. A doc under `docs_paths` sends the work back to the documenter once
+  (`mend_docs`); if the review names one again the run is rejected, saying which doc. A tidy's review, and a doc outside
+  `docs_paths`, name it for the orchestrator to fix at merge (FR-200, Q725). The suite checks that the README and the manual name only the
   `factory` commands, `.factory.toml` settings and steps the factory has. It reads code blocks and the table of steps,
   never prose (FR-201). The orchestrator's playbook makes the same check before it asks you to merge a change made by
   hand. The default `docs_paths` is now `docs/`, `CHANGELOG.md` and `README.md` (FR-199), so a new codebase's
