@@ -10,6 +10,17 @@ from factory.engine import (DEFECTIVE_TESTS, EFFORTS, END_ACCEPTED, END_AS_FOUND
 
 # ---- the plain workflow: a change, test first ----
 
+UNTRUE_DOC = "untrue_doc"     # a final review's verdict: a doc the change made untrue (FR-197)
+_DOCS_STILL_UNTRUE = End("rejected", "a doc is still untrue after the documenter's second try (FR-197)")
+
+# Documented before it is reviewed, so the reviewer judges the whole change.
+# Given what the factory measured, so it claims nothing about tests, budget or coverage it was not (FR-136).
+# The backlog is the architect's alone: it sees what the change answered and closes it (FR-144).
+_DOCUMENT = Step("document", "agent", persona="documenter", capabilities="read+edit", may_change="docs_but_backlog",
+                 on_pass="review", commit_after=True, model="light",
+                 inputs=("request", "plan", "diff", "docs_paths", "measured", "backlog_file", "backlog_done_file"),
+                 envelope={"summary": "text", "files_changed": "list"})
+
 STEPS: list[Step] = [
     # "spec" allows spec kit's documents where the target uses spec kit, and nothing elsewhere:
     # so in this plain cycle the planner changes no file.
@@ -92,20 +103,21 @@ STEPS: list[Step] = [
                  "backlog_done_file", "run_name", "readability"),
          envelope={"summary": "text", "suggestions": "list", "warnings": "list"}),
 
-    # Documented before it is reviewed, so the reviewer judges the whole change.
-    # Given what the factory measured, so it claims nothing about tests, budget or coverage it was not (FR-136).
-    # The backlog is the architect's alone: it sees what the change answered and closes it (FR-144).
-    Step("document", "agent", persona="documenter", capabilities="read+edit", may_change="docs_but_backlog",
-         on_pass="review", commit_after=True, model="light",
-         inputs=("request", "plan", "diff", "docs_paths", "measured", "backlog_file", "backlog_done_file"),
-         envelope={"summary": "text", "files_changed": "list"}),
+    _DOCUMENT,
+    # Not on the usual path: reached only from a final review that names a doc the change made untrue, with the doc
+    # and the claim as its failure; then the review again (the operator's "A", 2026-12-18). A step of its own, not a
+    # rework of `document`: `document` runs once before every review, so no cap on it could mean "once".
+    replace(_DOCUMENT, name="mend_docs", inputs=(*_DOCUMENT.inputs, "failure")),
 
     # A reply that contradicts itself (accept, with broken ideals) is asked for again.
     # Given the hand-built list, to find the operator's acceptance scenarios among (FR-175).
+    # A doc the change made untrue goes to the documenter once; named again, the run is rejected (FR-197). Given the
+    # documentation paths, to tell a doc the documenter may mend from one the orchestrator fixes at merge.
     Step("review", "agent", persona="reviewer", on_pass="finish", on_fail=Rework("review"),
-         routes={"reject": End("rejected")}, model="standard",
+         routes={"reject": End("rejected"), UNTRUE_DOC: Rework("mend_docs", at_most=1, then=_DOCS_STILL_UNTRUE)},
+         model="standard",
          inputs=("request", "run_kind", "plan", "constitution", "ideals", "diff", "test_output", "breaks_found",
-                 "hand_built"),
+                 "hand_built", "docs_paths"),
          envelope={"verdict": "verdict", "reasons": "list", "ideals_broken": "list"}),
 
     Step("finish", "code", on_pass=END_ACCEPTED),
@@ -161,17 +173,19 @@ SPEC_KIT_STEPS: list[Step] = [
     _plain["strengthen_tests"],
     _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
+    replace(_plain["mend_docs"], on_pass="converge"),
 
     # The scope assessment: is what was built what was approved? (FR-058, FR-059, FR-090)
-    # After approval nothing returns to planning: unbuilt work goes back to the build once, and
-    # everything else is recorded for the sprint review the run ends with.
+    # After approval nothing returns to planning: unbuilt work goes back to the build once, an untrue doc to the
+    # documenter once (FR-197), and everything else is recorded for the sprint review the run ends with.
     Step("converge", "agent", persona="reviewer", on_pass="retro", on_fail=Rework("converge"),
          speckit=("converge",), model="standard", ideals_stop=False,
          routes={"rework": Rework("build", at_most=2, then="retro"),       # found twice: left for the review
                  # a Then step's glue asserts less than its sentence (FR-175): the tests are strengthened, once
-                 "weak_then": Rework("strengthen_tests", at_most=1, then="retro")},
+                 "weak_then": Rework("strengthen_tests", at_most=1, then="retro"),
+                 UNTRUE_DOC: Rework("mend_docs", at_most=1, then=_DOCS_STILL_UNTRUE)},
          inputs=("request", "plan", "constitution", "ideals", "diff", "test_output", "breaks_found", "red_output",
-                 "planning_answers", "hand_built"),
+                 "planning_answers", "hand_built", "docs_paths"),
          envelope={"verdict": "verdict", "unbuilt": "list", "details": "list", "requirement_changes": "list",
                    "reasons": "list", "ideals_broken": "list"}),
 
@@ -239,6 +253,7 @@ SPRINT_STEPS: list[Step] = [
     _plain["check_scenario_breaks"],
     _plain["strengthen_tests"], _plain["architecture_review"],
     replace(_plain["document"], on_pass="converge"),
+    replace(_plain["mend_docs"], on_pass="converge"),
     replace(_converge, speckit=()),                    # no spec kit stage, whatever is set up
     _retro,
     _plain["finish"],
@@ -336,7 +351,7 @@ STAGE_GROUPS = {
     "building": ("baseline", "write_tests", "red", "build", "mend_tests", "strengthen_tests", "test", "tidy_tests",
                  "tidy_code", "probe", "run_probe"),
     "reviewing": ("propose_breaks", "try_breaks", "check_survivors", "check_scenario_breaks", "architecture_review",
-                  "document", "review",
+                  "document", "mend_docs", "review",
                   "converge", "retro",
                   "write_findings", "spike_retro", "finish"),
 }
@@ -394,8 +409,9 @@ def overridden(workflow, overrides) -> list[Step]:
             else:
                 changes["smells"] = tuple(dict.fromkeys([*step.smells, *given["smells"]]))     # added, never removed
         if "rework_at_most" in given:
+            # The untrue-doc route's once is the operator's ruling, not a codebase's to change (FR-197).
             capped = {verdict: route for verdict, route in step.routes.items()
-                      if isinstance(route, Rework) and route.at_most is not None}
+                      if verdict != UNTRUE_DOC and isinstance(route, Rework) and route.at_most is not None}
             value = given["rework_at_most"]
             if not capped:
                 problems.append(f"[steps.{step.name}]: rework_at_most needs a capped rework route; it has none")
@@ -407,6 +423,11 @@ def overridden(workflow, overrides) -> list[Step]:
     if problems:
         raise ValueError("this codebase's .factory.toml: " + "; ".join(problems))
     return result
+
+
+def step_names() -> set[str]:
+    """Every step any workflow has: the one home of that set, for the docs' check (FR-201) and its tests."""
+    return {step.name for table in WORKFLOWS for step in table}
 
 
 def workflow_for(spec_kit, run_kind, cycle="auto") -> list[Step]:

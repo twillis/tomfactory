@@ -147,7 +147,7 @@ by an agent, each with its own persona. Six are done by plain code.
 | 10 | `check_scenario_breaks` | code | Each of your scenarios the run bound must have failed under at least one break, proof its steps check what they say; if not, `strengthen_tests` **once**, then the run is **rejected** (FR-194) | nothing |
 | 11 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
 | 12 | `document` | agent: documenter | Writes an account of what changed, stating figures only from what the factory measured (the record's "What the factory measured") | documentation only |
-| 13 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals | nothing |
+| 13 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals. A doc the change made untrue goes to `mend_docs` (agent: documenter, documentation only) **once**, then the review again; found again, the run is **rejected** (FR-197) | nothing |
 | 14 | `finish` | code | Ends the run as accepted | nothing |
 
 On a codebase that chooses the sprint cycle (below), step 1 is a dialogue instead: rounds of `dialogue_analyst`,
@@ -421,7 +421,7 @@ following that stage's instructions from the codebase itself:
 | *wait* | you | **The one approval: specification, plan and tasks, with analyze's findings as notes** |
 | `write_tests`, `build` | test writer, code writer | Following spec kit's implement stage, tests first |
 | `architecture_review`, `document` | architect, documenter | As in the plain cycle |
-| `converge` | reviewer | Is what was built what you approved? |
+| `converge` | reviewer | Is what was built what you approved? A doc the change made untrue goes to `mend_docs` **once**, then `converge` again; found again, the run is **rejected** (FR-197) |
 | `retro` | facilitator | The sprint's retro, about the factory: advice, never a gate |
 
 The documents are on the run's branch under `specs/<branch name>/`, for example
@@ -866,7 +866,8 @@ A codebase may tune the steps it already has, in its `.factory.toml`, without ch
 factory. Each `[steps.<name>]` table may set only `model` (a grade), `effort` (how hard an
 agent step thinks: `low`, `medium`, `high`, `xhigh` or `max`, passed to the agent program as
 `--effort`; with none set, `medium`), `timeout` (seconds), `smells` (added to
-the step's own, never removed) and `rework_at_most` (the cap on a step's capped rework route);
+the step's own, never removed) and `rework_at_most` (the cap on a step's capped rework routes; not the
+untrue-doc route, whose once is the operator's ruling);
 `climbs_to` sets how high a retried step's model climbs, and `effort_climbs_to` (default `high`)
 how high its effort climbs: a retry thinks one effort harder, as it runs one grade stronger. Raising a step's effort is the cheaper way to
 ask it to think harder than moving it to a bigger model. Nothing that decides
