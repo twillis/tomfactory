@@ -175,6 +175,8 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Tidy** — `factory/run_record.py`: "What changed" shows `document`'s summary, not `mend_docs`'s, after a mend. (The plan's tidy.)
 - **Tidy** — a tidy's untrue docs reach the operator only through the final review's `reasons`; nothing on the run record lists them. (The plan's tidy.)
 - **Tidy** — a malformed `mend_docs` reply loses the doc and the claim for its retry (`inputs._failure`). (The plan's tidy.)
+- **Suggestion** — `prompts/document.md` and `prompts/mend_docs.md`: both still say "Do not change code or tests" and "Write nothing under docs/runs/"; move those two rules into `prompts/fragments/true_docs.md`'s "Where documentation goes", so moving the run record means editing one prompt, not two. (S9: one home.)
+- **Suggestion** — `specs/001-near-loop-factory/contracts/workflow.md` inputs table: the `document` row lists 4 of its 7 inputs (`measured`, `backlog_file`, `backlog_done_file` missing), and the new `mend_docs` row defers to it, though `true_docs.md` needs all three and `inputs.fill` refuses without them; list them. (Docs match the code.)
 
 ## The workbench (joined this codebase 2026-12-18; its requirements are WB-n in `specs/workbench/`)
 
