@@ -16,6 +16,11 @@ from factory import operations
 PROG = "factory"
 
 
+def console() -> None:
+    """The `factory` command `uv tool install` puts on the PATH: what `python -m factory` runs."""
+    sys.exit(main(sys.argv[1:]))
+
+
 def main(argv) -> int:
     """Run one command. Returns 0 when it did what was asked, 1 when it refused, 2 for bad usage."""
     parser = build_parser()

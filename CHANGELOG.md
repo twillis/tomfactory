@@ -4,6 +4,11 @@
 
 ### Added
 
+- **`./install.sh`: the whole setup, one step at a time (FR-196).** It checks what it cannot install (and names the
+  command for each), then, asking first with what and why for each step: puts `tomfactory`, `tomfactory-workbench`
+  and the new `factory` command on the PATH, adds `/factory` to Claude Code, makes a rules file from a template, and
+  runs `factory doctor`. `a` answers yes to the rest; `-y` or `--yes` asks nothing. It never runs `sudo`.
+
 - **The operator's scenarios must prove they check something (FR-194, FR-195).** Every Then step a run writes must
   hold a real check (an `assert`, `raise`, `pytest.raises`, `pytest.fail`, or a helper that does); and every
   scenario a run binds must fail under at least one break of the run's code, or the tests are strengthened once and
