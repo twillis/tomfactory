@@ -11,6 +11,7 @@ dependencies = [
 [project.scripts]
 tomfactory = "factory.coordinator:main"
 tomfactory-workbench = "workbench.cli:main"
+factory = "factory.cli:console"     # the factory's commands, as `python -m factory` runs them
 
 [dependency-groups]
 dev = [

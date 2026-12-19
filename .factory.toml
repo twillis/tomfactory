@@ -24,4 +24,5 @@ hand_built = [
     "factory/known_good.py",       # the known-good copy, the canary and the rollback (FR-168, FR-169)
     ".factory.toml",
     "features/",                   # the workbench's Gherkin scenarios: the operator's specification of it
+    "install.sh",                  # what runs on a newcomer's machine, asking first (FR-196)
 ]

@@ -12,8 +12,14 @@ Install it once:
 
 ```bash
 git clone https://github.com/twillis/tomfactory.git
-cd tomfactory && uv tool install --editable .
+cd tomfactory && ./install.sh
 ```
+
+The installer goes one step at a time: for each it says what it does and why, and asks before doing it. Answer `a` to
+let it do the rest without asking, or run `./install.sh -y` to skip the questions altogether. It puts the
+`tomfactory`, `tomfactory-workbench` and `factory` commands on your PATH, adds `/factory` to Claude Code, makes a
+file for your own rules, and checks that everything works. It never runs `sudo`: what it cannot install, it names,
+with the command to install it.
 
 Then go to where your code lives (`cd ~/projects`), and:
 
@@ -34,9 +40,9 @@ it makes one with you.
 
 **What you need first:** Linux (see [Linux only, for now](#linux-only-for-now)), [uv](https://docs.astral.sh/uv/),
 [git](https://git-scm.com/), [Claude Code](https://docs.claude.com/en/docs/claude-code) signed in (the agents run on
-your Claude subscription, with no API key), and bubblewrap (`sudo apt install bubblewrap`). In the clone,
-`uv run python -m factory doctor` checks them all. The browser page is the workbench (`tomfactory-workbench`), installed
-with tomfactory.
+your Claude subscription, with no API key), and bubblewrap (`sudo apt install bubblewrap`). The installer checks for
+each, and `factory doctor` checks them again any time. The browser page is the workbench (`tomfactory-workbench`),
+installed with tomfactory.
 
 ## What happens next
 
@@ -124,8 +130,12 @@ only on Linux, and without containment it refuses to run them. It has not been r
 
 ## What it has been run on
 
-Mostly Python with [pytest](https://docs.pytest.org/), itself included, over more than 250 runs; a C++ codebase over
-many runs; and a TypeScript web app with a database, built from an empty folder, entirely from the browser (2026-12-18).
+- An ERP library, and two apps built on it (Python)
+- A DuckDB grammar extension (C++)
+- A TypeScript web app with a database, built from an empty folder entirely in the browser
+- tomfactory itself (Python)
+
+More than 250 runs, mostly Python, with [pytest](https://docs.pytest.org/).
 A codebase names its own commands for setup and tests in `.factory.toml`, and the factory reads JUnit XML, which nearly
 every test runner writes. Two checks, coverage and cognitive complexity, read Python's tools only, and are off
 elsewhere.

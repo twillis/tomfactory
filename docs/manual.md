@@ -41,7 +41,7 @@ became a change to the factory, made test first. The record of each is in
 `specs/001-near-loop-factory/changes/`.
 
 Then it was used on something bigger: **thirteen runs (18 to 30)** built the first layers of
-target_a, a schema-driven, multi-tenant business system, in Python, from a specification the
+an ERP library: a schema-driven, multi-tenant business system, in Python, from a specification the
 operator wrote first. Its first package needed SQLAlchemy, Pyramid and a PostgreSQL driver, and
 containment let in none of them, so a codebase can now name its tools and a setup command. The
 runs on Opus and Fable showed planning took two-thirds of the time, so a run now waits once, at
@@ -59,7 +59,7 @@ About 4,350 lines of Python, 654 tests, standard library plus pytest. What is ne
 You can run the factory by hand with the commands below. Or let Claude Code drive it for you:
 write the requests, prepare what the agents need, watch the runs, read every plan and result,
 and bring you only the decisions that are yours. That is the `/factory` command, and it is how
-the target_a runs (18 to 30) were done.
+the ERP library's runs (18 to 30) were done.
 
 It is two files in `orchestrator/`:
 
@@ -74,7 +74,7 @@ the start of a session, and where it disagrees with the playbook, it wins. It is
 
 ### The quickest way: `tomfactory`
 
-In the clone, after `uv sync`, put the command on your PATH:
+The installer (`./install.sh`, in the README) puts the command on your PATH; by hand, in the clone, it is:
 
 ```bash
 uv tool install --editable .
@@ -99,7 +99,7 @@ Claude Code. It needs the editable install to find `orchestrator/` beside the fa
 
 ### `/factory` inside a session you already have
 
-To install the command into Claude Code, after the steps under "What it needs" below:
+The installer's step 3 adds the command to Claude Code. By hand, after the steps under "What it needs" below:
 
 ```bash
 git clone https://github.com/twillis/tomfactory.git
@@ -243,7 +243,8 @@ documents under `specs/` hold the plan, and the record is written at the end onl
 Commands are run from this folder as `uv run python -m factory <command>`, or from any directory as
 `uv run --project /path/to/tomfactory python -m factory <command>`: `uv sync` installs the factory into
 its own environment. Below they are
-written `factory <command>` for short; an alias makes that literal:
+written `factory <command>`: the installer puts a `factory` command on your PATH that runs them, from any folder.
+Without it, an alias does the same:
 
 ```bash
 alias factory='uv run --project /path/to/tomfactory python -m factory'
@@ -674,12 +675,12 @@ test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider"
   its job, and it can write to the codebase's own home.
 - **`readable`** names other codebases its commands may read and never change, for one
   codebase built on another (an app on its framework, as an editable path dependency):
-  `readable = ["../target_a"]`, a path from this codebase's folder or a whole one. Each must
+  `readable = ["../erp-library"]`, a path from this codebase's folder or a whole one. Each must
   be a folder with its own git repository, and is let in read-only at its own path, so a path
   dependency written as a whole path works inside. Its build must not write into its own
   tree (setuptools' `egg-info` does; hatchling does not) (FR-163).
 - **`readable_docs`** names another codebase's developer docs, never its source, for the
-  agents that plan and build: `readable_docs = ["../target_a:docs", "../target_a:README.md"]`,
+  agents that plan and build: `readable_docs = ["../erp-library:docs", "../erp-library:README.md"]`,
   each `<codebase path>:<file or folder>`. Before each agent step the factory copies them, as
   committed at that codebase's head, read-only into `.factory-built-on/<its name>/` in the
   checkout (kept out of git), and tells the agent to learn the other codebase from them alone
@@ -755,7 +756,7 @@ switch it off, or to your own language's equivalent.
 
 ### Red runs the run's own tests, if the codebase says how
 
-Baseline, red and the test step after the build each ran the whole suite: on target_a about five and a half minutes
+Baseline, red and the test step after the build each ran the whole suite: on the ERP library about five and a half minutes
 each. Red's job is only to show that the run's new tests fail before the build, so a codebase may say how to run some
 of its tests:
 
@@ -810,7 +811,7 @@ The longest line, the test budget, coverage and readability are **smells**. A st
 beside its `checks=`: they are measured after the step's own checks pass, and what they find is
 kept with the step and listed under "Smells" in the run's record, for the operator to tidy at
 merge or in a later tidy. A smell never sends work back, never ends a run, and the final review
-is told it is no reason to reject. On target_a the line check had sent work back seven times and
+is told it is no reason to reject. On the ERP library the line check had sent work back seven times and
 once ended a run as needs-me for one line; the budget had never fired.
 
 ### Readability: functions hard to follow, flagged for the architect
