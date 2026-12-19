@@ -146,8 +146,8 @@ by an agent, each with its own persona. Six are done by plain code.
 | 9 | `check_survivors` | code | A test that still passed with what it claims broken sends the run to `strengthen_tests` (agent: test writer, test files only), **once**; then `test` and the breaks again. Found again, it is told to the review, not chased | nothing |
 | 10 | `check_scenario_breaks` | code | Each of your scenarios the run bound must have failed under at least one break, proof its steps check what they say; if not, `strengthen_tests` **once**, then the run is **rejected** (FR-194) | nothing |
 | 11 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
-| 12 | `document` | agent: documenter | Writes an account of what changed, stating figures only from what the factory measured (the record's "What the factory measured") | documentation only |
-| 13 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals. A doc the change made untrue goes to `mend_docs` (agent: documenter, documentation only) **once**, then the review again; found again, the run is **rejected** (FR-197) | nothing |
+| 12 | `document` | agent: documenter | Writes an account of what changed, and fixes the docs under `docs_paths` that the change made untrue (FR-198); states figures only from what the factory measured (the record's "What the factory measured") | documentation only |
+| 13 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals. A doc under `docs_paths` the change made untrue goes to `mend_docs` (agent: documenter, documentation only) **once**, then the review again; found again, the run is **rejected** (FR-197). A doc outside `docs_paths`, or any doc a tidy's review names, is named for the orchestrator to fix at merge (FR-200) | nothing |
 | 14 | `finish` | code | Ends the run as accepted | nothing |
 
 On a codebase that chooses the sprint cycle (below), step 1 is a dialogue instead: rounds of `dialogue_analyst`,
@@ -421,7 +421,7 @@ following that stage's instructions from the codebase itself:
 | *wait* | you | **The one approval: specification, plan and tasks, with analyze's findings as notes** |
 | `write_tests`, `build` | test writer, code writer | Following spec kit's implement stage, tests first |
 | `architecture_review`, `document` | architect, documenter | As in the plain cycle |
-| `converge` | reviewer | Is what was built what you approved? A doc the change made untrue goes to `mend_docs` **once**, then `converge` again; found again, the run is **rejected** (FR-197) |
+| `converge` | reviewer | Is what was built what you approved? A doc under `docs_paths` the change made untrue goes to `mend_docs` **once**, then `converge` again; found again, the run is **rejected** (FR-197). A doc outside `docs_paths` is named for the orchestrator to fix at merge (FR-200) |
 | `retro` | facilitator | The sprint's retro, about the factory: advice, never a gate |
 
 The documents are on the run's branch under `specs/<branch name>/`, for example
@@ -1099,10 +1099,16 @@ Step("security_review", "agent", persona="reviewer", on_pass="finish", on_fail=R
 ```
 
 The prompt says what the step is for and what each key of its reply holds. The factory adds
-the rest: the rules in order of precedence (for a step given the constitution and the
+the rest: keeping the documentation true (for a step whose `may_change` is
+`docs_but_backlog`), the operator's scenarios and the docs the change made untrue (for a
+final review, a step given `hand_built`), the text of each of the step's route verdicts that
+has one, the rules in order of precedence (for a step given the constitution and the
 ideals), spec kit's instructions (for a step that follows a spec kit command), how to ask a
 question, and the exact shape of the reply, written from the entry's `envelope`. These shared
-parts are in `prompts/fragments/`.
+parts are in `prompts/fragments/`. A verdict that needs words of its own, such as `untrue_doc`,
+has its text in `prompts/fragments/verdicts/<verdict>.md`, attached to each step that has a
+route for that verdict. The other verdicts (`accept`, `reject`, `rework`, `weak_then`) are
+described in the review's and the converge's own prompts.
 
 Before a run uses a workflow, the factory checks it: every step it leads to exists, every check
 is registered, every input is defined, every persona and prompt file exists, and every prompt
@@ -1195,6 +1201,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `run_record.py` | control | A run's record as a document in the codebase: `docs/runs/`, from approval to its end |
 | `dialogue.py` | control | A planning dialogue's rounds, the batch you answer, what it waits for, and its transcript |
 | `outline.py` | control | A Markdown outline: an embedded document's headings set below its section in a prompt |
+| `doc_claims.py` | control | What a doc names in its code blocks and its table of steps, and which of it the factory does not have (FR-201) |
 | `agent.py` | effect | The only code that knows which agent program is used |
 | `workspace.py` | effect | Git, and only this module runs it: the run's checkout, commits, undo |
 | `own_files.py` | effect | Fingerprints, snapshots and restores the factory's own files |

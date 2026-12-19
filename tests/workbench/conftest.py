@@ -7,8 +7,9 @@ from pathlib import Path
 
 import pytest
 
-# The requirement each scenario covers (constitution S8), as WB-n in specs/workbench/specification.md. A scenario is the
-# glue of a hand-built feature file, which stays as the operator wrote it, so its marker is given here, at collection.
+# The requirement each scenario covers (constitution S8): WB-n in specs/workbench/specification.md for the workbench's,
+# FR-nnn in specs/*/spec.md for the factory's own. A scenario is the glue of a hand-built feature file, which stays as
+# the operator wrote it, so its marker is given here, at collection.
 # A scenario of the same name in two feature files covers the same requirement.
 SCENARIOS = {
     # a-first-look.feature
@@ -81,9 +82,16 @@ SCENARIOS = {
     "A step the coordinator was not allowed is shown, not hidden": ("WB-12", "WB-15"),
     "Stopping the workbench stops its coordinator": ("WB-10",),
     "The conversation answers only the operator's own browser, with the token": ("WB-2", "WB-16"),
-    # keeping-the-docs-true.feature: the two bound by hand with the route (tests/test_untrue_doc_route.py)
+    # keeping-the-docs-true.feature: two bound by hand with the route (tests/test_untrue_doc_route.py), the other six
+    # by the run that built the rest (tests/test_keeping_the_docs_true.py)
     "A doc the change made untrue goes back to the documenter once": ("FR-197",),
     "A doc still untrue after the documenter's second try rejects the run": ("FR-197",),
+    "The documenter is asked to make the docs true, not only to log the change": ("FR-198",),
+    "A new codebase's documenter may change its README": ("FR-199",),
+    "The final review names a doc the change made untrue": ("FR-200",),
+    "The docs name nothing the factory does not have": ("FR-201",),
+    "A doc that names something the factory does not have is caught": ("FR-201",),
+    "A sentence that begins with \"factory\" is not a command": ("FR-201",),
 }
 
 

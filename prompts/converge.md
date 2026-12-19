@@ -94,7 +94,7 @@ Then give one verdict:
 
 In your reply's JSON object:
 
-- `verdict`: accept, rework or weak_then
+- `verdict`: accept, rework or weak_then, or a verdict a section below offers
 - `unbuilt`: each thing the approved documents ask for that is missing
 - `details`: each difference that is only an implementation detail
 - `requirement_changes`: each difference that changes what is required

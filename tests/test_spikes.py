@@ -100,7 +100,8 @@ def test_none_of_the_change_cycles_gates_apply_to_a_spike():
 @pytest.mark.parametrize("toml, named", [
     (config.DEFAULT_FACTORY_TOML, "probe_command"),
     (config.DEFAULT_FACTORY_TOML.replace('probe_command = ""', 'probe_command = "python probe.py"'), "{path}"),
-    (PROBING.replace('docs_paths = ["docs/", "CHANGELOG.md"]', 'docs_paths = ["notes/"]'), "docs/spikes/"),
+    (PROBING.replace('docs_paths = ["docs/", "CHANGELOG.md", "README.md"]', 'docs_paths = ["notes/"]'),
+     "docs/spikes/"),
 ])
 def test_a_spike_the_codebase_cannot_run_is_refused_before_anything_is_paid_for(home, tmp_path, toml, named):
     target = commit_files(operations.init_target(tmp_path / "no-probe"), {".factory.toml": toml, "app.py": APP})

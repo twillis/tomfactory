@@ -4,6 +4,29 @@
 
 ### Added
 
+- **The docs stay true in every merge (FR-197 to FR-201).** The documenter finds what the change made untrue in the docs
+  under `docs_paths` and fixes it where it stands, not only writes the changelog entry. Each final review names a doc
+  the change made untrue, with its claim. A doc under `docs_paths` sends the work back to the documenter once
+  (`mend_docs`); if the review names one again the run is rejected, saying which doc. A tidy's review, and a doc outside
+  `docs_paths`, name it for the orchestrator to fix at merge (FR-200, Q725). The suite checks that the README and the manual name only the
+  `factory` commands, `.factory.toml` settings and steps the factory has. It reads code blocks and the table of steps,
+  never prose (FR-201). The orchestrator's playbook makes the same check before it asks you to merge a change made by
+  hand. The default `docs_paths` is now `docs/`, `CHANGELOG.md` and `README.md` (FR-199), so a new codebase's
+  documenter may write its README, and so may every codebase that sets none; a codebase whose `.factory.toml` sets its
+  own list keeps it. Two things follow: `lines_within_length` no longer measures lines in README.md, and the run record
+  counts a README change as docs.
+  - Where it lives: `factory/doc_claims.py` (new, control), `factory/driver.py` (`_declared_fragments`),
+    `factory/cli.py` (`command_names`), `factory/config.py` (`SETTINGS` and the `docs_paths` default),
+    `specs/001-near-loop-factory/data-model.md`, the fragments `prompts/fragments/true_docs.md`, `untrue_docs.md` and
+    `verdicts/untrue_doc.md`, and the `review` and `converge` prompts.
+  - To see it: `pytest tests/test_keeping_the_docs_true.py tests/test_doc_claims.py`.
+  - Measured by the run's tests, after the build (test, attempt 2): `1447 passed, 67 skipped, 5 deselected, 1 warning in
+    401.18s (0:06:41)`. Coverage is not measured on this codebase.
+  - This run adds 261 lines of tests, within the codebase's budget of 300, and removes or rewrites 13; no test file is
+    deleted.
+  - Smells the factory recorded, not fixed: `tests/test_what_agents_are_told.py:64` is 121 characters long; and no break
+    proved anything for `tests/test_change_size.py`'s `test_each_file_is_counted_under_one_kind[README.md-docs]`.
+
 - **`./install.sh`: the whole setup, one step at a time (FR-196).** It checks what it cannot install (and names the
   command for each), then, asking first with what and why for each step: puts `tomfactory`, `tomfactory-workbench`
   and the new `factory` command on the PATH, adds `/factory` to Claude Code, makes a rules file from a template, and

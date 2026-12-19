@@ -45,7 +45,8 @@ A code step has no persona, capabilities, inputs or envelope. Its work is its ch
 | — | `strengthen_tests` | agent | `test_writer` | read+edit | tests | — | `test` | `Rework("strengthen_tests")` | no |
 | 10 | `architecture_review` | agent | `architect` | read+edit | docs | — | `document` | — (advisory) | yes |
 | 11 | `document` | agent | `documenter` | read+edit | docs | — | `review` | — | yes |
-| 12 | `review` | agent | `reviewer` | read | nothing | `verdict`; routes `reject` → `End("rejected")` | `finish` | `Rework("review")` (a reply that contradicts itself) | no |
+| — | `mend_docs` | agent | `documenter` | read+edit | docs | — | `review` | — | yes |
+| 12 | `review` | agent | `reviewer` | read | nothing | `verdict`; routes `reject` → `End("rejected")`, `untrue_doc` → `Rework("mend_docs", at_most=1, then=End("rejected"))` (FR-197) | `finish` | `Rework("review")` (a reply that contradicts itself) | no |
 | 13 | `finish` | code | — | — | nothing | — | `END_ACCEPTED` | — | no |
 
 `architecture_review` is the one advisory step. The architect reviews the change for maintainability and adds its suggestions and warnings to `docs/backlog.md` in the target; its envelope puts the same findings on the run's record. Nothing it finds, and no way it can fail short of changing what it may not, stops the run (FR-048 to FR-050).
@@ -77,7 +78,7 @@ The branch history of an accepted run therefore reads: tests, then the change, t
 | 5 | `analyze` | `reviewer` | analyze, checklist | nothing | `WAIT` | `revise_from="plan"`. Second approval: plan and tasks |
 | 6–10 | `baseline`, `write_tests`, `red`, `build`, `test` | as in the plain table | implement, for the two writers | as in the plain table | | |
 | 11–15 | `propose_breaks`, `try_breaks`, `check_survivors`, `architecture_review`, `document` | as in the plain table | — | | `document` leads to `converge` | |
-| 16 | `converge` | `reviewer` | converge | nothing | `retro` | routes: `rework` → `Rework("build", at_most=2, then="retro")` (FR-059), `weak_then` → `Rework("strengthen_tests", at_most=1, then="retro")` (FR-175) |
+| 16 | `converge` | `reviewer` | converge | nothing | `retro` | routes: `rework` → `Rework("build", at_most=2, then="retro")` (FR-059), `weak_then` → `Rework("strengthen_tests", at_most=1, then="retro")` (FR-175), `untrue_doc` → `Rework("mend_docs", at_most=1, then=End("rejected"))` (FR-197) |
 | 17 | `retro` | `facilitator` | — | docs | `finish` | advisory (FR-091) |
 | 18 | `finish` | — | — | nothing | `END_ACCEPTED` | |
 
@@ -90,6 +91,8 @@ A step with `routes` gives a verdict in its envelope. The check `verdict` is app
 | `Rework(step)` | That step runs again, told what was found. Bounded by the attempt limit. With `at_most`, once that step has run that many times the route goes on to `then`. With `once_per_test`, it is taken only for a report naming a test no earlier report in the run named (FR-150). |
 | `Replan(step)` | The driver sets the build aside, and the run returns to that step in the planning stage, told what was found. It reaches a wait again. Bounded by the attempt limit on that step. |
 | `End(outcome)` | The run ends. |
+
+Each verdict's text, where it has one, lives in `prompts/fragments/verdicts/<verdict>.md`, and is attached to the prompt of each step that has a route for that verdict (FR-200).
 
 ### Setting a build aside (FR-060)
 
@@ -209,8 +212,9 @@ An agent step's prompt is `prompts/<step name>.md` with placeholders written `{{
 | `mend_tests` | `request`, `plan`, `test_paths`, `limits`, `failure`, `defective_tests`, `failing_tests` (FR-150) |
 | `architecture_review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `docs_paths` |
 | `document` | `request`, `plan`, `diff`, `docs_paths` |
+| `mend_docs` | `document`'s inputs, and `failure`: the doc and the claim the review named (FR-197) |
 | `propose_breaks` | `request`, `plan`, `diff`, `test_files` (FR-185) |
-| `review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `test_output`, `breaks_found` (FR-185); `converge` is given it too |
+| `review` | `request`, `plan`, `constitution`, `ideals`, `diff`, `test_output`, `breaks_found` (FR-185), `docs_paths` (FR-197); `converge` is given them too |
 
 Each agent step starts fresh. Nothing is carried between steps except its inputs, so the reviewer never continues the code writer's conversation (FR-044).
 

@@ -40,7 +40,7 @@ class TargetConfig:
     test_command: str = _setting("python -m pytest -q -p no:cacheprovider", "how to run its tests")
     no_tests_exit_code: int = _setting(5, "the test command's exit code for \"no tests found\"")
     test_paths: tuple = _setting(("tests/",), "where tests live; only the test writer may change these")
-    docs_paths: tuple = _setting(("docs/", "CHANGELOG.md"), "where the documenter may write")
+    docs_paths: tuple = _setting(("docs/", "CHANGELOG.md", "README.md"), "where the documenter may write")
     generate_command: str = _setting("", "run, contained, after an agent step that changed a generate input;"
                                      " \"\" for none (FR-171)")
     generate_inputs: tuple = _setting((), "the files or folders whose change calls for the generator (FR-171)")
@@ -106,6 +106,8 @@ class TargetConfig:
 
 # settings TOML reads as lists, kept as tuples; `tuple[str, ...]` is found as well as a bare `tuple`
 TUPLES = tuple(s.name for s in fields(TargetConfig) if (typing.get_origin(s.type) or s.type) is tuple)
+# every setting a .factory.toml may hold, for the docs check (FR-201)
+SETTINGS = tuple(s.name for s in fields(TargetConfig))
 
 
 def _toml(value) -> str:

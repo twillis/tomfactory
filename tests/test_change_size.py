@@ -22,7 +22,7 @@ def test_an_ended_run_records_its_change_by_kind(home, target, fake_notify):
 @pytest.mark.fr("FR-165")
 @pytest.mark.parametrize("name, kind", [
     ("app/core.py", "code"), ("tests/test_core.py", "tests"), ("docs/runs/x.md", "docs"), ("CHANGELOG.md", "docs"),
-    ("uv.lock", "other"), ("README.md", "code"),
+    ("uv.lock", "other"), ("README.md", "docs"),
 ])
 def test_each_file_is_counted_under_one_kind(target, name, kind):
     base = git(target, "rev-parse", "HEAD")

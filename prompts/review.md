@@ -61,6 +61,6 @@ broken, list it and reject.
 
 In your reply's JSON object:
 
-- `verdict`: accept or reject
+- `verdict`: accept or reject, or a verdict a section below offers
 - `reasons`: plain sentences the operator can act on
 - `ideals_broken`: each ideal the change breaks; empty if none

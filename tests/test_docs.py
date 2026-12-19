@@ -25,10 +25,10 @@ def _written() -> str:
 
 
 def _commands():
-    """The commands the parser itself accepts, so a new one cannot go undocumented."""
+    """The commands the parser itself accepts, so a new one cannot go undocumented: those given to `command()`, never
+    the detached driver's `_drive`."""
     from factory import cli
-    choices = next(a for a in cli.build_parser()._actions if a.dest == "command").choices
-    return [name for name in choices if not name.startswith("_")]
+    return cli.command_names()
 
 
 @pytest.mark.fr("FR-036")
@@ -37,7 +37,7 @@ def test_the_readme_names_every_command_step_input_and_module():
     readme = _written()
     for command in _commands():
         assert f"factory {command}" in readme, f"the README and manual do not show `factory {command}`"
-    for step in {s.name for table in workflows.WORKFLOWS for s in table}:
+    for step in workflows.step_names():
         assert f"`{step}`" in readme, f"the README and manual do not mention the {step} step"
     for name in inputs.INPUTS:
         assert f"`{name}`" in readme, f"the README and manual do not list the input {name}"

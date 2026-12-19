@@ -226,6 +226,8 @@ check's points as written").
 - Choose the run kind by what is built. Tests that only pin what is there, with nothing to build, are
   `--kind tidy-tests`, never a change (a change needs one test that fails first, runs 199); and a tidy carries no
   docs or backlog edits, which go in a hand commit after merge (run 200).
+- Before merging, read the final review's reasons in the run record: fix each doc it names as untrue (a tidy's, or one
+  outside `docs_paths`) in a hand commit at merge (FR-200).
 - A question whose answer is not known is a spike (`--kind spike`), not an argument in a plan. The target needs
   `probe_command` in its committed `.factory.toml` (for target_a, `.venv/bin/python -m pytest -q -s -p
   no:cacheprovider {path}`); the factory refuses a spike without it.
@@ -247,7 +249,9 @@ check's points as written").
 - After every merge to the factory's main, run the canary from the known-good copy, from inside the checkout:
   `~/.tomfactory/known-good/.venv/bin/python -P -m factory canary .` (`-P`, or the checkout's own factory is
   imported and the canary refuses). The head must be a merge and the checkout clean.
-- The documenter cannot write tomfactory's README (outside `docs_paths`): add what a run leaves for it at merge.
+- Before asking the operator to merge a change made by hand, make the check the documenter now makes: find what the
+  change made untrue in the README, the manual and the other docs, and fix it on the same branch; the suite's doc
+  check (FR-201) catches a command, setting or step the factory does not have.
 - Do not edit the factory's main while a factory run is open: its plan goes stale.
 - Say what was not taken from a retro, and why.
 - When the operator or you override, mend or catch what a step let through, or a step flags what the operator rules
