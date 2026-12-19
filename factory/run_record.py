@@ -15,7 +15,8 @@ from factory.workflows import SPIKE
 LABELS = {"plan": "Plan", "specify": "Specification", "clarify": "Specification", "tasks": "Tasks",
           "write_tests": "Tests", "mend_tests": "Tests mended", "strengthen_tests": "Tests strengthened",
           "build": "Build", "tidy_code": "Tidy",
-          "tidy_tests": "Tidy tests", "architecture_review": "Backlog", "document": "Docs", "retro": "Retro",
+          "tidy_tests": "Tidy tests", "architecture_review": "Backlog", "document": "Docs", "mend_docs": "Docs mended",
+          "retro": "Retro",
           "spike_plan": "Plan", "probe": "Probe", "write_findings": "Findings", "spike_retro": "Retro"}
 SUBJECT_LENGTH = 72     # what git log --oneline and most tools show in full
 OUTCOMES = {"accepted": "Accepted", "rejected": "Rejected", "needs-me": "Needs me",    # the record's subject begins so

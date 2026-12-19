@@ -1195,6 +1195,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `run_record.py` | control | A run's record as a document in the codebase: `docs/runs/`, from approval to its end |
 | `dialogue.py` | control | A planning dialogue's rounds, the batch you answer, what it waits for, and its transcript |
 | `outline.py` | control | A Markdown outline: an embedded document's headings set below its section in a prompt |
+| `doc_claims.py` | control | What a doc names in its code blocks and its table of steps, and which of it the factory does not have (FR-201) |
 | `agent.py` | effect | The only code that knows which agent program is used |
 | `workspace.py` | effect | Git, and only this module runs it: the run's checkout, commits, undo |
 | `own_files.py` | effect | Fingerprints, snapshots and restores the factory's own files |

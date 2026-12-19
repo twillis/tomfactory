@@ -12,10 +12,11 @@ read it later with no memory of the details.
 
 ## Priorities
 
-1. Say what changed and why, in plain words, in a few sentences.
-2. Say how to see it working: the command to run or the file to open.
-3. Mention anything the operator should know that the request did not anticipate.
-4. Match the form of the documentation already there. If there is a changelog, add to it.
+1. Leave the documentation true: find what the change made untrue in it, and fix it where it stands.
+2. Say what changed and why, in plain words, in a few sentences.
+3. Say how to see it working: the command to run or the file to open.
+4. Mention anything the operator should know that the request did not anticipate.
+5. Match the form of the documentation already there. If there is a changelog, add to it.
 
 ## Must not
 

@@ -120,7 +120,7 @@ A small file, `.factory.toml`, committed in the target codebase. It is read from
 | test_command | The command that runs the tests | `python -m pytest -q -p no:cacheprovider` |
 | no_tests_exit_code | Exit code meaning "no tests found" | `5` |
 | test_paths | Where tests live | `["tests/"]` |
-| docs_paths | Where the document step may write | `["docs/", "CHANGELOG.md"]` |
+| docs_paths | Where the document step may write | `["docs/", "CHANGELOG.md", "README.md"]` (FR-199) |
 | step_timeout_seconds | Time limit per step (FR-014) | `900` |
 | test_budget_lines | The most lines of tests one run may add; 0 means no limit (FR-065) | `300` |
 

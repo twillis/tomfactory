@@ -44,4 +44,4 @@ under "What changed".
 In your reply's JSON object:
 
 - `summary`: one paragraph for the operator: what this run changed
-- `files_changed`: the documentation files you created or changed
+- `files_changed`: the documentation files you created or changed, the changelog among them

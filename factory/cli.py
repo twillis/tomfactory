@@ -36,10 +36,21 @@ def main(argv) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    return _parser_and_commands()[0]
+
+
+def command_names() -> tuple[str, ...]:
+    """Every command people run, as given to `command()`: never the detached driver's `_drive` (FR-201)."""
+    return tuple(_parser_and_commands()[1])
+
+
+def _parser_and_commands() -> tuple[argparse.ArgumentParser, list[str]]:
     parser = argparse.ArgumentParser(prog=PROG, description="A small near-loop software factory.")
     commands = parser.add_subparsers(dest="command", required=True, metavar="command")
+    names = []
 
     def command(name, handler, help_text):
+        names.append(name)
         sub = commands.add_parser(name, help=help_text, description=help_text)
         sub.set_defaults(handler=handler)
         return sub
@@ -130,7 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = commands.add_parser("_drive")     # what the detached driver process runs; not for people
     sub.add_argument("run_id", type=int)
     sub.set_defaults(handler=lambda args: operations.drive(args.run_id))
-    return parser
+    return parser, names
 
 
 # ---- one function per command: call the operation, print the result ----

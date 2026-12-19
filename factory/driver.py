@@ -1,7 +1,8 @@
 """Control: execution. One execution of one step, and the run's state outside any one step.
 
 The driver is general. It names no step and no persona, and decides nothing: it runs
-whatever step it is handed, in the way that step's entry says. carrier.py carries a run
+whatever step it is handed, in the way that step's entry says. A verdict's text, where a route offers one, lives in
+prompts/fragments/verdicts/<verdict>.md, and is attached to each step with that route. carrier.py carries a run
 from step to step, and engine.py says what each result means and what happens next.
 
 One execution of a step has the stages below. The first, set up, runs only for a run's first dialogue step:
@@ -250,17 +251,18 @@ def _generator_left(store, run, attempt) -> dict:
 def prompt(doing, prompts_dir) -> str:
     """An agent step's prompt: its own file, then the shared parts that apply to it.
 
-    The shared parts are the operator's acceptance scenarios (for a step given the hand-built list), the rules in
-    order of precedence (for a step given the constitution and the ideals), spec kit's instructions (for a step that
-    follows a spec kit command, where the codebase uses spec kit), how to ask a question, and the shape of the reply.
+    The shared parts are keeping the documentation true (for a step that may change the docs but the backlog), the
+    operator's acceptance scenarios and the docs the change made untrue (for a final review), the text of each of its
+    routes' verdicts that has one, the rules in order of precedence (for a step given the constitution and the
+    ideals), spec kit's instructions (for a step that follows a spec kit command, where the codebase uses spec kit),
+    how to ask a question, and the shape of the reply.
     """
     step, run = doing.step, doing.run
     sources = inputs.Sources(doing.store, run, doing.checkout, doing.settings, prompts_dir, doing.standing,
                       doing.built_on)
     given = {name: inputs.INPUTS[name](sources) for name in step.inputs}
     parts = [inputs.fill((prompts_dir / f"{step.name}.md").read_text(), given)]
-    if "hand_built" in step.inputs:     # the final reviews' input: where the operator's scenarios are (FR-175)
-        parts.append(inputs.fill(_fragment(prompts_dir, "scenarios"), given))
+    parts += [inputs.fill(_fragment(prompts_dir, name), given) for name in _declared_fragments(step, prompts_dir)]
     if {"constitution", "ideals"} <= set(step.inputs):
         parts.append(inputs.fill(_fragment(prompts_dir, "rules"), given))
     if step.speckit and speckit.available(doing.checkout.path):    # spec kit's scripts, run for the agent
@@ -284,6 +286,23 @@ def prompt(doing, prompts_dir) -> str:
                 "generate_outputs": ", ".join(settings.generate_outputs)}))
     parts.append(inputs.fill(_fragment(prompts_dir, "reply"), {"shape": reply_shape(step)}))
     return "\n".join(part.rstrip() + "\n" for part in parts)
+
+
+def _declared_fragments(step, prompts_dir) -> list[str]:
+    """The fragments a step's entry calls for by what it declares, never by its name or its persona's."""
+    names = []
+    if step.may_change == "docs_but_backlog":       # the documenter's steps: the docs left true (FR-198)
+        names.append("true_docs")
+    if _is_final_review(step):                      # the operator's scenarios (FR-175), and untrue docs (FR-200)
+        names += ["scenarios", "untrue_docs"]
+    names += [f"verdicts/{verdict}" for verdict in step.routes
+              if (prompts_dir / "fragments" / "verdicts" / f"{verdict}.md").is_file()]
+    return names
+
+
+def _is_final_review(step) -> bool:
+    """The final reviews are the steps given the hand-built list: where the operator's scenarios are (FR-175)."""
+    return "hand_built" in step.inputs
 
 
 def _fragment(prompts_dir, name) -> str:
