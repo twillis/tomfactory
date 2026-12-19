@@ -81,6 +81,9 @@ SCENARIOS = {
     "A step the coordinator was not allowed is shown, not hidden": ("WB-12", "WB-15"),
     "Stopping the workbench stops its coordinator": ("WB-10",),
     "The conversation answers only the operator's own browser, with the token": ("WB-2", "WB-16"),
+    # keeping-the-docs-true.feature: the two bound by hand with the route (tests/test_untrue_doc_route.py)
+    "A doc the change made untrue goes back to the documenter once": ("FR-197",),
+    "A doc still untrue after the documenter's second try rejects the run": ("FR-197",),
 }
 
 

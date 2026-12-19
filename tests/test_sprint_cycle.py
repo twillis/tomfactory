@@ -47,7 +47,8 @@ def test_the_sprint_waits_once_and_ends_with_the_sprint_review_and_the_retro():
     assert [s.name for s in steps if s.on_pass == engine.WAIT] == ["dialogue_check"]
     assert [s.name for s in steps][-3:] == ["converge", "retro", "finish"]
     review = engine.get("converge", steps)
-    assert review.speckit == () and not review.ideals_stop and set(review.routes) == {"rework", "weak_then"}
+    assert review.speckit == () and not review.ideals_stop
+    assert set(review.routes) == {"rework", "weak_then", "untrue_doc"}
     assert "plan" in review.inputs and "red_output" in review.inputs
 
 
