@@ -170,3 +170,11 @@ def test_the_playbook_speaks_of_the_operator_not_he_him_or_his():
 @pytest.mark.parametrize("says", ["uv tool install --editable .", "tomfactory status", "operator.md"])
 def test_the_manual_says_how_to_get_the_command_and_where_the_operators_rules_live(says):
     assert says in flat(section(read("docs/manual.md"), "## Driving it from Claude Code"))
+
+
+@pytest.mark.fr("FR-186")
+def test_the_command_has_the_coordinator_ask_the_cli_for_its_commands_not_read_the_manual_whole():
+    """The manual is long (the operator's concern, 2026-12-19): the commands come from `factory --help`, which the code
+    writes and so cannot go stale; the manual is searched when a question needs it."""
+    command = flat(read("orchestrator/factory.md"))
+    assert "factory --help" in command and "never read it whole" in command
