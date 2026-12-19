@@ -32,16 +32,17 @@ tomfactory
 Either way, say what you want, such as "a page that shows a greeting from the database". If there is no codebase yet,
 it makes one with you.
 
-**What you need first:** Linux (see [Linux only, for now](#linux-only-for-now)), [uv](https://docs.astral.sh/uv/), git,
-[Claude Code](https://docs.claude.com/en/docs/claude-code) signed in (the agents run on your Claude subscription, with
-no API key), and bubblewrap (`sudo apt install bubblewrap`). In the clone, `uv run python -m factory doctor` checks
-them all. The browser page is the workbench (`tomfactory-workbench`), installed with tomfactory.
+**What you need first:** Linux (see [Linux only, for now](#linux-only-for-now)), [uv](https://docs.astral.sh/uv/),
+[git](https://git-scm.com/), [Claude Code](https://docs.claude.com/en/docs/claude-code) signed in (the agents run on
+your Claude subscription, with no API key), and bubblewrap (`sudo apt install bubblewrap`). In the clone, `uv run python
+-m factory doctor` checks them all. The browser page is the workbench (`tomfactory-workbench`), installed with
+tomfactory.
 
 ## What happens next
 
 1. **You ask,** in your own words.
-2. **Your request becomes scenarios you can read.** The coordinator writes what the change should do as Gherkin
-   scenarios, in the codebase's `features/`, like this:
+2. **Your request becomes scenarios you can read.** The coordinator writes what the change should do as
+   [Gherkin](https://cucumber.io/docs/gherkin/reference/) scenarios, in the codebase's `features/`, like this:
 
    ```gherkin
    Scenario: A new offer must beat the best
@@ -77,8 +78,8 @@ and how it was settled, every step, and the files it changed.
 
 ## What keeps a run honest
 
-What follows is what you get when your scenarios run with pytest-bdd (Python). Each rule is in the factory's own
-hand-built code, which no run may change, and is checked by code, not by another agent's word.
+What follows is what you get when your scenarios run with [pytest-bdd](https://pytest-bdd.readthedocs.io/). Each rule is
+in the factory's own hand-built code, which no run may change, and is checked by code, not by another agent's word.
 
 - **Your scenarios cannot be changed.** `features/` is hand-built: a run that edits it is stopped.
 - **Every scenario runs, and passes.** Read from the scenario report pytest-bdd writes (`--cucumberjson`), not guessed
@@ -123,10 +124,11 @@ only on Linux, and without containment it refuses to run them. It has not been r
 
 ## What it has been run on
 
-Mostly Python with pytest, itself included, over more than 250 runs; a C++ codebase over many runs; and a
-TypeScript web app with a database, built from an empty folder, entirely from the browser (2026-12-18). A codebase
-names its own commands for setup and tests in `.factory.toml`, and the factory reads JUnit XML, which nearly every
-test runner writes. Two checks, coverage and cognitive complexity, read Python's tools only, and are off elsewhere.
+Mostly Python with [pytest](https://docs.pytest.org/), itself included, over more than 250 runs; a C++ codebase over
+many runs; and a TypeScript web app with a database, built from an empty folder, entirely from the browser (2026-12-18).
+A codebase names its own commands for setup and tests in `.factory.toml`, and the factory reads JUnit XML, which nearly
+every test runner writes. Two checks, coverage and cognitive complexity, read Python's tools only, and are off
+elsewhere.
 
 ## How it was built, and why
 
