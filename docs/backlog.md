@@ -87,6 +87,19 @@ the code better. Closed entries are in `docs/backlog-done.md`.
     which the operator does not mind ("being able to validate against the scenarios as a part of every run is
     ideal"). Measure it first on a TypeScript app's scenarios.
 
+## From the operator, 2026-12-18 (ideas, not yet asked for)
+
+- **Label what a run claims: proven, tested, trusted, out of scope.** Two proof tools for agent-written code came out
+  this month: GitHub Next and Microsoft Research's PDD Kit (https://github.com/githubnext/pdd-kit, MIT; Lean, Rust,
+  TypeScript, C, C#; no Python) and Anthropic's Rattle (https://github.com/anthropics/rattle, Apache 2.0; a Rust-like
+  language proved down to x86; a research preview, not maintained). Neither fits a Python codebase today. What to take
+  now is PDD Kit's report: each claim marked **Proven** (for every input), **Tested** (for the examples run),
+  **Trusted** (an assumption nothing checks) or **Not applicable**. A run record that labelled what it claims that way
+  would say plainly how far "it works" goes. Later, on a Rust or C codebase: a proof check as one more gate, the
+  operator's scenarios staying the readable acceptance spec, proofs kept for the few functions where every input
+  matters. PDD Kit also tests its specs with two independent agents hunting for a case the proof passes but is wrong,
+  the instinct of FR-194.
+
 ## From the operator, 2026-12-16 (ideas, not yet asked for)
 
 - **Idea** — `tomfactory --web` opens one page for the whole review loop, in his words: "a url for the viewer on
