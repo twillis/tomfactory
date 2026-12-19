@@ -165,6 +165,17 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Suggestion** — `prompts/dialogue_planner.md` and `prompts/plan.md`: the rules under "What every plan says, and does not" are written twice and were both edited again this run; move them into one `prompts/fragments/planning.md` that `factory/driver.py` (hand-built) attaches to both. (S9: one home.)
 - **Suggestion** — `docs/suggestions.md:378`: the OPEN item on the plan check and red disagreeing over passing tests is answered by FR-176 and this run; mark it answered, naming this run. (Docs match the code.)
 
+## From run 20261219-023019-docs-true (FR-198 to FR-201: keeping the docs true)
+
+- **Warning** — `tests/workbench/conftest.py` `SCENARIOS` and its collection hook: move them to `tests/conftest.py`, beside the S8 marker check, then drop the second `@pytest.mark.fr` on the six scenario tests in `tests/test_keeping_the_docs_true.py`; the factory's own FR markers now live in the workbench's conftest, so separating the two breaks them. (Layers; S9: one home.)
+- **Suggestion** — `factory/doc_claims.py` `known_names`: it imports `cli` (presentation) from the control layer, hidden inside the function; move it into the tests, its only caller, or keep the command names as data both `cli` and `doc_claims` read. (S1.)
+- **Suggestion** — `prompts/fragments/verdicts/`: add a test that each file there names a verdict some step routes, since `driver._declared_fragments` attaches by file name and a renamed route silently drops its text. (Coupling by naming.)
+- **Suggestion** — `specs/001-near-loop-factory/contracts/workflow.md` "Each verdict's text … lives in `prompts/fragments/verdicts/`": accept, reject, rework and weak_then still live in `prompts/review.md` and `prompts/converge.md`; say the folder is for verdicts beyond a prompt's own, or move them. (One rule, one home.)
+- **Tidy** — `tests/test_keeping_the_docs_true.py` (FR-201): the doc check reads only tomfactory's own README and manual; a target's docs are not checked. (The plan's tidy.)
+- **Tidy** — `factory/run_record.py`: "What changed" shows `document`'s summary, not `mend_docs`'s, after a mend. (The plan's tidy.)
+- **Tidy** — a tidy's untrue docs reach the operator only through the final review's `reasons`; nothing on the run record lists them. (The plan's tidy.)
+- **Tidy** — a malformed `mend_docs` reply loses the doc and the claim for its retry (`inputs._failure`). (The plan's tidy.)
+
 ## The workbench (joined this codebase 2026-12-18; its requirements are WB-n in `specs/workbench/`)
 
 ### From the operator, 2026-12-17 (the next challenge, not yet asked for)
