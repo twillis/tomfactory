@@ -251,7 +251,7 @@ def test_the_documenter_is_given_the_measured_facts_and_told_to_claim_nothing_el
     lines = len(TEST.splitlines())
     assert f"Lines of tests this run added: {lines}" in documenter
     assert "budget for one run: 300" in documenter and "Smells" in documenter
-    told = " ".join((config.PROMPTS_DIR / "document.md").read_text().split())
+    told = " ".join(documenter.split())
     assert "only from these facts" in told and "never from the plan" in told
     record = git(target, "show", f"{run.branch}:{run_record.name(run)}")
     assert "## What the factory measured" in record and f"Lines of tests this run added: {lines}" in record

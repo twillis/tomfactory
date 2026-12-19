@@ -1099,10 +1099,15 @@ Step("security_review", "agent", persona="reviewer", on_pass="finish", on_fail=R
 ```
 
 The prompt says what the step is for and what each key of its reply holds. The factory adds
-the rest: the rules in order of precedence (for a step given the constitution and the
+the rest: keeping the documentation true (for a step whose `may_change` is
+`docs_but_backlog`), the operator's scenarios and the docs the change made untrue (for a
+final review, a step given `hand_built`), the text of each of the step's route verdicts that
+has one, the rules in order of precedence (for a step given the constitution and the
 ideals), spec kit's instructions (for a step that follows a spec kit command), how to ask a
 question, and the exact shape of the reply, written from the entry's `envelope`. These shared
-parts are in `prompts/fragments/`.
+parts are in `prompts/fragments/`. A verdict's text lives in
+`prompts/fragments/verdicts/<verdict>.md`, and is attached to each step that has a route for
+that verdict; a new route's verdict that needs words of its own gets a file there.
 
 Before a run uses a workflow, the factory checks it: every step it leads to exists, every check
 is registered, every input is defined, every persona and prompt file exists, and every prompt

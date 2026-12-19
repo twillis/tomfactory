@@ -274,7 +274,7 @@ def test_only_the_architect_may_change_the_backlog_and_the_documenter_is_undone(
 
 @pytest.mark.fr("FR-144")
 @pytest.mark.parametrize("file, says", [
-    ("prompts/document.md", ("{{backlog_file}}", "{{backlog_done_file}}", "the architect's")),
+    ("prompts/fragments/true_docs.md", ("{{backlog_file}}", "{{backlog_done_file}}", "the architect's")),
     ("prompts/architecture_review.md", ("{{backlog_file}}", "{{backlog_done_file}}", "names as answered")),
     ("personas/planner.md", ("backlog entries this run answers", "the architect")),
     ("prompts/fragments/dialogue.md", ("backlog entries the run answers", "the architect")),
