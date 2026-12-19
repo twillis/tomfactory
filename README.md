@@ -159,3 +159,8 @@ This is a proof of concept. It is meant to be read, used, and changed.
 - `specs/`: the requirements, with the operator's rulings and the change records.
 - `docs/backlog.md`: what is next.
 - [What this proof of concept does not protect you from](docs/manual.md#what-this-proof-of-concept-does-not-protect-you-from).
+
+---
+
+Built by Tom Willis. If this is how you'd like your software built, let's talk:
+[LinkedIn](https://www.linkedin.com/in/tom-willis-88870914) · [tom.willis@gmail.com](mailto:tom.willis@gmail.com)
