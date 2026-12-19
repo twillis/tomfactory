@@ -146,7 +146,7 @@ by an agent, each with its own persona. Six are done by plain code.
 | 9 | `check_survivors` | code | A test that still passed with what it claims broken sends the run to `strengthen_tests` (agent: test writer, test files only), **once**; then `test` and the breaks again. Found again, it is told to the review, not chased | nothing |
 | 10 | `check_scenario_breaks` | code | Each of your scenarios the run bound must have failed under at least one break, proof its steps check what they say; if not, `strengthen_tests` **once**, then the run is **rejected** (FR-194) | nothing |
 | 11 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
-| 12 | `document` | agent: documenter | Writes an account of what changed, stating figures only from what the factory measured (the record's "What the factory measured") | documentation only |
+| 12 | `document` | agent: documenter | Writes an account of what changed, and fixes the docs under `docs_paths` that the change made untrue (FR-198); states figures only from what the factory measured (the record's "What the factory measured") | documentation only |
 | 13 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals. A doc the change made untrue goes to `mend_docs` (agent: documenter, documentation only) **once**, then the review again; found again, the run is **rejected** (FR-197) | nothing |
 | 14 | `finish` | code | Ends the run as accepted | nothing |
 
