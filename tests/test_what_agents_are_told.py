@@ -61,7 +61,7 @@ MEASURED = {"readability_command": "complexipy factory", "readability_report": "
                  id="readability measured: its limit is named"),
     pytest.param({**MEASURED, "readability_report": ""}, ["this codebase measures no cognitive complexity"], ["17"],
                  id="a command but no report is not measured: no limit is named"),
-    pytest.param({"line_length": 120}, ["120 characters", "lines under docs/, CHANGELOG.md are not measured"],
+    pytest.param({"line_length": 120}, ["120 characters", "lines under docs/, CHANGELOG.md, README.md are not measured"],
                  ["documentation is not measured"], id="the longest line names the paths it does not measure"),
 ])
 def test_the_limits_name_the_complexity_limit_and_what_the_longest_line_does_not_measure(settings, present, absent):
