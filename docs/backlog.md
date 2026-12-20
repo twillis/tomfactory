@@ -223,8 +223,11 @@ needs to be able to adjust width or even maximize as well."
   for arbitrary sizes will be useful. but max would take up the whole viewport except for whatever chrome is needed to
   bring the other panes back." Asked whether "minimum" meant today's normal size, he chose (a), three states: normal,
   maximised, collapsed. No dragging. On the centre pane: "i know that makes the definition for the center pane a
-  little weird bc thats the main content area, im no ux person" — what collapsing the centre means (the side panes
-  share the room?) is open, for the run's dialogue to propose.
+  little weird bc thats the main content area, im no ux person". Ruled the same day (his "a", on the orchestrator's
+  UX advice): the side panes have three states, the centre two, normal and maximised; the centre never collapses,
+  as the main content area is the anchor, and maximising a side pane already hides it. A collapsed pane leaves a thin
+  rail on its edge, with its name, that brings it back; maximised is one pane plus those rails. The page remembers
+  the layout between visits.
 - **File tree** — folders collapse; a large codebase's tree is overwhelming open in full. Ties to the
   comprehension-without-overwhelm challenge above.
 - **Clickable choices** — his words: "can the coordinator pane render choices so I can just click one?" The
