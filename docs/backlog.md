@@ -226,6 +226,8 @@ needs to be able to adjust width or even maximize as well."
   coordinator already asks with lettered choices; the page could draw them as buttons, a click sending that choice as
   his reply, with the discuss option still open to typing. One way might be the coordinator marking a question's
   choices in a set form the page recognises, rather than the page guessing at lettered lines in plain text.
+- **Total cost first** — his words: "when viewing a run the first section should include total cost". The run's facts
+  (`runFacts` in `workbench/page.html`) give target, branch, kind, limit, start and length; the cost is only per step.
 
 ### Tidies
 
