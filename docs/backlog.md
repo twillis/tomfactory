@@ -312,3 +312,11 @@ needs to be able to adjust width or even maximize as well."
 - Suggestion: `tests/workbench/test_runs.py` `NO_DATABASE` repeats `conftest.py`'s refusal text; import it, so the refusal's words live once in the tests.
 - Suggestion: `tests/workbench/test_a_first_look.py` `function_text` and `page_of` are page-text helpers the next page test will copy; move them to the shared test helper the `ask`/`answered` entry asks for.
 - Suggestion: `workbench/factory.py` `_refusal`'s frame (exit 1, last non-blank line after uv's) is tested in both `tests/workbench/test_story.py`'s table and `tests/workbench/test_runs.py`'s (which imports `UV_SAYS` from it); test the frame once on `_refusal` and keep each caller's table to its own refusal's words.
+
+### From run 20261220-161916-reopening-the-page (WB-2: the token kept in a cookie)
+
+- Suggestion: `workbench/web.py` `App.answer` and `_has_token` take each proof of access as its own parameter (`query`, `kept`, `fetch_site`); carry them as one `Access` value the handler builds, so the next proof, and any S7 override of `_has_token`, changes one type rather than three signatures. (S7; coupling.)
+- Suggestion: when the `workbench/cli.py` page-address suggestion above is taken up, cover `WorkbenchServer.cookie_name` too; the token's two names now live in `cli.py`, `App._token_in_query` and `WorkbenchServer.__init__`. (The plan's tidy; S9: one home.)
+- Measure whether Chromium sends the `SameSite=Strict` cookie when the operator reloads a workbench tab first reached from a link on another site (a web chat); the tests open the page only by a browser-started goto. (The plan's tidy.)
+- A workbench cookie that survives a browser restart (`Max-Age`), if the operator wants one. (The plan's tidy.)
+- Suggestion: `tests/workbench/test_reopening_the_page.py` `address(server)` respells the `http://127.0.0.1:<port>` that `page_in_browser.py` `served` builds; move `address` into `page_in_browser.py` and let `served` use it. (S9: one home.)
