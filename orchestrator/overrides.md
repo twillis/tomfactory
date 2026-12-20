@@ -59,3 +59,12 @@ Each line: date, run, the step that judged, what it judged, what the human found
   orchestrator broke it by hand on the run's branch (`setMarkdown` drawing `marked.parse` unsanitised): the scenario
   failed ('taken' == 'Workbench'). The operator merged. Points at `prompts/propose_breaks.md`: for a scenario the plan
   names as a guard on existing behaviour, propose a break that bypasses the guarded behaviour in the run's code.
+- 2026-12-20, run 266 (a target codebase's base repo owning every query), propose_breaks and check_scenario_breaks:
+  rejected for FR-194 on the guard scenario "A row the query cannot see cannot be got, updated or removed", which held
+  before the run and which the plan named as a guard. The second such rejection in a day (run 263 above). The
+  orchestrator broke it by hand on the run's checkout: get reading without the base, and update and delete written
+  without it, each failed the scenario at its Then step; unbroken it passed. The run also ended before its
+  architecture review, docs and converge, so 1,500 changed lines went unreviewed by the factory; the orchestrator
+  reviewed the diff against the plan (no defect; six untrue docstrings, fixed by hand) and the operator merged. Same
+  point as run 263, now twice: `prompts/propose_breaks.md` must propose, for every guard scenario the plan names, a
+  break that bypasses the guarded behaviour in the run's code.
