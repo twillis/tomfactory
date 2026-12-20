@@ -31,6 +31,12 @@ The workbench is at http://127.0.0.1:<port>/?token=<token>
 
 The token is fresh at each start unless `--token` gives one.
 
+Reloading the page, or opening its address again in the same browser (the bare address, without the token, in a new
+tab), keeps it open. The browser keeps the token in a cookie for that workbench's port, which the page's scripts cannot
+read, and sends it with the page's requests. The cookie usually lasts until the browser is closed (a browser set to
+continue where it left off may keep it longer). A workbench started again with a new token needs its new address. A
+browser that sends no `Sec-Fetch-Site` header needs the address with the token every time (WB-2).
+
 The right-hand pane talks to the factory's coordinator, which the workbench starts with the operator's own Claude Code
 settings; the conversation is kept in `--home` (`~/.tomfactory/workbench/` by default).
 

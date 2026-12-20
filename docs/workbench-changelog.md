@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- **Reopening the page (WB-2).** The operator can reload the workbench page, or open its bare address in a new tab of
+  the same browser, and still see the runs, including a run they started from the browser. Before, a reload asked for
+  `/` with no token, and was refused.
+  - **The cookie.** When the page is opened with the query token, the reply sets a cookie named `workbench-<port>`,
+    holding the token percent-encoded: `HttpOnly; SameSite=Strict; Path=/`, with no expiry. The token check accepts
+    the cookie as it accepts the query token, but only on requests the browser marks `Sec-Fetch-Site: same-origin` or
+    `none` (the page's own requests, a reload, an address typed or a new tab). Another port on 127.0.0.1 is `same-site`
+    and is refused, because the browser sends the cookie to every port there.
+  - The address bar still never shows the token. The page no longer keeps or sends it: its requests carry the cookie.
+  - A workbench started again with a new token refuses the old cookie; its operator needs the new address.
+  - Two workbenches in one browser each keep their own cookie, since its name carries the port.
+  - A browser that sends no `Sec-Fetch-Site` (Firefox before 90, Safari before 16.4) is refused on the cookie and must
+    use the address with the token, as before.
+  - Where it lives: `App.answer` (new `kept` and `fetch_site` arguments), `App._has_token`, `_token_in_query`,
+    `_token_in_cookie`, `_is_token`, `_page` and `Reply.keep` in `workbench/web.py`; `_cookie` (the cookie is read by
+    hand, not with `SimpleCookie`), `WorkbenchServer.cookie_name`, `Handler._answer` and `Handler._send` in
+    `workbench/web.py`; the page's `token` constant is gone from `workbench/page.html`, and its `ask`, `EventSource`
+    and message `fetch` send no token. The specification's WB-2 is rewritten, WB-8 and WB-13 are amended, and
+    "Reopening the page" is a new heading that points at WB-2.
+  - To see it: `pytest tests/workbench/test_reopening_the_page.py tests/workbench/test_answers.py`. The browser tests
+    need `uv run python tests/set_up_page_tests.py` once, as for the other page tests.
+  - Measured by the run's tests, after the build (test, attempt 1): `1502 passed, 67 skipped, 5 deselected, 2 warnings
+    in 443.77s (0:07:23)`. This run adds 279 lines of tests, within the budget of 300, and removes or rewrites 21; no
+    test file is deleted. Smells: the approved plan had two lines of its scenario 4 (the title and one step) longer than 120
+    characters; the feature file was reworded on main before approval. Coverage is not measured on this codebase.
+  - Not done here, and in `docs/backlog.md`: the query name `token` is still spelled in `workbench/cli.py` and in
+    `App._token_in_query`, and the cookie's name in `WorkbenchServer.__init__`; the cookie is session-only, with no
+    `Max-Age`; a reload from a tab first reached from another site is not yet measured in Chromium.
+
 - **Reading and arranging the page (WB-33 to WB-38, WB-15, WB-21, WB-25, WB-26, amended).** Four things the operator
   asked for on 2026-12-20, on a large codebase.
   - **Panes arrange (WB-33, WB-34).** Each side pane is normal, maximised or collapsed; the centre is normal or
