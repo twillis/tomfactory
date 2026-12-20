@@ -20,10 +20,10 @@ Feature: Reopening the page
     When a browser that has never opened the workbench asks for the run list without a token
     Then it is refused, and nothing about the factory's runs is in the reply
 
-  Scenario: What the browser keeps is out of the page's scripts' reach and is not sent from other sites
+  Scenario: What the browser keeps is out of the page's scripts' reach and is accepted only from the workbench's own page
     When the operator opens the workbench with the token "s3cret"
     Then the page's own scripts cannot read what the browser keeps to let it back in
-    And the browser sends it only with requests that the workbench's own page makes
+    And the workbench accepts it only from its own page or the operator's own reload, typed address or new tab, and refuses it from any other site or port
 
   Scenario: A workbench started again, with a new token, does not let the old one in
     Given the operator has opened the workbench with the token "s3cret"
