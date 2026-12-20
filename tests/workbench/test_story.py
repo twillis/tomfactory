@@ -2,6 +2,7 @@ import json
 from subprocess import CalledProcessError
 
 import pytest
+from conftest import FakeFactory
 from story_records import PROMPT, check_record, run_record, step_record
 
 from workbench.errors import NotFound
@@ -101,7 +102,7 @@ def test_no_prompt_reply_or_field_the_workbench_does_not_name_reaches_the_reply(
     assert PROMPT not in json.dumps(shown)
     assert set(shown) == {"run", "waiting", "plans", "questions", "stages", "steps"}
     assert set(shown["run"]) == {"id", "asked", "state", "outcome", "reason", "target", "branch", "kind",
-                                 "attempt_limit", "started", "ended"}
+                                 "attempt_limit", "started", "ended", "cost_usd"}
     [step] = shown["steps"]
     assert set(step) == {"id", "name", "persona", "attempt", "result", "failure", "seconds", "cost_usd", "checks",
                          "smells"}
@@ -115,6 +116,20 @@ def test_no_prompt_reply_or_field_the_workbench_does_not_name_reaches_the_reply(
 ])
 def test_a_run_s_end_is_shown_in_iso_8601_or_as_null_while_it_runs(start, factory, ended_at, shown):
     assert story(start, factory, run=run_record(7, ended_at=ended_at)["run"])["run"]["ended"] == shown
+
+
+@pytest.mark.fr("WB-38")
+@pytest.mark.parametrize(("costs", "total"), [
+    ([1.20, 0.25, 0.30], 1.75),
+    ([1.20, None, 0.30], 1.50),  # a step with no recorded cost is skipped, as the factory's own total skips it
+    ([None], None),  # no priced step: no total at all, never $0.00
+    ([], None),
+])
+def test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced(tmp_path, costs, total):
+    steps = [step_record("build", n, True, START, THREE_LATER, cost, step_id=n) for n, cost in enumerate(costs, 1)]
+    held = FakeFactory([], {7: run_record(7) | {"steps": steps}})
+    expected = None if total is None else pytest.approx(total)
+    assert Factory(tmp_path, run_command=held).run_story(7).cost_usd == expected
 
 
 def commands(tmp_path):

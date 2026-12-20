@@ -92,6 +92,22 @@ SCENARIOS = {
     "The docs name nothing the factory does not have": ("FR-201",),
     "A doc that names something the factory does not have is caught": ("FR-201",),
     "A sentence that begins with \"factory\" is not a command": ("FR-201",),
+    # arranging-the-page.feature
+    "The page opens with its three panes at their normal size": ("WB-33",),
+    "Maximising a pane gives it the page, with a way back to each of the others": ("WB-33",),
+    "Collapsing a side pane leaves a rail, named for it, that brings it back": ("WB-33",),
+    "The centre pane cannot be collapsed": ("WB-33",),
+    "The page keeps its arrangement when it is opened again": ("WB-34",),
+    # folding-a-codebases-files.feature
+    "A codebase's folders open folded, so only its top level is shown at first": ("WB-35",),
+    "A folder opens and folds again when the operator chooses it": ("WB-35",),
+    # reading-the-coordinators-replies.feature
+    "While the coordinator works on a reply, the conversation says so": ("WB-36",),
+    "A reply's markdown is shown rendered, with its source a toggle away": ("WB-37",),
+    "A reply's markdown cannot run anything in the page": ("WB-37",),
+    # a-runs-cost-at-a-glance.feature
+    "A run's total cost is among its first facts": ("WB-38",),
+    "A run that is still going shows what it has cost so far": ("WB-38",),
 }
 
 
@@ -240,6 +256,9 @@ class FakeClaude:  # reads what tests/fake_claude.py recorded, and sets its cann
 
     def reply_with(self, *replies: list) -> None:
         (self.folder / "replies.json").write_text(json.dumps(replies))
+
+    def release(self) -> None:  # a reply held at {"fake": "hold"} goes on
+        (self.folder / "release").write_text("")
 
 
 @pytest.fixture

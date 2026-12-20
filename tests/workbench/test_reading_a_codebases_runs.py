@@ -150,7 +150,7 @@ def test_a_run_s_date_is_the_utc_day_it_began(start, factory, route, created_at,
 def test_the_page_has_a_pane_for_a_codebase_s_runs_asks_for_them_and_draws_nothing_as_html(start):
     page = start("s3cret").answer("/?token=s3cret").body.decode()
     assert 'id="codebase-runs"' in page
-    [panes] = [line for line in page.splitlines() if "const PANES" in line]
-    assert '"codebase-runs"' in panes
+    [views] = [line for line in page.splitlines() if "const VIEWS" in line]
+    assert '"codebase-runs"' in views
     assert "/api/codebases/runs" in page
     assert "innerHTML" not in page
