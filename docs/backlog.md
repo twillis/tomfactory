@@ -320,3 +320,4 @@ needs to be able to adjust width or even maximize as well."
 - Measure whether Chromium sends the `SameSite=Strict` cookie when the operator reloads a workbench tab first reached from a link on another site (a web chat); the tests open the page only by a browser-started goto. (The plan's tidy.)
 - A workbench cookie that survives a browser restart (`Max-Age`), if the operator wants one. (The plan's tidy.)
 - Suggestion: `tests/workbench/test_reopening_the_page.py` `address(server)` respells the `http://127.0.0.1:<port>` that `page_in_browser.py` `served` builds; move `address` into `page_in_browser.py` and let `served` use it. (S9: one home.)
+- Suggestion: `tests/workbench/test_reopening_the_page.py` redefines `REFUSED` (WB-2's 403 body) that `tests/workbench/test_answers.py` already holds; import it, or move it to `tests/workbench/conftest.py`, so a change to the refusal's body is made in one test place. (S9: one home.)
