@@ -23,10 +23,10 @@
     "Reopening the page" is a new heading that points at WB-2.
   - To see it: `pytest tests/workbench/test_reopening_the_page.py tests/workbench/test_answers.py`. The browser tests
     need `uv run python tests/set_up_page_tests.py` once, as for the other page tests.
-  - Measured by the run's tests, after the build (test, attempt 1): `1502 passed, 67 skipped, 5 deselected, 2 warnings
-    in 443.77s (0:07:23)`. This run adds 279 lines of tests, within the budget of 300, and removes or rewrites 21; no
-    test file is deleted. Smells: the approved plan had two lines of its scenario 4 (the title and one step) longer than 120
-    characters; the feature file was reworded on main before approval. Coverage is not measured on this codebase.
+  - Measured by the run's tests, after the build (test, attempt 2): `1502 passed, 67 skipped, 5 deselected, 2 warnings
+    in 464.03s (0:07:44)`. This run adds 295 lines of tests, within the budget of 300, and removes or rewrites 21; no
+    test file is deleted. Smells: two lines of the approved plan (scenario 4's title and one of its steps) were longer
+    than 120 characters. Coverage is not measured on this codebase.
   - Not done here, and in `docs/backlog.md`: the query name `token` is still spelled in `workbench/cli.py` and in
     `App._token_in_query`, and the cookie's name in `WorkbenchServer.__init__`; the cookie is session-only, with no
     `Max-Age`; a reload from a tab first reached from another site is not yet measured in Chromium.
