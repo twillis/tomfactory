@@ -230,27 +230,10 @@ resize the coordinator chat pane width or even a maximize would be good. on the 
 folders, [the codebase] has lots of stuff in it and its overhwelming right now and while we are on the left pane that
 needs to be able to adjust width or even maximize as well."
 
-- **Working indicator** — the conversation shows nothing while the coordinator works on a reply; show that it is.
-- **Markdown in the conversation** — the coordinator's replies show as raw text in a narrow column. The 2026-12-17
-  ruling ("wherever the page shows markdown ... it is rendered") already covers them; the conversation was missed.
-- **Pane states** (replaces his first "resize the width" wording; clarified the same day) — his words: "each pane (3
-  of them right left center) should have a minimum view a maximum view and collapsed(or hidden) i dont think dragging
-  for arbitrary sizes will be useful. but max would take up the whole viewport except for whatever chrome is needed to
-  bring the other panes back." Asked whether "minimum" meant today's normal size, he chose (a), three states: normal,
-  maximised, collapsed. No dragging. On the centre pane: "i know that makes the definition for the center pane a
-  little weird bc thats the main content area, im no ux person". Ruled the same day (his "a", on the orchestrator's
-  UX advice): the side panes have three states, the centre two, normal and maximised; the centre never collapses,
-  as the main content area is the anchor, and maximising a side pane already hides it. A collapsed pane leaves a thin
-  rail on its edge, with its name, that brings it back; maximised is one pane plus those rails. The page remembers
-  the layout between visits.
-- **File tree** — folders collapse; a large codebase's tree is overwhelming open in full. Ties to the
-  comprehension-without-overwhelm challenge above.
 - **Clickable choices** — his words: "can the coordinator pane render choices so I can just click one?" The
   coordinator already asks with lettered choices; the page could draw them as buttons, a click sending that choice as
   his reply, with the discuss option still open to typing. One way might be the coordinator marking a question's
   choices in a set form the page recognises, rather than the page guessing at lettered lines in plain text.
-- **Total cost first** — his words: "when viewing a run the first section should include total cost". The run's facts
-  (`runFacts` in `workbench/page.html`) give target, branch, kind, limit, start and length; the cost is only per step.
 
 ### Tidies
 
@@ -317,6 +300,11 @@ needs to be able to adjust width or even maximize as well."
 - `workbench/page.html` `refreshLists` redraws both lists every 10 s even when nothing changed, dropping a hovered tooltip; draw again only when the answer differs from the one drawn.
 - `workbench/page.html` refreshes the lists while the tab is hidden; skip `refreshLists` when `document.hidden`.
 - `workbench/page.html` `storyBadge` says `waiting` while the run list's badge says `waiting for agreement`; give the story's run `stands` from `Run.stands` and let `storyBadge` draw it (this would also answer 'storyBadge repeats runBadge's outcome-or-state choice').
+- Warning: `workbench/page.html` `listenToConversation` re-derives `conversation.py`'s `_replying` from entry kinds (`operator` on; `reply`, `ended` off), and `Conversation.stop()` clears it with no entry; carry `replying` on each `entry` event (WB-14) and let `showWorking` read it, so a new reply-ending entry is one edit, in Python. (Layers; S4.)
+- Warning: `workbench/page.html` rule `#entries .entry p { margin: 0; }` now reaches the paragraphs of rendered replies (WB-37), so a finished reply's paragraphs run together while `#writing`'s are spaced; narrow it to `.entry.operator p`, as this run narrowed the `pre-wrap` rule. (Readability, the ask itself.)
+- Warning: the `renderMarkdown` DOMPurify warning above now covers the coordinator's replies too (WB-37), which sit before `#writing`, `#working`, `#on-screen` and `#message-error`; take it up before Clickable choices puts buttons in replies. (Safety.)
+- Suggestion: `workbench/story.py` `Story.cost_usd` and `factory/operations.py` `costs` hold one rule twice, linked only by docstrings; have `factory show --json` give the run's total from the same code as `costs`, and let `Story` read it. (S9: one home.)
+- Suggestion: `tests/workbench/test_*` browser modules each import the `served` fixture by name (`# noqa: F401`) and repeat the `the workbench is started … "s3cret"` and `opens it in a browser` steps; put `served` and those two steps in `tests/workbench/conftest.py` (or `pytest_plugins`), so the next browser feature adds neither. (S9.)
 - Suggestion: `workbench/page.html` `runBadge` repeats `Run.stands`'s waiting-then-outcome-then-state order to pick a colour; give each run in WB-3/WB-31 a badge `kind` beside `stands`, set in Python, so the order lives in one place.
 - Suggestion: `workbench/factory.py` `Run.stands` puts WB-3's badge words in the factory adapter; move it (and `Run`) into `story.py` with the `_story_from`/`_waiting_from` entry, keeping factory.py to translating keys.
 - Warning: `workbench/page.html` `ask` calls `reply.json()` on any status, so a non-JSON server error rejects past the `answer.error` guards and `refreshLists` logs an unhandled rejection every 10 s; have `ask` turn a non-JSON reply into `{error}`.

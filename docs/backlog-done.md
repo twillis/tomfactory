@@ -326,3 +326,11 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
 ## Closed by run 20261218-182936-first-look
 
 - A run in the run list shows its state as a 'still going' badge; telling a run that waits for the operator apart there needs `/api/runs` to say so (the story already does, from `waiting`). (Answered by 20261218-182936-first-look: `/api/runs` gives `waiting` and `stands`, and the badge says what the run waits for (WB-3).)
+
+## Closed by run 20261220-131144-workbench-read-and-arrange
+
+- **Working indicator** — the conversation shows nothing while the coordinator works on a reply; show that it is. (Answered by 20261220-131144-workbench-read-and-arrange: `#working`, WB-36.)
+- **Markdown in the conversation** — the coordinator's replies show as raw text in a narrow column. (Answered by 20261220-131144-workbench-read-and-arrange: replies and the reply being written are rendered with a Source toggle, WB-37.)
+- **Pane states** (replaces his first "resize the width" wording; clarified the same day) — side panes normal, maximised or collapsed; the centre normal or maximised; rails with names; remembered; no dragging. (Answered by 20261220-131144-workbench-read-and-arrange: WB-33, WB-34.)
+- **File tree** — folders collapse; a large codebase's tree is overwhelming open in full. (Answered by 20261220-131144-workbench-read-and-arrange: `<details>` folders, a codebase's folded, WB-35.)
+- **Total cost first** — his words: "when viewing a run the first section should include total cost". (Answered by 20261220-131144-workbench-read-and-arrange: `run.cost_usd` in the story, shown first as `Cost` or `Cost so far`, WB-38.)
