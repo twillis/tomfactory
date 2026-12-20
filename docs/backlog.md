@@ -61,6 +61,21 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   writing. A crash where a revert was due would leave a bad merge on main unjudged: wait for the run's processes
   before cleanup, or retry the removal, and report a cleanup failure without losing the verdict.
 
+## From the operator, 2026-12-20 (asked for, to send as a run)
+
+- **Refuse a target whose committed agent hooks the operator has not seen.** The factory runs the agent program
+  non-interactively (`-p`) inside a target's checkout, and a non-interactive session skips the workspace trust prompt,
+  so hooks committed in the target's `.claude/settings.json` or `.claude/settings.local.json` run without asking.
+  In December 2026 a worm reported as "AI Hulud" used stolen GitHub tokens to commit exactly that into some 385 to 400
+  repositories: a SessionStart hook running `node .github/setup.js`, a credential stealer
+  (https://cybersecuritynews.com/ai-hulud-malware/, https://hol.org/blog/ai-hulud-agent-worm). The operator's
+  answer to "a guard?" was "A": before any step that starts the agent in a target, read the target's committed
+  agent settings; if they hold hooks the operator has not accepted for that target, refuse the run and show the hooks
+  (event, matcher, command) with where they came from, until the operator accepts them, the acceptance recorded per
+  target and per content so a changed hook asks again. Also say so for `.gemini/settings.json`, `.cursor/` and a
+  `.vscode/tasks.json` that runs on folder open, which the factory does not use but a person opening the clone
+  might. Draft the behaviour as scenarios first; the default is to refuse.
+
 ## From the operator, 2026-12-18 (asked for, to send as a run)
 
 - **BDD in every run, on any codebase: the scenarios drive the design.** The operator's words: "bdd should be a part
