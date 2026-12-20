@@ -30,10 +30,11 @@ no problem MUST go back to assessment.
 Rationale: work reviewed only against itself never finishes, because nothing
 says what it is for.
 
-### III. No Microsoft Tools
+### III. Nothing That Pays Microsoft
 
-A plan MUST NOT introduce a Microsoft tool, framework, SDK or service. This
-includes Azure, Playwright, and Microsoft-published editor extensions.
+A plan MUST NOT introduce anything that results in paying Microsoft: SQL Server,
+Azure, Windows, or a Windows-only program. Free and open-source tools of
+Microsoft lineage are allowed (GitHub, Playwright, VSCodium).
 
 Carve-out: GitHub hosting, the `gh` CLI and spec kit are already in use by the
 operator's choice and are not violations.
@@ -198,7 +199,13 @@ PATCH for wording.
 `/speckit-analyze` treats a conflict with any MUST above as critical. The spec,
 plan or tasks change to comply; the rule is not reinterpreted to fit.
 
-**Version**: 1.4.0 | **Ratified**: 2026-11-10 | **Last Amended**: 2026-11-18
+**Version**: 2.0.0 | **Ratified**: 2026-11-10 | **Last Amended**: 2026-12-20
+
+Amendment 2.0.0 (2026-12-20, this copy only): III redefined from "No Microsoft
+Tools", which named Playwright as banned, to "Nothing That Pays Microsoft", the
+operator's rule as he restated it on 2026-12-16. He chose (a) when run 263's
+planner found the two disagreed: "a... thought we had already settled this but
+ok". MAJOR: a principle was redefined.
 
 Amendment 1.4.0 (2026-11-18, this copy only): added S9, "The Most Functionality
 for the Least Code; Impeccably Organised", at the operator's direction ("That
