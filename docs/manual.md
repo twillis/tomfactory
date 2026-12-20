@@ -268,6 +268,7 @@ Then, from this directory:
 
 ```bash
 uv sync                             # pytest and complexipy, for the factory's own tests; the factory needs nothing else
+uv run python tests/set_up_page_tests.py   # the workbench page's tests: a headless Chromium and the page's libraries
 uv run python -m factory doctor     # checks git, the agent, notifications, its home and containment
 ```
 

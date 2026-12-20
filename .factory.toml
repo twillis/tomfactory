@@ -4,7 +4,7 @@ test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=tes
 test_report = "test-report.xml"    # the JUnit XML report it writes: which tests failed (FR-141)
 red_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml --cucumberjson=scenario-report.json {paths}"  # red runs the run's own test files (FR-152)
 scenario_report = "scenario-report.json"   # which of the operator's scenarios ran, and passed (FR-192)
-setup_command = "uv sync"          # its environment, contained, with the network
+setup_command = "sh -c 'uv sync && .venv/bin/python tests/set_up_page_tests.py'"  # its environment, the page tests' browser and libraries; contained, with the network
 tools = ["uv", "git"]              # programs its commands use: uv for the environment, git for the tests' scratch codebases
 reference_docs = ["docs/reference"]   # its dependencies' reference docs, read first (FR-179)
 installed_path = ".venv/lib"          # where uv sync installs them, read where the docs stop (FR-179)
