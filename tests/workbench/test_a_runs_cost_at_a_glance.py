@@ -1,7 +1,7 @@
 import re
 
 import pytest
-from page_in_browser import open_page, served  # noqa: F401
+from page_in_browser import open_page, serve, served  # noqa: F401
 from playwright.sync_api import expect
 from pytest_bdd import given, parsers, scenarios, then, when
 from story_records import run_record, step_record
