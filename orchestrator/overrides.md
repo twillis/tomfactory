@@ -53,3 +53,9 @@ Each line: date, run, the step that judged, what it judged, what the human found
   command failed, but the probe still ran and passed", where the failure was run_probe attempt 1 and the pass attempt
   2 (orchestrator's rebuild of the head, contained: setup exit 0, probe passed). Points at: the probe_ran check's
   excerpt of a failed setup (show its error lines, not its tail), and write_findings reading the step list.
+- 2026-12-20, run 263 (the workbench page), propose_breaks and check_scenario_breaks: rejected the run because no
+  break of its code failed "A reply's markdown cannot run anything in the page" (FR-194). The scenario guards existing
+  behaviour (sanitising), the plan said so, and none of the 16 breaks on either try touched that path. The
+  orchestrator broke it by hand on the run's branch (`setMarkdown` drawing `marked.parse` unsanitised): the scenario
+  failed ('taken' == 'Workbench'). The operator merged. Points at `prompts/propose_breaks.md`: for a scenario the plan
+  names as a guard on existing behaviour, propose a break that bypasses the guarded behaviour in the run's code.
