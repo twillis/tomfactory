@@ -1,6 +1,6 @@
-# Run 263
+# Run 263: rejected
 
-*A change run, started 2026-12-20 13:11 UTC.*
+*A change run, started 2026-12-20 13:11 UTC, took 99m 52s, an estimated $19.42 of agent time.*
 
 ## The request
 
@@ -177,6 +177,8 @@ The plan check:
 - A note for the planner: The edited WB-25 test fails before the build because the run object has no cost_usd yet, as the plan says. Its step-field set (lines 106-107) already holds cost_usd and needs no change.
 
 The planner proposed plan version 1; it was agreed, and approved.
+
+Re-checked against the codebase at 91973c2668, which had moved: accept; found: nothing.
 
 ## The approved plan (version 1)
 
@@ -483,3 +485,574 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Readable top to bottom: the pane rules live in one table (PANE_STATES), one validity check, and one apply function, with named intermediate forms (normal, maximised, rail) instead of scattered conditionals.
 - Language paradigms: a Python property on the frozen dataclass, native <details> for folding and CSS grid for layout, rather than JavaScript re-implementing what HTML and CSS do.
 - Parametrised tests: the refused stored arrangements are one table-driven test, and the cost sum is one table-driven unit test.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| merge_questions | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| dialogue_analyst | 4 | passed |
+| dialogue_planner | 4 | passed |
+| dialogue_architect | 4 | passed |
+| dialogue_check | 4 | passed |
+| dialogue_analyst | 5 | passed |
+| dialogue_planner | 5 | passed |
+| dialogue_architect | 5 | passed |
+| dialogue_check | 5 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | check: then_steps_check (these Then steps check nothing, so their scenarios pass whatever is built: tests/workbench/test_arranging_the_page.py: _rail (line 94)…) |
+| write_tests | 2 | passed |
+| red | 1 | check: scenarios_bound (these scenarios of the operator's have no test that runs them: features/a-runs-cost-at-a-glance.feature: A run's total cost is among its first facts…) |
+| write_tests | 3 | passed |
+| red | 2 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | check: verdict (The Then steps 'the left, centre and right panes are shown at their normal size' and 'the three panes are shown at their normal size'…) |
+| strengthen_tests | 1 | passed |
+| test | 2 | passed |
+| propose_breaks | 2 | passed |
+| try_breaks | 2 | passed |
+| check_survivors | 2 | passed |
+| check_scenario_breaks | 2 | check: scenarios_caught_breaks (no break of the run's code made these scenarios of the operator's fail, so nothing shows their steps check what they say…) |
+
+**Outcome: rejected.** an operator's scenario the run bound failed under no break of its code (FR-194): no break of the run's code made these scenarios of the operator's fail, so nothing shows their steps check what they say: features/reading-the-coordinators-replies.feature: A reply's markdown cannot run anything in the page. Make each Then step assert what its sentence claims, so breaking that behaviour fails it
+
+## The review: weak_then
+
+- The Then steps 'the left, centre and right panes are shown at their normal size' and 'the three panes are shown at their normal size' (features/arranging-the-page.feature) both run assert_normal in tests/workbench/page_in_browser.py. It checks that each pane is visible, its rail hidden, Maximise not pressed and Collapse present on the side panes. It never reads a pane's size, so a page whose normal widths were wrong would still pass. The test writer should compare each pane's width with its width when the page first opens (or with the 300px / flexible / 380px columns).
+- Every other Then step in the four feature files asserts what its sentence says, including the width and position checks for 'fills the page but for a rail' and 'the centre pane takes its room'.
+- Every item in the approved plan is built: the run's total cost (Story.cost_usd) and the run's `cost_usd` field in the story reply, rendered replies with a Source toggle, live rendering at most once a frame, the working line, folders as <details>, the pane states table and apply function with rails and the stored arrangement, the cost first among a run's facts, the renames from pane to view, WB-33 to WB-38 and the amendments to WB-15, 21, 25 and 26, the tests, the docs and the closed backlog entries.
+- The guard on reply markup waits for images to be `complete` rather than for network idle. A broken image counts as complete just before its onerror runs, so this is a slightly weaker wait than the plan's. The title is still checked, and DOMPurify strips the handler anyway.
+- Readability: the existing rule `#entries .entry p { margin: 0; }` now runs a finished reply's paragraphs together, while the reply being written in #writing is spaced. The architect recorded it in docs/backlog.md; it bears on the readability the operator asked for.
+- Smells for merge: tests_within_budget (520 lines added against a budget of 300) and lines_within_length at specs/workbench/specification.md:345 (208 characters). The FR-185 breaks were all caught: 16 of 16.
+- No doc under docs/, README.md or CHANGELOG.md was found that the change makes untrue.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- The architect's note under 'Notes raised on this plan, not taken into it' was applied anyway: the rails are shown and hidden only by CSS keyed on body's data-left/data-centre/data-right (`.rail { display: none }`, `body[data-left="rail"] #rail-left { display: block }`), never with the hidden attribute.
+- The narrowed pre-wrap rule is `#entries .operator p, #entries .tool, #entries .warning` rather than the plan's `#entries .operator p, #entries p.tool, #entries p.warning`; drawEntry gives those classes only to <p> elements, so it reaches the same entries.
+- tests/workbench/fake_claude.py was restructured into a `main()` guarded by `__name__ == "__main__"`, with FAKE_CLAUDE_DIR read through a `folder()` function, so the file can be imported without running; its docstring gives the reason. The plan asked only for the hold item.
+- The guard scenario's 'the page's title is still "Workbench"' waits until every image in #conversation is `complete` rather than for `networkidle` as the plan said.
+- `#working` sits after `#writing` and before `#on-screen`; it is still above the form, as the plan asked.
+- No comment was added directly above `listenToConversation`; the WB-36 and WB-37 notes sit in the comments above `showWorking` and `beingWritten`, next to it. The drawEntry comment names WB-37 only.
+- `showTree` gained an `open` parameter so it can pass it on to `drawFolder`; the live rendering is split into `clearWriting` and `addPiece`, both using one `beingWritten` record.
+- page_in_browser.py adds `PANES`, `RAILS`, `control`, `assert_shown` and `assert_hidden` beside the plan's `served`, `open_page`, `pane_box` and `assert_normal`.
+- The WB-35 browser test uses conftest's `codebase` fixture and `factory.runs[0]` for run 7, which is the shared fixture the plan allowed.
+- The closed backlog entries were moved to docs/backlog-done.md under 'Closed by run 20261220-131144-workbench-read-and-arrange', following the codebase's convention; 'Clickable choices' stays open.
+- docs/manual.md was also updated to name pytest-bdd and pytest-playwright and to say the browser tests need set_up_page_tests.py first; the plan did not list this.
+- The architect added five warnings and suggestions to docs/backlog.md (working state worked out in the page, reply paragraph margins, DOMPurify configuration now covering replies, cost rule held in two places, browser step definitions repeated across test modules).
+
+### Architect's warnings
+
+- workbench/page.html listenToConversation re-derives conversation.py's `_replying` from entry kinds, and Conversation.stop() clears it with no entry; carry `replying` on each entry event (WB-14) and let showWorking read it, so a new reply-ending entry is one Python edit (Layers, S4).
+- workbench/page.html rule `#entries .entry p { margin: 0; }` now reaches rendered reply paragraphs, so a finished reply's paragraphs run together while #writing's are spaced; narrow it to `.entry.operator p` (the ask was readability).
+- workbench/page.html renderMarkdown's default DOMPurify config (existing backlog warning) now also cleans the coordinator's replies, which precede #writing, #working, #on-screen and #message-error in the page; take it up before Clickable choices puts buttons in replies (safety).
+
+### Architect's suggestions
+
+- workbench/story.py Story.cost_usd and factory/operations.py costs hold one rule twice, linked only by docstrings; have `factory show --json` give the run's total from the same code as `costs` and let Story read it (S9: one home).
+- tests/workbench browser modules each import the `served` fixture by name with noqa and repeat the 'workbench is started … "s3cret"' and 'opens it in a browser' steps; put them in tests/workbench/conftest.py so the next browser feature adds neither (S9).
+
+## What changed
+
+The workbench page can now show that the coordinator is working, and it renders the coordinator's replies as markdown with a Source toggle, including the reply still being written. Each side pane can be maximised or collapsed to a named rail, the centre can be maximised but not collapsed, and the arrangement is remembered in the browser without dragging. Each folder in the files tree folds: a codebase's start folded and a run's changed files start open. A run's story now shows its total cost first, as `Cost`, or `Cost so far` while it is going, and nothing when no step has a cost. The documentation changed is docs/workbench.md (the panes, folders, replies and cost, and the spec range now WB-1 to WB-38), docs/manual.md (the test set-up and the factory's own test dependencies, which the change made incomplete), and the workbench changelog, which holds the one entry for WB-33 to WB-38 and the amended WB-15, WB-21, WB-25 and WB-26. To see it working, run `uv run python tests/set_up_page_tests.py` once, then the four workbench browser test modules named in the changelog. The factory's test run passed (1477 passed, 67 skipped, 5 deselected, 2 warnings). The change adds 520 lines of tests against a budget of 300, and the factory recorded a line of 208 characters in specs/workbench/specification.md:345. Clickable choices, dragging and Monaco offline are not in this run.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- write_tests (attempt 2), tests_within_budget: the tests added 497 lines; this codebase's budget for one run is 300, so they may not be proportionate
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/workbench/specification.md:345 (208)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 2): passed. The test command's last line: `1477 passed, 67 skipped, 5 deselected, 2 warnings in 422.11s (0:07:02)`
+- Lines of tests this run added: 532; the codebase's budget for one run: 300, so over it.
+- Lines of tests this run removed or rewrote: 18; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: write_tests (attempt 2), tests_within_budget: the tests added 497 lines; this codebase's budget for one run is 300, so they may not be proportionate; build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/workbench/specification.md:345 (208)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+FFFFFFFFFFFFFFFFFFFFFF.........FFF.......................F..FFFF........ [ 94%]
+....                                                                     [100%]
+=================================== FAILURES ===================================
+_______________ test_a_runs_total_cost_is_among_its_first_facts ________________
+
+fixturefunc = <function _total at 0x71729ae18eb0>
+request = <FixtureRequest for <Function test_a_runs_total_cost_is_among_its_first_facts>>
+kwargs = {'page': <Page url='http://127.0.0.1:42517/'>}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/workbench/test_a_runs_cost_at_a_glance.py:58: in _total
+    assert_first_fact(page, "Cost", "$1.75")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+page = <Page url='http://127.0.0.1:42517/'>, label = 'Cost', shown = '$1.75'
+
+    def assert_first_fact(page, label, shown):
+        facts = page.locator("#story dl.facts")
+>       expect(facts.locator("dt").first).to_have_text(label)
+E       AssertionError: Locator expected to have text 'Cost'
+E       Actual value: Target 
+E       Call log:
+E         - Expect "to_have_text" locator("#story dl.facts").locator("dt").first with timeout 5000ms
+E         - waiting for locator("#story dl.facts").locator("dt").first
+E           14 × locator resolved to <dt>Target</dt>
+E              - unexpected value "Target"
+E       
+E       Aria snapshot:
+E       - term: Target
+
+tests/workbench/test_a_runs_cost_at_a_glance.py:30: AssertionError
+_________ test_a_run_that_is_still_going_shows_what_it_has_cost_so_far _________
+
+fixturefunc = <function _so_far at 0x71729ae190c0>
+request = <FixtureRequest for <Function test_a_run_that_is_still_going_shows_what_it_has_cost_so_far>>
+kwargs = {'page': <Page url='http://127.0.0.1:41115/'>}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/workbench/test_a_runs_cost_at_a_glance.py:63: in _so_far
+    assert_first_fact(page, "Cost so far", "$0.40")
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+page = <Page url='http://127.0.0.1:41115/'>, label = 'Cost so far'
+shown = '$0.40'
+
+    def assert_first_fact(page, label, shown):
+        facts = page.locator("#story dl.facts")
+>       expect(facts.locator("dt").first).to_have_text(label)
+E       AssertionError: Locator expected to have text 'Cost so far'
+E       Actual value: Target 
+E       Call log:
+E         - Expect "to_have_text" locator("#story dl.facts").locator("dt").first with timeout 5000ms
+E         - waiting for locator("#story dl.facts").locator("dt").first
+E           14 × locator resolved to <dt>Target</dt>
+E              - unexpected value "Target"
+E       
+E       Aria snapshot:
+E       - term: Target
+
+tests/workbench/test_a_runs_cost_at_a_glance.py:30: AssertionError
+_____ test_a_run_with_no_priced_step_shows_no_cost_not_even_0_00[chromium] _____
+
+page = <Page url='http://127.0.0.1:46631/'>, served = 'http://127.0.0.1:46631'
+factory = <conftest.FakeFactory object at 0x71729ae74cd0>
+
+    @pytest.mark.fr("WB-38")
+    def test_a_run_with_no_priced_step_shows_no_cost_not_even_0_00(page, served, factory):
+        hold(factory, 8, [0.40], ended_at=None)
+        hold(factory, 7, [None])
+        open_page(page, served)
+        choose_story(page, 8)
+>       assert_first_fact(page, "Cost so far", "$0.40")  # the fact is drawn for a run with a priced step...
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/workbench/test_a_runs_cost_at_a_glance.py:72: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+page = <Page url='http://127.0.0.1:46631/'>, label = 'Cost so far'
+shown = '$0.40'
+
+    def assert_first_fact(page, label, shown):
+        facts = page.locator("#story dl.facts")
+>       expect(facts.locator("dt").first).to_have_text(label)
+E       AssertionError: Locator expected to have text 'Cost so far'
+E       Actual value: Target 
+E       Call log:
+E         - Expect "to_have_text" locator("#story dl.facts").locator("dt").first with timeout 5000ms
+E         - waiting for locator("#story dl.facts").locator("dt").first
+E           14 × locator resolved to <dt>Target</dt>
+E              - unexpected value "Target"
+E       
+E       Aria snapshot:
+E       - term: Target
+
+tests/workbench/test_a_runs_cost_at_a_glance.py:30: AssertionError
+_ test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-not json] _
+
+page = <Page url='http://127.0.0.1:42503/'>, served = 'http://127.0.0.1:42503'
+stored = 'not json'
+
+    @pytest.mark.fr("WB-34")
+    @pytest.mark.parametrize("stored", [
+        "not json",
+        "null",
+        "[]",
+        '{"left":"normal"}',
+        '{"left":"wide","centre":"normal","right":"normal"}',
+        '{"left":"normal","centre":"collapsed","right":"normal"}',
+        '{"left":"maximised
+… 1056 lines left out …
+xture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/workbench/test_reading_the_coordinators_replies.py:72: in _rendered
+    assert_shown(reply.locator("strong"), reply.locator("li").last)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+locators = (<Locator frame=<Frame name= url='http://127.0.0.1:46833/'> selector='#entries .entry.reply >> strong'>, <Locator frame=<Frame name= url='http://127.0.0.1:46833/'> selector='#entries .entry.reply >> li >> nth=-1'>)
+
+    def assert_shown(*locators):
+        """Each is visible, waited for as Playwright's expect waits."""
+        for locator in locators:
+>           expect(locator).to_be_visible()
+E           AssertionError: Locator expected to be visible
+E           Actual value: None
+E           Error: element(s) not found 
+E           Call log:
+E             - Expect "to_be_visible" locator("#entries .entry.reply").locator("strong") with timeout 5000ms
+E             - waiting for locator("#entries .entry.reply").locator("strong")
+E           
+E           Aria snapshot:
+E           - banner:
+E             - strong: Workbench
+E           - list:
+E             - listitem "What each run cost, by codebase": Costs
+E           - heading "Runs" [level=2]
+E           - list:
+E             - listitem "/tmp/pytest-of-twillis/pytest-0/test_a_replys_markdown_is_show0/codebase factory/7-greet done, accepted": "#7 codebase accepted greet"
+E           - heading "Codebases" [level=2]
+E           - list:
+E             - listitem "/tmp/pytest-of-twillis/pytest-0/test_a_replys_markdown_is_show0/codebase": codebase Runs
+E           - heading "Files" [level=2]
+E           - main
+E           - complementary:
+E             - heading "Coordinator" [level=2]
+E             - paragraph: what's next?
+E             - paragraph: "**Run 246** is next: - build - test"
+E             - text: $0.01
+E             - paragraph
+E             - textbox "Talk to the coordinator"
+E             - button "Send"
+E             - paragraph
+
+tests/workbench/page_in_browser.py:60: AssertionError
+_ test_no_prompt_reply_or_field_the_workbench_does_not_name_reaches_the_reply __
+
+start = <function start.<locals>.start at 0x717298954bf0>
+factory = <conftest.FakeFactory object at 0x717283f9e9d0>
+
+    @pytest.mark.fr("WB-25")
+    def test_no_prompt_reply_or_field_the_workbench_does_not_name_reaches_the_reply(start, factory):
+        checks = [check_record("test size", False, True, "320 lines")]
+        shown = story(start, factory, steps=[step_record("test", 1, False, START, THREE_LATER, 0.1, checks)])
+        assert PROMPT not in json.dumps(shown)
+        assert set(shown) == {"run", "waiting", "plans", "questions", "stages", "steps"}
+>       assert set(shown["run"]) == {"id", "asked", "state", "outcome", "reason", "target", "branch", "kind",
+                                     "attempt_limit", "started", "ended", "cost_usd"}
+E       AssertionError: assert {'asked', 'at..., 'kind', ...} == {'asked', 'at...d', 'id', ...}
+E         
+E         Extra items in the right set:
+E         'cost_usd'
+E         Use -v to get more diff
+
+tests/workbench/test_story.py:104: AssertionError
+_ test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs0-1.75] _
+
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_s_cost_is_the_sum_o0')
+costs = [1.2, 0.25, 0.3], total = 1.75
+
+    @pytest.mark.fr("WB-38")
+    @pytest.mark.parametrize(("costs", "total"), [
+        ([1.20, 0.25, 0.30], 1.75),
+        ([1.20, None, 0.30], 1.50),  # a step with no recorded cost is skipped, as the factory's own total skips it
+        ([None], None),  # no priced step: no total at all, never $0.00
+        ([], None),
+    ])
+    def test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced(tmp_path, costs, total):
+        steps = [step_record("build", n, True, START, THREE_LATER, cost, step_id=n) for n, cost in enumerate(costs, 1)]
+        held = FakeFactory([], {7: run_record(7) | {"steps": steps}})
+        expected = None if total is None else pytest.approx(total)
+>       assert Factory(tmp_path, run_command=held).run_story(7).cost_usd == expected
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Story' object has no attribute 'cost_usd'
+
+tests/workbench/test_story.py:132: AttributeError
+_ test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs1-1.5] _
+
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_s_cost_is_the_sum_o1')
+costs = [1.2, None, 0.3], total = 1.5
+
+    @pytest.mark.fr("WB-38")
+    @pytest.mark.parametrize(("costs", "total"), [
+        ([1.20, 0.25, 0.30], 1.75),
+        ([1.20, None, 0.30], 1.50),  # a step with no recorded cost is skipped, as the factory's own total skips it
+        ([None], None),  # no priced step: no total at all, never $0.00
+        ([], None),
+    ])
+    def test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced(tmp_path, costs, total):
+        steps = [step_record("build", n, True, START, THREE_LATER, cost, step_id=n) for n, cost in enumerate(costs, 1)]
+        held = FakeFactory([], {7: run_record(7) | {"steps": steps}})
+        expected = None if total is None else pytest.approx(total)
+>       assert Factory(tmp_path, run_command=held).run_story(7).cost_usd == expected
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Story' object has no attribute 'cost_usd'
+
+tests/workbench/test_story.py:132: AttributeError
+_ test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs2-None] _
+
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_s_cost_is_the_sum_o2')
+costs = [None], total = None
+
+    @pytest.mark.fr("WB-38")
+    @pytest.mark.parametrize(("costs", "total"), [
+        ([1.20, 0.25, 0.30], 1.75),
+        ([1.20, None, 0.30], 1.50),  # a step with no recorded cost is skipped, as the factory's own total skips it
+        ([None], None),  # no priced step: no total at all, never $0.00
+        ([], None),
+    ])
+    def test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced(tmp_path, costs, total):
+        steps = [step_record("build", n, True, START, THREE_LATER, cost, step_id=n) for n, cost in enumerate(costs, 1)]
+        held = FakeFactory([], {7: run_record(7) | {"steps": steps}})
+        expected = None if total is None else pytest.approx(total)
+>       assert Factory(tmp_path, run_command=held).run_story(7).cost_usd == expected
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Story' object has no attribute 'cost_usd'
+
+tests/workbench/test_story.py:132: AttributeError
+_ test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs3-None] _
+
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_s_cost_is_the_sum_o3')
+costs = [], total = None
+
+    @pytest.mark.fr("WB-38")
+    @pytest.mark.parametrize(("costs", "total"), [
+        ([1.20, 0.25, 0.30], 1.75),
+        ([1.20, None, 0.30], 1.50),  # a step with no recorded cost is skipped, as the factory's own total skips it
+        ([None], None),  # no priced step: no total at all, never $0.00
+        ([], None),
+    ])
+    def test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced(tmp_path, costs, total):
+        steps = [step_record("build", n, True, START, THREE_LATER, cost, step_id=n) for n, cost in enumerate(costs, 1)]
+        held = FakeFactory([], {7: run_record(7) | {"steps": steps}})
+        expected = None if total is None else pytest.approx(total)
+>       assert Factory(tmp_path, run_command=held).run_story(7).cost_usd == expected
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'Story' object has no attribute 'cost_usd'
+
+tests/workbench/test_story.py:132: AttributeError
+=============================== warnings summary ===============================
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/263/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/263/scenario-report.json -
+=========================== short test summary info ============================
+FAILED tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+FAILED tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_run_that_is_still_going_shows_what_it_has_cost_so_far
+FAILED tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_run_with_no_priced_step_shows_no_cost_not_even_0_00[chromium]
+FAILED tests/workbench/test_arranging_the_page.py::test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-not json]
+FAILED tests/workbench/test_arranging_the_page.py::test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-null]
+FAILED tests/workbench/test_arranging_the_page.py::test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-[]]
+FAILED tests/workbench/test_arranging_the_page.py::test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-{"left":"normal"}]
+FAILED tests/workbench/test_arranging_the_page.py::test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-{"left":"wide","centre":"normal","right":"normal"}]
+FAILED tests/workbench/test_arranging_the_page.py::test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-{"left":"normal","centre":"collapsed","right":"normal"}]
+FAILED tests/workbench/test_arranging_the_page.py::test_an_untrusted_stored_arrangement_is_ignored_and_the_next_one_replaces_it[chromium-{"left":"maximised","centre":"normal","right":"maximised"}]
+FAILED tests/workbench/test_folding_a_codebases_files.py::test_a_run_s_changed_files_open_unfolded_as_they_are_only_those_it_changed[chromium]
+FAILED tests/workbench/test_reading_the_coordinators_replies.py::test_the_reply_being_written_is_shown_rendered_as_it_arrives[chromium]
+FAILED tests/workbench/test_arranging_the_page.py::test_the_page_opens_with_its_three_panes_at_their_normal_size
+FAILED tests/workbench/test_arranging_the_page.py::test_maximising_a_pane_gives_it_the_page_with_a_way_back_to_each_of_the_others[left]
+FAILED tests/workbench/test_arranging_the_page.py::test_maximising_a_pane_gives_it_the_page_with_a_way_back_to_each_of_the_others[centre]
+FAILED tests/workbench/test_arranging_the_page.py::test_maximising_a_pane_gives_it_the_page_with_a_way_back_to_each_of_the_others[right]
+FAILED tests/workbench/test_arranging_the_page.py::test_collapsing_a_side_pane_leaves_a_rail_named_for_it_that_brings_it_back[left-Runs]
+FAILED tests/workbench/test_arranging_the_page.py::test_collapsing_a_side_pane_leaves_a_rail_named_for_it_that_brings_it_back[right-Coordinator]
+FAILED tests/workbench/test_arranging_the_page.py::test_the_centre_pane_cannot_be_collapsed
+FAILED tests/workbench/test_arranging_the_page.py::test_the_page_keeps_its_arrangement_when_it_is_opened_again
+FAILED tests/workbench/test_folding_a_codebases_files.py::test_a_codebases_folders_open_folded_so_only_its_top_level_is_shown_at_first
+FAILED tests/workbench/test_folding_a_codebases_files.py::test_a_folder_opens_and_folds_again_when_the_operator_chooses_it
+FAILED tests/workbench/test_reading_a_codebases_runs.py::test_the_page_has_a_pane_for_a_codebase_s_runs_asks_for_them_and_draws_nothing_as_html
+FAILED tests/workbench/test_reading_the_coordinators_replies.py::test_while_the_coordinator_works_on_a_reply_the_conversation_says_so
+FAILED tests/workbench/test_reading_the_coordinators_replies.py::test_a_replys_markdown_is_shown_rendered_with_its_source_a_toggle_away
+FAILED tests/workbench/test_story.py::test_no_prompt_reply_or_field_the_workbench_does_not_name_reaches_the_reply
+FAILED tests/workbench/test_story.py::test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs0-1.75]
+FAILED tests/workbench/test_story.py::test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs1-1.5]
+FAILED tests/workbench/test_story.py::test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs2-None]
+FAILED tests/workbench/test_story.py::test_a_run_s_cost_is_the_sum_of_its_priced_steps_and_none_when_no_step_is_priced[costs3-None]
+30 failed, 46 passed, 1 warning in 321.06s (0:05:21)
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 18%]
+........................................................................ [ 23%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+........................................................................ [ 37%]
+........................................................................ [ 41%]
+........................................................................ [ 46%]
+.............ssss....................................sssssssssssssssssss [ 51%]
+ssssssssssssssssssss..........ssssssssssssssssssssssss.................. [ 55%]
+........................................................................ [ 60%]
+........................................................................ [ 65%]
+........................................................................ [ 69%]
+........................................................................ [ 74%]
+........................................................................ [ 79%]
+........................................................................ [ 83%]
+........................................................................ [ 88%]
+........................................................................ [ 93%]
+........................................................................ [ 97%]
+................................                                         [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/263/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 6753 non-blank lines; 12 of its 596 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (36), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/263/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/263/scenario-report.json -
+1477 passed, 67 skipped, 5 deselected, 2 warnings in 422.11s (0:07:02)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.4 | $0.21 |
+| dialogue_planner | 1 | standard | passed | 0.5 | $0.37 |
+| dialogue_architect | 1 | standard | passed | 1.4 | $0.52 |
+| dialogue_check | 1 | standard | passed | 0.6 | $0.25 |
+| merge_questions | 1 | middle | passed | 0.0 | $0.02 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.17 |
+| dialogue_planner | 2 | standard | passed | 3.2 | $1.34 |
+| dialogue_architect | 2 | standard | passed | 0.8 | $0.39 |
+| dialogue_check | 2 | standard | passed | 2.0 | $0.76 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.15 |
+| dialogue_planner | 3 | standard | passed | 1.4 | $0.45 |
+| dialogue_architect | 3 | standard | passed | 0.4 | $0.30 |
+| dialogue_check | 3 | standard | passed | 0.6 | $0.35 |
+| dialogue_analyst | 4 | standard | passed | 0.1 | $0.15 |
+| dialogue_planner | 4 | standard | passed | 1.3 | $0.48 |
+| dialogue_architect | 4 | standard | passed | 0.6 | $0.36 |
+| dialogue_check | 4 | standard | passed | 1.9 | $0.86 |
+| dialogue_analyst | 5 | standard | passed | 0.1 | $0.17 |
+| dialogue_planner | 5 | standard | passed | 2.4 | $0.67 |
+| dialogue_architect | 5 | standard | passed | 0.2 | $0.31 |
+| dialogue_check | 5 | standard | passed | 0.2 | $0.30 |
+| recheck_plan | 1 | standard | passed | 0.2 | $0.21 |
+| baseline | 1 | - | passed | 6.9 | $0.00 |
+| write_tests | 1 | standard | check | 7.1 | $2.76 |
+| write_tests | 2 | standard | passed | 1.5 | $0.57 |
+| red | 1 | - | check | 0.0 | $0.00 |
+| write_tests | 3 | standard | passed | 3.9 | $1.84 |
+| red | 2 | - | passed | 5.4 | $0.00 |
+| build | 1 | standard | passed | 3.5 | $1.85 |
+| test | 1 | - | passed | 7.1 | $0.00 |
+| propose_breaks | 1 | standard | passed | 1.2 | $0.52 |
+| try_breaks | 1 | - | passed | 15.5 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.6 | $1.06 |
+| document | 1 | light | passed | 1.2 | $0.03 |
+| converge | 1 | standard | check | 1.8 | $0.97 |
+| strengthen_tests | 1 | standard | passed | 0.5 | $0.27 |
+| test | 2 | - | passed | 7.1 | $0.00 |
+| propose_breaks | 2 | standard | passed | 1.7 | $0.77 |
+| try_breaks | 2 | - | passed | 8.0 | $0.00 |
+| check_survivors | 2 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 2 | - | check | 0.0 | $0.00 |
+
+Total: 92.7 minutes of steps, $19.42.
+Waiting for the operator, and between steps: 7.0 minutes.
+The dialogue's speakers: $8.54 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `1ccb05d Plan: the workbench page, easier to read and to arrange`
+- `aff1144 Tests: Browser tests (pytest-playwright, behind the new…`
+- `4b40a3f Build: Built the run's total cost (Story.cost_usd, in the story reply…`
+- `f0863b8 Backlog: A well-shaped change: one state table and one apply function…`
+- `2da2211 Docs: The workbench page can now show that the coordinator is working…`
+- `1479af9 Tests strengthened: Then 'the left, centre and right panes are shown…`
