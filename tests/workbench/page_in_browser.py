@@ -75,3 +75,15 @@ def assert_normal(page):
         expect(control(page, pane, "Maximise")).to_have_attribute("aria-pressed", "false")
         if pane != "centre":
             expect(control(page, pane, "Collapse")).to_be_visible()
+    assert_normal_sizes(page)
+
+
+def assert_normal_sizes(page):
+    """Side by side in one row, left to right: the left pane 300px wide, the centre the rest, the right 380px."""
+    width = page.viewport_size["width"]
+    expected = {"left": (0, 300), "centre": (300, width - 680), "right": (width - 380, 380)}
+    boxes = {pane: pane_box(page, pane) for pane in PANES}
+    for pane, (x, wide) in expected.items():
+        assert boxes[pane]["x"] == pytest.approx(x, abs=1), pane
+        assert boxes[pane]["width"] == pytest.approx(wide, abs=1), pane
+        assert boxes[pane]["y"] == pytest.approx(boxes["left"]["y"], abs=1), pane  # one row, not a new one
