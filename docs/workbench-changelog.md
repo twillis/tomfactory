@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+- **Reading and arranging the page (WB-33 to WB-38, WB-15, WB-21, WB-25, WB-26, amended).** Four things the operator
+  asked for on 2026-12-20, on a large codebase.
+  - **Panes arrange (WB-33, WB-34).** Each side pane is normal, maximised or collapsed; the centre is normal or
+    maximised and never collapses. A collapsed pane leaves a rail with its name (`Runs`, `Coordinator`; the centre's
+    is `Main`) that brings it back. Maximised, one pane fills the page but for a rail for each other. Nothing is
+    dragged. The arrangement is kept under `workbench.arrangement` in the browser; a value that is not JSON, not an
+    object, names an unknown state, collapses the centre or maximises two panes is ignored, and the panes open normal.
+  - **Folders fold (WB-35).** Each folder of the files tree folds and opens when chosen. A codebase's start folded; a
+    run's changed files start open.
+  - **The coordinator's replies are rendered (WB-37).** Each reply, and the reply being written, is markdown with a
+    Source toggle, and its source wraps. The reply being written is rendered as its pieces arrive, at most once a
+    frame. Nothing in a reply runs in the page. This is the 2026-12-17 ruling, which the conversation had missed.
+  - **The working line (WB-36).** While a reply is unfinished the conversation says `The coordinator is working…`.
+    It is set from the connection's `replying` and the operator's entry, and cleared by a `reply` or `ended` entry.
+  - **A run's cost (WB-38).** `run.cost_usd` in the story is the sum of its steps' costs that are recorded; it is null,
+    and not shown, when no step has one. It is the first fact, `Cost`, or `Cost so far` while the run is going.
+  - Where it lives: `Story.cost_usd` in `workbench/story.py` (its docstring names `costs` in `factory/operations.py`,
+    which says the same, with no code change there); `_story_json` in `workbench/web.py`; in `workbench/page.html`,
+    `setMarkdown`, `drawReply`, `drawFolder`, `showWorking`, `listenToConversation`, `applyArrangement`, `arrange`,
+    `chooseRail` and `runFacts`; the `.pane` class is now `.centre-view`, and the centre's list `PANES` is `VIEWS`.
+    The specification's WB-15, WB-21, WB-25 and WB-26 are amended, and WB-33 to WB-38 are new under "Reading and
+    arranging the page".
+  - To see it: `uv run python tests/set_up_page_tests.py` once (a headless Chromium and the page's libraries), then
+    `pytest tests/workbench/test_arranging_the_page.py tests/workbench/test_folding_a_codebases_files.py
+    tests/workbench/test_reading_the_coordinators_replies.py tests/workbench/test_a_runs_cost_at_a_glance.py`.
+  - Measured by the run's tests, after the build (test, attempt 1): `1477 passed, 67 skipped, 5 deselected, 2 warnings
+    in 424.07s (0:07:04)`. This run adds 520 lines of tests, over the codebase's budget of 300, and removes or rewrites
+    18; no test file is deleted. Smells the factory recorded: `tests_within_budget` (write_tests, attempt 2), and
+    `lines_within_length` on `specs/workbench/specification.md:345`, a line of 208 characters (build, attempt 1).
+    Coverage is not measured on this codebase.
+  - Not done here, and in `docs/backlog.md`: clickable choices in the conversation (the next run; `drawReply` is its
+    hook); dragging to resize; Monaco offline, so the page's tests run without Monaco's loader, which is refused.
+
 - **A first look: an empty factory, runs appearing, and what a waiting run waits for (WB-3, WB-6, WB-17, WB-21,
   WB-31, WB-32).** Three things the operator meets in the browser on a fresh install.
   - **An empty factory opens cleanly.** A factory that has never run has no database, and `status` and `codebases`

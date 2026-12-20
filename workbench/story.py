@@ -121,6 +121,16 @@ class Story:
     stages: tuple[Stage, ...]  # in the factory's order
     steps: tuple[Step, ...]  # in the factory's order
 
+    @property
+    def cost_usd(self) -> float | None:
+        """What the run has cost so far: the same rule as the factory's `costs` total in factory/operations.py (sum
+        only priced steps); a change to one needs the other (WB-38). None when no step is priced, never 0.0. It is
+        not rounded: the page rounds it once. A caller with another rule subclasses Story."""
+        priced = [step.cost_usd for step in self.steps if step.cost_usd is not None]
+        if not priced:
+            return None
+        return sum(priced)
+
 
 class Stories:
     def __init__(self, factory):

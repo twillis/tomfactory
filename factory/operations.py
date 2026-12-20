@@ -765,7 +765,8 @@ class Cost:
 
 
 def costs(read_only=False) -> list[Cost]:
-    """Every run with at least one priced step, newest first, with what it cost (`factory costs`)."""
+    """Every run with at least one priced step, newest first, with what it cost (`factory costs`). Its total sums
+    only priced steps, the rule `workbench.story.Story.cost_usd` shares; a change to one needs the other."""
     store = _reading(read_only)
     with store.snapshot():
         priced = store.query("steps", [not_null("cost_estimate")], columns=["run_id", "name", "cost_estimate"])

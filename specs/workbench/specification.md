@@ -119,7 +119,8 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     - `{"kind":"ended"}` (WB-22)
 - **WB-15. The conversation pane.**
   - The page shows the conversation beside the runs, the files and the diff.
-  - The reply being written appears as its pieces arrive. Each reply shows its cost as `$` with 2 decimals.
+  - The reply being written appears as its pieces arrive. Each reply, and the reply being written, is drawn as in
+    WB-37, and the working line follows WB-36. Each reply shows its cost as `$` with 2 decimals.
   - Tool errors are shown, marked as not done.
   - A refused message shows its error.
   - An `ended` entry is shown as `The coordinator ended before it finished replying.`, marked as an error.
@@ -191,6 +192,8 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     - the costs of the runs, by codebase (WB-30), in the main area when Costs is chosen
     - a codebase's runs (WB-31), in the main area when its Runs link is chosen
     - the conversation
+  - These sit in three panes, the runs and files on the left, the centre, and the conversation on the right, arranged
+    as in WB-33.
   - Lines selected in a codebase's file are the lines on screen. A selection that ends at column 1 of a later line
     does not include that line.
   - A run's file names nothing on screen.
@@ -228,7 +231,8 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
   - The page asks once each time a run is chosen.
   - A run the factory does not hold gets WB-6's 404.
 - **WB-25. What the story holds.**
-  - `{"run": {"id","asked","state","outcome","reason","target","branch","kind","attempt_limit","started","ended"},
+  - `{"run": {"id","asked","state","outcome","reason","target","branch","kind","attempt_limit","started","ended",
+    "cost_usd"},
     "waiting": null | {"for","says"}, "plans": [{"version","settled","comment","text"}],
     "questions": [{"question","answer","answered_by"}], "stages": [{"name","by","group","state","tries"}],
     "steps": [{"id","name","persona","attempt","result","failure","seconds","cost_usd",
@@ -244,17 +248,18 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
   - Questions and steps are in the factory's order.
   - A step's `result` is `going` while its end is not recorded, otherwise `passed` or `failed`.
   - `seconds` runs from its start to its end, or is null.
-  - `cost_usd` is the factory's estimate, or null.
+  - `cost_usd` is the factory's estimate, or null. The run's `cost_usd` is as in WB-38.
   - `smells` are its checks marked as smells that did not pass.
   - `waiting.says` is the factory's sentence, else its short form, else its key.
 - **WB-26. The page shows the story.**
   - Choosing a run shows its story where the Monaco area is, beside its files, until one of its files is chosen.
-  - Markdown (the request, the plan versions, a codebase's `.md` files) is shown rendered by default, with a Source
+  - Markdown (the request, the plan versions, a codebase's `.md` files, the coordinator's replies) is shown rendered
+    by default, with a Source
     toggle for the raw text (operator, 2026-12-17). Rendered markdown is cleaned before it is drawn, so no text from
     a file or the factory runs in the page; without the libraries it is shown as text. Source wraps its lines.
   - Choosing a codebase clears it.
-  - Above the plan, the run's facts: target by folder name, with the whole path as tooltip; branch; kind; attempt
-    limit; started; how long it took.
+  - Above the plan, the run's facts: first its cost (WB-38); then target by folder name, with the whole path as
+    tooltip; branch; kind; attempt limit; started; how long it took.
   - The stages as cards grouped by `group`. A card is coloured by its state: `done` good, `current` the accent,
     `failed` bad. `to-come` and `skipped` are muted. Any other state is neutral and shown as given.
   - Each step's checks under it, a failed one in the bad colour with its note.
@@ -336,3 +341,36 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     (WB-31, WB-17). The factory is not changed.
   - With no runs, the run list says `The factory has no runs yet. Ask the coordinator to start one.` A reply with an
     error never reads as no runs.
+
+## Reading and arranging the page (features/arranging-the-page.feature, features/folding-a-codebases-files.feature, features/reading-the-coordinators-replies.feature, features/a-runs-cost-at-a-glance.feature)
+
+- **WB-33. Pane states.**
+  - Side panes are normal, maximised or collapsed. The centre is normal or maximised, and offers no way to collapse.
+  - At most one pane is maximised. It fills the page but for a rail for each other pane.
+  - A collapsed pane shows only a rail, named `Runs` (left) or `Coordinator` (right), and the centre takes its room.
+    The centre's rail is named `Main`.
+  - Choosing a rail brings that pane back to normal and ends any maximised pane.
+  - Panes are not dragged. (The operator, 2026-12-20.)
+- **WB-34. The arrangement is remembered.**
+  - It is stored in the browser under `workbench.arrangement` as an object with the keys `left`, `centre` and
+    `right`, and read when the page opens.
+  - A stored value that is not trusted is ignored, and the page opens with all three panes normal. A value is not
+    trusted when it:
+    - is not JSON;
+    - is not such an object;
+    - names a state not in that pane's list;
+    - collapses the centre;
+    - maximises two panes.
+  - Later versions of the page must still read this shape.
+- **WB-35. Folders fold.** In the files tree, each folder folds and opens when chosen. A codebase's folders open
+  folded; a run's changed-files tree opens unfolded.
+- **WB-36. The coordinator is working.** While a reply is unfinished, the conversation shows
+  `The coordinator is working…`. A reply counts as unfinished from WB-14's `replying` when the page connects, and
+  after that from the operator's entry until a `reply` or `ended` entry.
+- **WB-37. Replies are rendered.** Each reply, and the reply being written, is markdown rendered and cleaned as in
+  WB-26, with a Source toggle. Its source wraps. Nothing in a reply runs in the page.
+- **WB-38. A run's cost.**
+  - The story's `run.cost_usd` is the sum of its steps' `cost_usd`, skipping null ones: the same sum as the factory's
+    `costs` total. It is null when no step has a cost.
+  - The page shows it first among the run's facts, as `Cost` (`Cost so far` while the run is going), in the form
+    `$0.00`. It is not shown when null.
