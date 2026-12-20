@@ -218,10 +218,15 @@ needs to be able to adjust width or even maximize as well."
 - **Working indicator** — the conversation shows nothing while the coordinator works on a reply; show that it is.
 - **Markdown in the conversation** — the coordinator's replies show as raw text in a narrow column. The 2026-12-17
   ruling ("wherever the page shows markdown ... it is rendered") already covers them; the conversation was missed.
-- **Conversation pane width** — resizable, or maximised.
+- **Pane states** (replaces his first "resize the width" wording; clarified the same day) — his words: "each pane (3
+  of them right left center) should have a minimum view a maximum view and collapsed(or hidden) i dont think dragging
+  for arbitrary sizes will be useful. but max would take up the whole viewport except for whatever chrome is needed to
+  bring the other panes back." Asked whether "minimum" meant today's normal size, he chose (a), three states: normal,
+  maximised, collapsed. No dragging. On the centre pane: "i know that makes the definition for the center pane a
+  little weird bc thats the main content area, im no ux person" — what collapsing the centre means (the side panes
+  share the room?) is open, for the run's dialogue to propose.
 - **File tree** — folders collapse; a large codebase's tree is overwhelming open in full. Ties to the
   comprehension-without-overwhelm challenge above.
-- **Left pane width** — resizable, or maximised.
 - **Clickable choices** — his words: "can the coordinator pane render choices so I can just click one?" The
   coordinator already asks with lettered choices; the page could draw them as buttons, a click sending that choice as
   his reply, with the discuss option still open to typing. One way might be the coordinator marking a question's
