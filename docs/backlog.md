@@ -207,6 +207,26 @@ the code better. Closed entries are in `docs/backlog-done.md`.
   six commits and a merge; the workbench's 12 runs left 85 commits in two days. One direction to weigh with him: a run
   merges as one commit on main, its step commits kept on its branch or in its run record. Start from the problem.
 
+### From the operator, 2026-12-20 (using the workbench on a large target codebase; "feedback for fixing later")
+
+His words: "need some indication in the chat with the coordinator that its working on something, when it outputs
+markdown it would be nice to have it rendered bc in that column the way it is it is hard to read. need to be able to
+resize the coordinator chat pane width or even a maximize would be good. on the file viewer need a way to collapse
+folders, [the codebase] has lots of stuff in it and its overhwelming right now and while we are on the left pane that
+needs to be able to adjust width or even maximize as well."
+
+- **Working indicator** — the conversation shows nothing while the coordinator works on a reply; show that it is.
+- **Markdown in the conversation** — the coordinator's replies show as raw text in a narrow column. The 2026-12-17
+  ruling ("wherever the page shows markdown ... it is rendered") already covers them; the conversation was missed.
+- **Conversation pane width** — resizable, or maximised.
+- **File tree** — folders collapse; a large codebase's tree is overwhelming open in full. Ties to the
+  comprehension-without-overwhelm challenge above.
+- **Left pane width** — resizable, or maximised.
+- **Clickable choices** — his words: "can the coordinator pane render choices so I can just click one?" The
+  coordinator already asks with lettered choices; the page could draw them as buttons, a click sending that choice as
+  his reply, with the discuss option still open to typing. One way might be the coordinator marking a question's
+  choices in a set form the page recognises, rather than the page guessing at lettered lines in plain text.
+
 ### Tidies
 
 - A clear reply when the factory command or git fails, or when `--factory` is not a clone.
