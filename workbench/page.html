@@ -47,11 +47,13 @@
 
   [hidden] { display: none !important; }
 
-  /* The grid: a slim header, then three columns that each scroll on their own. */
+  /* The grid: a slim header, then three panes that each scroll on their own (WB-33). Each pane and its rail have
+     their own place, so hiding a pane or showing a rail never shifts the others. */
   html, body { height: 100%; }
   body {
+    --left: 300px; --centre: minmax(0, 1fr); --right: 380px;
     margin: 0; height: 100vh; overflow: hidden;
-    display: grid; grid-template-rows: auto 1fr; grid-template-columns: 300px minmax(0, 1fr) 380px;
+    display: grid; grid-template-rows: auto 1fr; grid-template-columns: var(--left) var(--centre) var(--right);
     font: var(--size-body)/1.5 var(--sans); font-variant-numeric: tabular-nums;
     background: var(--bg); color: var(--text);
   }
@@ -60,7 +62,39 @@
     padding: 0 1rem; border-top: 3px solid var(--accent); border-bottom: 1px solid var(--rule);
     background: var(--surface);
   }
+  #side, #rail-left { grid-row: 2; grid-column: 1; }
+  #view, #rail-centre { grid-row: 2; grid-column: 2; }
+  #conversation, #rail-right { grid-row: 2; grid-column: 3; }
   #side, #view, #conversation { min-height: 0; }
+
+  /* A pane's form, from applyArrangement: normal, maximised, or only its rail. */
+  body[data-left="maximised"] { --left: minmax(0, 1fr); }
+  body[data-centre="maximised"] { --centre: minmax(0, 1fr); }
+  body[data-right="maximised"] { --right: minmax(0, 1fr); }
+  body[data-left="rail"] { --left: 2rem; }
+  body[data-centre="rail"] { --centre: 2rem; }
+  body[data-right="rail"] { --right: 2rem; }
+  body[data-left="rail"] #side, body[data-centre="rail"] #view, body[data-right="rail"] #conversation {
+    display: none;
+  }
+  /* Rails are shown by the body's forms only, never by the hidden attribute, which [hidden] above would always win. */
+  body[data-left="rail"] #rail-left, body[data-centre="rail"] #rail-centre, body[data-right="rail"] #rail-right {
+    display: block;
+  }
+  .rail {
+    display: none; width: 100%; height: 100%; box-sizing: border-box; padding: 0.5rem 0; margin: 0; cursor: pointer;
+    writing-mode: vertical-rl; font: var(--size-small) var(--sans); font-weight: 600;
+    letter-spacing: 0.06em; color: var(--muted); background: var(--surface); border: none;
+    border-left: 1px solid var(--rule); border-right: 1px solid var(--rule);
+  }
+  .rail:hover { color: var(--accent); }
+  .pane-controls { display: flex; justify-content: flex-end; gap: 0.25rem; padding: 0.25rem 0; }
+  .pane-controls button {
+    font-size: var(--size-small); color: var(--muted); background: none; cursor: pointer;
+    border: 1px solid var(--rule-strong); border-radius: 6px; padding: 0 0.4rem;
+  }
+  .pane-controls button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+  #view > .pane-controls { padding: 0.25rem 1rem; border-bottom: 1px solid var(--rule); }
   #side {
     overflow: auto; padding: 0.5rem 0.75rem; box-sizing: border-box;
     background: var(--surface); border-right: 1px solid var(--rule);
@@ -86,6 +120,7 @@
   #tree { font: var(--size-note)/1.5 var(--mono); }
   #tree ul { list-style: none; padding-left: 1rem; margin: 0; }
   #tree > ul { padding-left: 0; }
+  #tree .folder > summary { cursor: pointer; }
   #tree .file { cursor: pointer; border-radius: 4px; }
   .added { color: var(--ok); } .deleted { color: var(--bad); } .changed { color: var(--attn); }
   .error { color: var(--bad); }
@@ -101,9 +136,9 @@
   .badge.going { color: var(--live); background: var(--live-wash); }
   .badge.neutral { color: var(--neutral); background: transparent; border: 1px solid var(--rule-strong); }
 
-  /* The main area: one pane at a time, filling it. */
+  /* The centre: one view at a time, filling it. */
   #view { display: flex; flex-direction: column; min-width: 0; }
-  .pane { flex: 1; min-height: 0; }
+  .centre-view { flex: 1; min-height: 0; }
   #story, #rendered, #step, #costs, #codebase-runs { overflow: auto; padding: 1rem 1.5rem; box-sizing: border-box; }
   #story > *, #rendered > *, #step > * { max-width: 60rem; }
   #tabs, #file-bar { display: flex; border-bottom: 1px solid var(--rule); padding: 0 1rem; }
@@ -226,12 +261,14 @@
     background: var(--surface); border-left: 1px solid var(--rule);
   }
   #entries { flex: 1; overflow: auto; }
-  #entries p, #writing { white-space: pre-wrap; margin: 0 0 0.5rem; }
+  /* The plain-text entries keep their line breaks; a reply is rendered markdown (WB-37). */
+  #entries .operator p, #entries .tool, #entries .warning { white-space: pre-wrap; margin: 0 0 0.5rem; }
+  #working { font-size: var(--size-note); color: var(--muted); margin: 0 0 0.25rem; }
   .entry { padding: 0.4rem 0.6rem; border-radius: 6px; margin: 0 0 0.5rem; }
   #entries .entry p { margin: 0; }
   #entries .entry.operator { margin-left: auto; max-width: 85%; width: fit-content; background: var(--accent-wash); }
   .entry.reply, #writing { background: var(--bg); border: 1px solid var(--rule); }
-  #writing { max-height: 40%; overflow: auto; padding: 0.4rem 0.6rem; border-radius: 6px; }
+  #writing { max-height: 40%; overflow: auto; padding: 0.4rem 0.6rem; border-radius: 6px; margin: 0 0 0.5rem; }
   #writing:empty { display: none; }
   #entries .on-screen { font-size: var(--size-note); color: var(--muted); }
   .cost { display: block; font-size: var(--size-small); color: var(--muted); margin-top: 0.2rem; }
@@ -255,6 +292,10 @@
 <body>
 <header id="header"><strong>Workbench</strong></header>
 <div id="side">
+  <div class="pane-controls">
+    <button type="button" data-maximise="left" aria-pressed="false">Maximise</button>
+    <button type="button" data-collapse="left">Collapse</button>
+  </div>
   <ul id="views"><li id="choose-costs" title="What each run cost, by codebase">Costs</li></ul>
   <h2>Runs</h2>
   <ul id="runs"></ul>
@@ -264,24 +305,32 @@
   <div id="tree"></div>
 </div>
 <main id="view">
+  <div class="pane-controls">
+    <button type="button" data-maximise="centre" aria-pressed="false">Maximise</button>
+  </div>
   <nav id="tabs" role="tablist" hidden>
     <button type="button" role="tab" id="tab-story">Story</button>
     <button type="button" role="tab" id="tab-changes" title="Choose one of the run's files">Changes</button>
     <button type="button" role="tab" id="tab-step" title="Choose a step in the story">Step</button>
   </nav>
   <div id="file-bar" hidden></div>
-  <div id="diff" class="pane"></div>
-  <div id="code" class="pane" hidden></div>
-  <div id="rendered" class="pane markdown" hidden></div>
-  <div id="story" class="pane" hidden></div>
-  <div id="step" class="pane" hidden></div>
-  <div id="costs" class="pane" hidden></div>
-  <div id="codebase-runs" class="pane" hidden></div>
+  <div id="diff" class="centre-view"></div>
+  <div id="code" class="centre-view" hidden></div>
+  <div id="rendered" class="centre-view markdown" hidden></div>
+  <div id="story" class="centre-view" hidden></div>
+  <div id="step" class="centre-view" hidden></div>
+  <div id="costs" class="centre-view" hidden></div>
+  <div id="codebase-runs" class="centre-view" hidden></div>
 </main>
 <aside id="conversation">
+  <div class="pane-controls">
+    <button type="button" data-maximise="right" aria-pressed="false">Maximise</button>
+    <button type="button" data-collapse="right">Collapse</button>
+  </div>
   <h2>Coordinator</h2>
   <div id="entries"></div>
-  <p id="writing"></p>
+  <div id="writing"></div>
+  <p id="working" role="status" hidden>The coordinator is working…</p>
   <p id="on-screen"></p>
   <form id="message">
     <textarea name="text" placeholder="Talk to the coordinator"></textarea>
@@ -289,6 +338,9 @@
   </form>
   <p id="message-error" class="error"></p>
 </aside>
+<button type="button" class="rail" id="rail-left" data-rail="left">Runs</button>
+<button type="button" class="rail" id="rail-centre" data-rail="centre">Main</button>
+<button type="button" class="rail" id="rail-right" data-rail="right">Coordinator</button>
 
 <script>
   const MONACO = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs";
@@ -374,11 +426,10 @@
     return button;
   }
 
-  // Markdown in the story: rendered first, with its source a toggle away.
+  // Markdown in the story and the conversation: rendered first, with its source a toggle away.
   function markdownBlock(text, className) {
     const rendered = element("div", undefined, "markdown");
-    rendered.append(renderMarkdown(text));
-    const source = element("pre", text, "source");
+    const source = element("pre", undefined, "source");
     source.hidden = true;
     const toggle = sourceToggle((showSource) => {
       rendered.hidden = showSource;
@@ -386,7 +437,15 @@
     });
     const block = element("div", undefined, `markdown-block ${className}`);
     block.append(toggle, rendered, source);
+    setMarkdown(block, text);
     return block;
+  }
+
+  // Fills a markdownBlock with the text, rendered and as source; its toggle keeps its state, so a reply being
+  // written can be refilled as it grows. Only the block's own parts are looked for, never any within the markdown.
+  function setMarkdown(block, text) {
+    block.querySelector(":scope > .markdown").replaceChildren(renderMarkdown(text));
+    block.querySelector(":scope > .source").textContent = text;
   }
 
   // A codebase's file is markdown when its name ends in .md, in any case.
@@ -440,18 +499,19 @@
   }
 
   // One files tree, for the run or the codebase last chosen (WB-21).
-  function showTree(answer, onChoose) {
+  function showTree(answer, onChoose, open) {
     const tree = document.getElementById("tree");
     if (answer.error) {
       tree.replaceChildren(element("p", answer.error, "error"));
       return;
     }
-    tree.replaceChildren(drawFolder(answer.tree, onChoose));
+    tree.replaceChildren(drawFolder(answer.tree, onChoose, open));
   }
 
+  // A run's tree opens unfolded, as it lists only the files the run changed; a codebase's opens folded (WB-35).
   async function showFiles(runId) {
     const answer = await ask(`/api/runs/${runId}/files`);
-    showTree(answer, (path) => showSides(runId, path));
+    showTree(answer, (path) => showSides(runId, path), true);
   }
 
   async function showCodebaseFiles(codebase) {
@@ -459,14 +519,18 @@
     document.getElementById("step").replaceChildren();
     document.getElementById("tabs").hidden = true;
     const answer = await ask("/api/codebases/files", { codebase });
-    showTree(answer, (path) => showCodebaseFile(codebase, path));
+    showTree(answer, (path) => showCodebaseFile(codebase, path), false);
   }
 
-  function drawFolder(folder, onChoose) {
+  // Each folder folds and opens when its name is chosen; `open` is how every folder starts (WB-35).
+  function drawFolder(folder, onChoose, open) {
     const list = element("ul");
     for (const subfolder of folder.folders) {
-      const item = element("li", `${subfolder.name}/`);
-      item.append(drawFolder(subfolder, onChoose));
+      const folded = element("details", undefined, "folder");
+      folded.open = open;
+      folded.append(element("summary", `${subfolder.name}/`), drawFolder(subfolder, onChoose, open));
+      const item = element("li");
+      item.append(folded);
       list.append(item);
     }
     for (const file of folder.files) {
@@ -479,7 +543,7 @@
     return list;
   }
 
-  // ---- Monaco and the main area.
+  // ---- Monaco and the centre.
 
   // Monaco's workers are cross-origin, so each is started from a data: URL that imports the CDN's worker.
   window.MonacoEnvironment = {
@@ -567,13 +631,13 @@
   });
   prefersDark.addEventListener("change", () => monacoReady.then(useMonacoTheme));
 
-  // The main area shows one pane at a time: a run's file as a diff in #diff, a codebase's file read-only in #code
+  // The centre shows one view at a time: a run's file as a diff in #diff, a codebase's file read-only in #code
   // or rendered in #rendered, a run's story in #story, one of its steps in #step, the runs' costs in #costs, or
   // a codebase's runs in #codebase-runs (WB-21, WB-26, WB-27, WB-30, WB-31).
-  const PANES = ["diff", "code", "rendered", "story", "step", "costs", "codebase-runs"];
+  const VIEWS = ["diff", "code", "rendered", "story", "step", "costs", "codebase-runs"];
 
   function showOnly(id) {
-    for (const pane of PANES) document.getElementById(pane).hidden = pane !== id;
+    for (const view of VIEWS) document.getElementById(view).hidden = view !== id;
     document.getElementById("tab-story").setAttribute("aria-selected", String(id === "story"));
     document.getElementById("tab-changes").setAttribute("aria-selected", String(id === "diff"));
     document.getElementById("tab-step").setAttribute("aria-selected", String(id === "step"));
@@ -701,13 +765,18 @@
     );
   }
 
-  // The run's facts: target by its folder name (the whole path as tooltip), branch, kind, limit, start and length.
+  // The run's facts: first what it has cost (WB-38), as "Cost so far" while it is going and left out when no step
+  // has a cost; then its target by folder name (the whole path as tooltip), branch, kind, attempt limit, start and
+  // how long it took.
   function runFacts(run) {
     const started = run.started === null ? "" : new Date(run.started).toLocaleString();
     const took = run.ended === null
       ? "still going"
       : duration((Date.parse(run.ended) - Date.parse(run.started)) / 1000);
+    const costLabel = run.ended === null ? "Cost so far" : "Cost";
+    const cost = run.cost_usd === null ? [] : [[costLabel, dollars(run.cost_usd)]];
     return [
+      ...cost,
       ["Target", folderName(run.target), run.target],
       ["Branch", run.branch],
       ["Kind", run.kind],
@@ -1048,7 +1117,7 @@
     showOnScreen();
   }
 
-  // What each run cost, by codebase (WB-30). The pane is shown before asking, so a late reply cannot cover a pane
+  // What each run cost, by codebase (WB-30). The view is shown before asking, so a late reply cannot cover a view
   // chosen in the meantime.
   async function showCosts() {
     leaveRun();
@@ -1225,7 +1294,8 @@
 
   // ---- The conversation.
 
-  // The conversation pane (WB-15): drawn from the events stream, sent to by the form.
+  // The conversation pane (WB-15): drawn from the events stream, sent to by the form. A reply is rendered markdown
+  // with its source a toggle away (WB-37); the operator's words, tool lines and warnings are plain text.
   function drawEntry(entry) {
     switch (entry.kind) {
       case "operator": {
@@ -1242,19 +1312,23 @@
       }
       case "tool_error":
         return element("p", `Not done: ${entry.text}`, "entry warning");
-      case "reply": {
-        const shown = element("div", undefined, "entry reply");
-        shown.append(element("p", entry.text));
-        if (typeof entry.cost_usd === "number") {
-          shown.append(element("span", dollars(entry.cost_usd), "cost"));
-        }
-        return shown;
-      }
+      case "reply":
+        return drawReply(entry);
       case "ended":
         return element("p", "The coordinator ended before it finished replying.", "entry warning error");
       default:
         return null;
     }
+  }
+
+  // A finished reply: its markdown rendered (WB-37), and its cost (WB-15).
+  function drawReply(entry) {
+    const shown = element("div", undefined, "entry reply");
+    shown.append(markdownBlock(entry.text, "reply-text"));
+    if (typeof entry.cost_usd === "number") {
+      shown.append(element("span", dollars(entry.cost_usd), "cost"));
+    }
+    return shown;
   }
 
   function addEntry(entry) {
@@ -1265,21 +1339,56 @@
     entries.scrollTop = entries.scrollHeight;
   }
 
+  // The working line (WB-36): shown while a reply is unfinished. Only the events below set it, never the replay of
+  // past entries.
+  function showWorking(working) {
+    document.getElementById("working").hidden = !working;
+  }
+
+  // The reply being written, in #writing: rendered as its pieces arrive (WB-37), at most once a frame, in one block
+  // whose Source toggle holds while it grows. A snapshot, a reply or an end clears it, so no piece lands after stale
+  // text.
+  const beingWritten = { text: "", block: null, frame: null };
+
+  function clearWriting() {
+    if (beingWritten.frame !== null) cancelAnimationFrame(beingWritten.frame);
+    beingWritten.text = "";
+    beingWritten.block = null;
+    beingWritten.frame = null;
+    document.getElementById("writing").replaceChildren();
+  }
+
+  function addPiece(text) {
+    if (beingWritten.block === null) {
+      beingWritten.block = markdownBlock("", "reply-text");
+      document.getElementById("writing").replaceChildren(beingWritten.block);
+    }
+    beingWritten.text += text;
+    if (beingWritten.frame !== null) return;
+    beingWritten.frame = requestAnimationFrame(() => {
+      beingWritten.frame = null;
+      setMarkdown(beingWritten.block, beingWritten.text);
+    });
+  }
+
   function listenToConversation() {
-    const writing = document.getElementById("writing");
     const events = new EventSource(`/api/conversation/events?${new URLSearchParams({ token })}`);
     events.addEventListener("conversation", (event) => {
+      const snapshot = JSON.parse(event.data);
       document.getElementById("entries").replaceChildren();
-      JSON.parse(event.data).entries.forEach(addEntry);
-      writing.textContent = "";
+      snapshot.entries.forEach(addEntry);
+      clearWriting();
+      showWorking(snapshot.replying);
     });
-    events.addEventListener("piece", (event) => {
-      writing.textContent += JSON.parse(event.data).text;
-    });
+    events.addEventListener("piece", (event) => addPiece(JSON.parse(event.data).text));
     events.addEventListener("entry", (event) => {
       const entry = JSON.parse(event.data);
       addEntry(entry);
-      if (entry.kind === "reply" || entry.kind === "ended") writing.textContent = "";
+      if (entry.kind === "operator") showWorking(true);
+      if (entry.kind === "reply" || entry.kind === "ended") {
+        clearWriting();
+        showWorking(false);
+      }
     });
   }
 
@@ -1300,6 +1409,93 @@
     }
     box.value = "";
     error.textContent = "";
+  }
+
+  // ---- Arranging the panes.
+
+  // Each pane's states (WB-33): side panes are normal, maximised or collapsed; the centre never collapses. Panes are
+  // arranged by choosing, never by dragging. The arrangement is kept in the browser in this shape, which later
+  // versions of the page must still read (WB-34).
+  const PANE_STATES = {
+    left: ["normal", "maximised", "collapsed"],
+    centre: ["normal", "maximised"],
+    right: ["normal", "maximised", "collapsed"],
+  };
+  const NORMAL = { left: "normal", centre: "normal", right: "normal" };
+  const ARRANGEMENT_KEY = "workbench.arrangement";
+
+  // True only for an object with the three panes, each in a state of its own row, and at most one maximised.
+  function isArrangement(value) {
+    if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+    const panes = Object.keys(PANE_STATES);
+    const known = panes.every((pane) => PANE_STATES[pane].includes(value[pane]));
+    const maximised = panes.filter((pane) => value[pane] === "maximised");
+    return known && maximised.length <= 1;
+  }
+
+  // The arrangement kept from the last visit; anything not trusted is ignored, and the panes open normal.
+  function readArrangement() {
+    try {
+      const kept = JSON.parse(localStorage.getItem(ARRANGEMENT_KEY));
+      return isArrangement(kept) ? kept : NORMAL;
+    } catch {
+      return NORMAL;
+    }
+  }
+
+  let arrangement = NORMAL;
+
+  function arrange(next) {
+    localStorage.setItem(ARRANGEMENT_KEY, JSON.stringify(next));
+    applyArrangement(next);
+  }
+
+  // Each pane's form, written on <body> for the CSS: with one pane maximised, it and the others' rails; otherwise a
+  // collapsed pane as its rail and the rest normal.
+  function applyArrangement(next) {
+    arrangement = next;
+    const panes = Object.keys(PANE_STATES);
+    const maximised = panes.find((pane) => next[pane] === "maximised");
+    for (const pane of panes) {
+      let form = next[pane] === "collapsed" ? "rail" : "normal";
+      if (maximised !== undefined) form = pane === maximised ? "maximised" : "rail";
+      document.body.dataset[pane] = form;
+      const toggle = document.querySelector(`[data-maximise="${pane}"]`);
+      toggle.setAttribute("aria-pressed", String(pane === maximised));
+    }
+  }
+
+  // Maximise is a toggle: pressed again, the pane goes back to normal.
+  function maximise(pane) {
+    const state = arrangement[pane] === "maximised" ? "normal" : "maximised";
+    arrange({ ...withoutMaximised(arrangement), [pane]: state });
+  }
+
+  function collapse(pane) {
+    arrange({ ...arrangement, [pane]: "collapsed" });
+  }
+
+  // A rail brings its pane back to normal and ends any maximised pane; a pane collapsed before stays collapsed.
+  function chooseRail(pane) {
+    arrange({ ...withoutMaximised(arrangement), [pane]: "normal" });
+  }
+
+  function withoutMaximised(current) {
+    const restored = { ...current };
+    for (const pane of Object.keys(PANE_STATES)) {
+      if (restored[pane] === "maximised") restored[pane] = "normal";
+    }
+    return restored;
+  }
+
+  for (const button of document.querySelectorAll("[data-maximise]")) {
+    button.addEventListener("click", () => maximise(button.dataset.maximise));
+  }
+  for (const button of document.querySelectorAll("[data-collapse]")) {
+    button.addEventListener("click", () => collapse(button.dataset.collapse));
+  }
+  for (const button of document.querySelectorAll("[data-rail]")) {
+    button.addEventListener("click", () => chooseRail(button.dataset.rail));
   }
 
   // ---- Start-up.
@@ -1325,6 +1521,7 @@
   document.getElementById("tab-step").addEventListener("click", () => showOnly("step"));
   document.getElementById("choose-costs").addEventListener("click", showCosts);
   document.getElementById("message").addEventListener("submit", sendMessage);
+  applyArrangement(readArrangement());
   listenToConversation();
   refreshLists();
 </script>
