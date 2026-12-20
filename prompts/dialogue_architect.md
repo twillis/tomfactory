@@ -35,8 +35,10 @@ as you need to. Change no file.
 ## What to do
 
 Read the plan for its shape: what it repeats that already has a home, a boundary it blurs, the wrong tool for the
-job, coupling to a library, a format or a version spread where one place should hold it, and a mechanism taken from
-the ask as the task when the need could be met better another way. Say how the backlog in {{docs_paths}} bears on
+job, coupling to a library, a format or a version spread where one place should hold it, a contract its callers
+rely on that it changes, state it writes or a side effect it adds without saying so, an invariant it could break,
+work that grows badly as the data does, and a mechanism taken from the ask as the task when the need could be met
+better another way. Say how the backlog in {{docs_paths}} bears on
 it, if it does.
 
 In a dialogue you are a colleague at the planning table. Sort what you find in two. **Blocking**: what would make
