@@ -11,8 +11,23 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
   - Once listening, it prints `The workbench is at http://127.0.0.1:<port>/?token=<token>`.
 - **WB-2. The token.**
   - Without `--token`, each start makes a fresh token with `secrets.token_urlsafe(16)`.
-  - Every request must carry the query parameter `token` exactly once, with exactly that value. The comparison uses
-    `secrets.compare_digest`.
+  - **The query token.** A request is answered if it carries the query parameter `token` exactly once, with exactly
+    that value.
+  - **The cookie.** A request is also answered if all three hold:
+    - it carries the cookie `workbench-<port>`, where `<port>` is the workbench's own port;
+    - that cookie's value, percent-decoded, is exactly the token;
+    - its `Sec-Fetch-Site` header is `same-origin` or `none`.
+  - Both comparisons use `secrets.compare_digest`.
+  - The reply to `/` asked for with the right query token sets that cookie: the token percent-encoded,
+    `HttpOnly; SameSite=Strict; Path=/`, with no expiry, so the browser usually keeps it until it is closed (a browser
+    that restores the last session may keep it longer). No other reply sets it.
+  - The page takes the token out of its address and never sends it itself. Its requests carry the cookie.
+  - The costs of this design, written down:
+    - The browser sends the cookie to every server on 127.0.0.1, whatever its port.
+    - A page there can overwrite it, which only causes a refusal.
+    - `Sec-Fetch-Site` is what keeps such a page's requests out.
+    - A browser that does not send `Sec-Fetch-Site` (Firefox before 90, Safari before 16.4) is refused on the cookie
+      and must use the address with the token, as today.
   - Any other request gets 403 with the body `{"error": "refused"}`. The factory and the codebase are not consulted
     first.
 - **WB-3. The runs.**
@@ -55,7 +70,7 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
 - **WB-8. The page.**
   - It is one HTML file with plain JavaScript. It uses Monaco's diff editor for a run's file and Monaco's read-only
     editor for a codebase's file, both from `https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs`.
-  - It never passes its address (which holds the token) to another site.
+  - It never passes its address (which held the token when the page was opened) to another site.
 
 ## Talking to the coordinator (features/talking-to-the-coordinator.feature)
 
@@ -95,8 +110,8 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     the one before it from the same coordinator, which reports its total so far (measured 2026-12-17). Its
     `session_id`, if present, becomes the kept session.
   - Everything else, and any line that is not JSON, is ignored.
-- **WB-13. Taking a message.** `POST /api/conversation/messages?token=…` with the body `{"text": <non-blank string>}`,
-  with an optional `"on_screen"` (WB-20):
+- **WB-13. Taking a message.** `POST /api/conversation/messages`, with the token (WB-2), with the body
+  `{"text": <non-blank string>}`, with an optional `"on_screen"` (WB-20):
   - It answers 202 `{"entry": <the operator's entry>}`.
   - A body that is not such an object gets 400 `a message is a JSON object with its text, as {"text": "..."}`.
   - A bad `on_screen` gets the 400 of WB-20. The text is checked first.
@@ -341,6 +356,10 @@ Specification of the workbench. Numbered WB-n, never renumbered. Until it joined
     (WB-31, WB-17). The factory is not changed.
   - With no runs, the run list says `The factory has no runs yet. Ask the coordinator to start one.` A reply with an
     error never reads as no runs.
+
+## Reopening the page (features/reopening-the-page.feature)
+
+- Reloading the page, or opening its bare address in a new tab of the same browser, is let in on the cookie (WB-2).
 
 ## Reading and arranging the page (features/arranging-the-page.feature, features/folding-a-codebases-files.feature, features/reading-the-coordinators-replies.feature, features/a-runs-cost-at-a-glance.feature)
 
