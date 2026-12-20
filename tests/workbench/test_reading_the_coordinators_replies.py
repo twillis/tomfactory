@@ -1,6 +1,6 @@
 import pytest
 from page_in_browser import assert_hidden, assert_shown, open_page
-from page_in_browser import served  # noqa: F401
+from page_in_browser import serve, served  # noqa: F401
 from playwright.sync_api import expect
 from pytest_bdd import given, parsers, scenarios, then, when
 from talking import piece, result

@@ -57,6 +57,36 @@ def test_a_request_that_cannot_be_answered_is_refused_or_not_found(start, factor
         assert factory.calls == []
 
 
+@pytest.mark.fr("WB-2")
+@pytest.mark.parametrize(("kept", "fetch_site", "status"), [
+    ("s3cret", "same-origin", 200),  # the page's own requests, and a reload
+    ("s3cret", "none", 200),  # an address typed, or a new tab
+    ("s3cret", "same-site", 403),  # another port on 127.0.0.1
+    ("s3cret", "cross-site", 403),
+    ("s3cret", None, 403),  # a browser that does not say
+    ("S3CRET", "same-origin", 403),
+    ("", "same-origin", 403),
+    (None, "same-origin", 403),
+])
+def test_the_kept_token_lets_in_only_the_workbench_s_own_requests(start, factory, kept, fetch_site, status):
+    reply = start("s3cret").answer("/api/runs", kept=kept, fetch_site=fetch_site)
+    assert reply.status == status
+    if status == 403:
+        assert (json.loads(reply.body), factory.calls) == (REFUSED, [])
+
+
+@pytest.mark.fr("WB-2")
+@pytest.mark.parametrize(("target", "kept", "fetch_site", "keep"), [
+    ("/?token=s3cret", None, None, "s3cret"),
+    ("/", "s3cret", "same-origin", None),  # opened again on the cookie: nothing new to keep
+    ("/api/runs?token=s3cret", None, None, None),
+])
+def test_only_the_page_opened_with_the_query_token_gives_the_browser_the_token_to_keep(
+        start, target, kept, fetch_site, keep):
+    reply = start("s3cret").answer(target, kept=kept, fetch_site=fetch_site)
+    assert (reply.status, reply.keep) == (200, keep)
+
+
 NO_RUN_ON = 'the factory holds no run on the codebase "{}"'
 CODEBASE_RUNS = "/api/codebases/runs?token=s3cret&codebase="
 

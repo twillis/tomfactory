@@ -1,10 +1,12 @@
 """The workbench page in a headless Chromium (pytest-playwright): the one module the browser tool sits behind.
 
-`served` starts the workbench with the token "s3cret" on 127.0.0.1; `open_page` opens it with the page's libraries
-answered from the copies tests/set_up_page_tests.py keeps, offline. Monaco is not kept: its loader is refused, and the
-page runs without it. The three panes and their rails (WB-33) are named here once."""
+`serve` starts a server for any app on 127.0.0.1, and `served` one for the workbench with the token "s3cret";
+`open_page` opens it with a token, or at its bare address with `token=None`, with the page's libraries answered from
+the copies tests/set_up_page_tests.py keeps, offline. Monaco is not kept: its loader is refused, and the page runs
+without it. The three panes and their rails (WB-33) are named here once."""
 
 import threading
+from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
@@ -17,16 +19,27 @@ RAILS = {"left": "#rail-left", "centre": "#rail-centre", "right": "#rail-right"}
 
 
 @pytest.fixture
-def served(start):
-    """The address of a workbench from `start("s3cret")`; at the end its server and coordinator stop, so a fake
-    held by a failing test is ended."""
-    app = start("s3cret")
-    server = WorkbenchServer(app, ("127.0.0.1", 0))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_address[1]}"
-    server.shutdown()
-    server.server_close()
-    app.stop()
+def serve(start):
+    """`serve(app, port=0)` starts a server for `app` on 127.0.0.1 and returns it. At the end each server it started
+    stops (one a test stopped already too, harmlessly), before `start` stops their apps and any fake they hold."""
+    servers = []
+
+    def serve(app, port=0):
+        server = WorkbenchServer(app, ("127.0.0.1", port))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        servers.append(server)
+        return server
+
+    yield serve
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.fixture
+def served(serve, start):
+    """The address of a workbench from `start("s3cret")`."""
+    return f"http://127.0.0.1:{serve(start('s3cret')).server_address[1]}"
 
 
 def _from_kept_copies(route):
@@ -37,11 +50,11 @@ def _from_kept_copies(route):
         route.abort()
 
 
-def open_page(page, address):
-    """Open the workbench as the operator does. The page takes the token out of its address, so it is opened again
-    this way, never reloaded."""
+def open_page(page, address, token="s3cret"):
+    """Open the workbench as the operator does: at the address with the token, or with `token=None` at its bare
+    address, as a browser that was given the token before opens it again."""
     page.route(CDN + "**", _from_kept_copies)
-    page.goto(f"{address}/?token=s3cret")
+    page.goto(f"{address}/" if token is None else f"{address}/?token={quote(token, safe='')}")
     return page
 
 

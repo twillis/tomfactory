@@ -345,12 +345,12 @@
 <script>
   const MONACO = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs";
 
-  // The token is kept here and taken out of the address bar, so it is in no address another site could see.
-  const token = new URLSearchParams(location.search).get("token") || "";
+  // The token is taken out of the address bar, so it is in no address another site could see. The browser keeps it
+  // in a cookie the page's scripts cannot read, and sends it with each of the page's requests (WB-2).
   history.replaceState(null, "", location.pathname);
 
   async function ask(path, params = {}) {
-    const query = new URLSearchParams({ ...params, token });
+    const query = new URLSearchParams(params);
     const reply = await fetch(`${path}?${query}`);
     return reply.json();
   }
@@ -400,7 +400,7 @@
   // ---- Markdown.
 
   // Markdown as HTML from marked, cleaned by DOMPurify into nodes, so no text from a file or from the factory can run
-  // as code in the page, which holds the token. Links open in a new tab, so the page (and its token) is never left.
+  // as code in the page. Links open in a new tab, so the page is never left.
   // Without both libraries the text is shown as source: it is never shown as HTML without being cleaned.
   function renderMarkdown(text) {
     if (!window.marked || !window.DOMPurify) return element("pre", text, "source");
@@ -1372,7 +1372,7 @@
   }
 
   function listenToConversation() {
-    const events = new EventSource(`/api/conversation/events?${new URLSearchParams({ token })}`);
+    const events = new EventSource("/api/conversation/events");
     events.addEventListener("conversation", (event) => {
       const snapshot = JSON.parse(event.data);
       document.getElementById("entries").replaceChildren();
@@ -1399,7 +1399,7 @@
     const message = { text: box.value };
     const shown = currentOnScreen();
     if (shown !== null) message.on_screen = shown;
-    const reply = await fetch(`/api/conversation/messages?${new URLSearchParams({ token })}`, {
+    const reply = await fetch("/api/conversation/messages", {
       method: "POST",
       body: JSON.stringify(message),
     });

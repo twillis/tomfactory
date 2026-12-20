@@ -1,4 +1,5 @@
-"""The web layer: the token, the routes, the JSON replies and the events stream, adapted to http.server (WB-16)."""
+"""The web layer: the token and the cookie that keeps it, the routes, the JSON replies and the events stream,
+adapted to http.server (WB-2, WB-16)."""
 
 import importlib.resources
 import json
@@ -7,7 +8,7 @@ import secrets
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from workbench.conversation import Conversation, Refused
 from workbench.costs import ChangeSize, CodebaseCosts, Costs, RunCost, Trend, Window
@@ -29,6 +30,7 @@ class Reply:
     status: int
     content_type: str
     body: bytes
+    keep: str | None = None  # the token the browser is to keep (WB-2), or None
 
 
 @dataclass
@@ -70,10 +72,13 @@ class App:
         self.conversation = conversation
         self.token = token
 
-    def answer(self, target: str, method: str = "GET", body: bytes = b"") -> Reply | Stream:
+    def answer(self, target: str, method: str = "GET", body: bytes = b"",
+               kept: str | None = None, fetch_site: str | None = None) -> Reply | Stream:
+        """Answer one request. `kept` is this workbench's cookie as the browser sent it, decoded, and `fetch_site`
+        the request's Sec-Fetch-Site header; either may be None (WB-2)."""
         url = urlsplit(target)
         query = parse_qs(url.query)
-        if not self._has_token(query):
+        if not self._has_token(query, kept, fetch_site):
             return REFUSED
         try:
             return self._route(method, url.path, query, body)
@@ -83,16 +88,26 @@ class App:
     def stop(self) -> None:
         self.conversation.stop()
 
-    def _has_token(self, query: dict[str, list[str]]) -> bool:
+    def _has_token(self, query: dict[str, list[str]], kept: str | None, fetch_site: str | None) -> bool:
+        """The one check every request passes (WB-2). A subclass may tighten it: super() and more conditions."""
+        return self._token_in_query(query) or self._token_in_cookie(kept, fetch_site)
+
+    def _token_in_query(self, query: dict[str, list[str]]) -> bool:
         given = query.get("token", [])
-        if len(given) != 1:
-            return False
-        return secrets.compare_digest(given[0].encode(), self.token.encode())
+        return len(given) == 1 and self._is_token(given[0])
+
+    def _token_in_cookie(self, kept: str | None, fetch_site: str | None) -> bool:
+        """The kept token counts only from the workbench's own page or the operator's own reload, typed address or new
+        tab: on 127.0.0.1 the browser sends it to every port, and another port's requests come marked same-site."""
+        return kept is not None and fetch_site in ("same-origin", "none") and self._is_token(kept)
+
+    def _is_token(self, given: str) -> bool:
+        return secrets.compare_digest(given.encode(), self.token.encode())
 
     def _route(self, method: str, path: str, query: dict[str, list[str]], body: bytes) -> Reply | Stream:
         match (method, path.split("/")):
             case ("GET", ["", ""]):
-                return self._page()
+                return self._page(query)
             case ("GET", ["", "api", "runs"]):
                 return self._runs()
             case ("GET", ["", "api", "runs", run_id, "files"]) if run_id.isdigit():
@@ -122,9 +137,13 @@ class App:
             case _:
                 return NO_SUCH_PAGE
 
-    def _page(self) -> Reply:
+    def _page(self, query: dict[str, list[str]]) -> Reply:
+        """The page; opened with the query token, the browser is given the token to keep (WB-2)."""
         page = importlib.resources.files("workbench").joinpath("page.html").read_bytes()
-        return Reply(200, "text/html; charset=utf-8", page)
+        keep = None
+        if self._token_in_query(query):
+            keep = self.token
+        return Reply(200, "text/html; charset=utf-8", page, keep)
 
     def _runs(self) -> Reply:
         runs = [_run_json(run) for run in self.review.runs()]
@@ -365,22 +384,44 @@ def _on_screen(given) -> OnScreen | None:
             return None
 
 
+def _cookie(header: str | None, name: str) -> str | None:
+    """The named cookie's value from a Cookie header, percent-decoded; None if it is not there.
+
+    Read by hand, not with SimpleCookie, which drops every cookie when any other in the header is bare or malformed,
+    and cookies from every local program arrive in this header."""
+    if header is None:
+        return None
+    for part in header.split(";"):
+        found, _, value = part.strip().partition("=")
+        if found == name:
+            return unquote(value)
+    return None
+
+
 class WorkbenchServer(ThreadingHTTPServer):
     def __init__(self, app: App, address: tuple[str, int]):
         self.app = app
         super().__init__(address, Handler)
+        # The port in the name keeps two workbenches in one browser apart (WB-2).
+        self.cookie_name = f"workbench-{self.server_address[1]}"
 
 
 class Handler(BaseHTTPRequestHandler):
     server: WorkbenchServer
 
     def do_GET(self) -> None:
-        self._send(self.server.app.answer(self.path))
+        self._send(self._answer("GET"))
 
     def do_POST(self) -> None:
         length = int(self.headers.get("Content-Length", 0))
         body = self.rfile.read(length)
-        self._send(self.server.app.answer(self.path, "POST", body))
+        self._send(self._answer("POST", body))
+
+    def _answer(self, method: str, body: bytes = b"") -> Reply | Stream:
+        """Ask the app, with the request's proofs of access: its kept cookie and its Sec-Fetch-Site (WB-2)."""
+        kept = _cookie(self.headers.get("Cookie"), self.server.cookie_name)
+        fetch_site = self.headers.get("Sec-Fetch-Site")
+        return self.server.app.answer(self.path, method, body, kept=kept, fetch_site=fetch_site)
 
     def _send(self, reply: Reply | Stream) -> None:
         if isinstance(reply, Stream):
@@ -391,6 +432,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(reply.body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("Referrer-Policy", "no-referrer")
+        if reply.keep is not None:
+            value = quote(reply.keep, safe="")
+            self.send_header("Set-Cookie", f"{self.server.cookie_name}={value}; HttpOnly; SameSite=Strict; Path=/")
         self.end_headers()
         self.wfile.write(reply.body)
 
@@ -411,7 +455,7 @@ class Handler(BaseHTTPRequestHandler):
             stream.close()
 
     def log_message(self, format: str, *args) -> None:
-        """Log nothing, so the token in each request's address is never printed."""
+        """Log nothing, so the token in the address the page is first opened with is never printed."""
 
 
 def make_server(app: App, address: tuple[str, int]) -> WorkbenchServer:

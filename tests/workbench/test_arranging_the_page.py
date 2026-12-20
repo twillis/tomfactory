@@ -1,6 +1,6 @@
 import pytest
 from page_in_browser import PANES, RAILS, assert_hidden, assert_normal, assert_shown, control, open_page, pane_box
-from page_in_browser import served  # noqa: F401
+from page_in_browser import serve, served  # noqa: F401
 from playwright.sync_api import expect
 from pytest_bdd import given, parsers, scenarios, then, when
 

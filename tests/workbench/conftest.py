@@ -108,6 +108,14 @@ SCENARIOS = {
     # a-runs-cost-at-a-glance.feature
     "A run's total cost is among its first facts": ("WB-38",),
     "A run that is still going shows what it has cost so far": ("WB-38",),
+    # reopening-the-page.feature
+    "Reloading the page keeps it open": ("WB-2",),
+    "The address without the token opens the page again in the browser that was given it": ("WB-2",),
+    "A browser that was never given the token is still refused": ("WB-2",),
+    "What the browser keeps is out of the page's scripts' reach and is accepted only from the workbench's own page":
+        ("WB-2",),
+    "A workbench started again, with a new token, does not let the old one in": ("WB-2",),
+    "Two workbenches open in one browser each keep their own way in": ("WB-2",),
 }
 
 

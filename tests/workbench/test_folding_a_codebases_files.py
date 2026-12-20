@@ -2,7 +2,7 @@ import re
 
 import pytest
 from page_in_browser import assert_hidden, assert_shown, open_page
-from page_in_browser import served  # noqa: F401
+from page_in_browser import serve, served  # noqa: F401
 from pytest_bdd import given, scenarios, then, when
 from story_records import run_record
 
