@@ -1,6 +1,6 @@
-# Run 265
+# Run 265: accepted
 
-*A change run, started 2026-12-20 16:19 UTC.*
+*A change run, started 2026-12-20 16:19 UTC, took 94m 01s, an estimated $14.70 of agent time.*
 
 ## The request
 
@@ -192,6 +192,8 @@ The plan check:
 - A note for the planner: Verified by reading: GET /api/runs/<id>/story is routed at workbench/web.py:102 to _story, which reads the story through the factory, so scenario 4's `show` count would rise if the cross-port request were let in.
 
 The planner proposed plan version 1; it was agreed, and approved.
+
+Re-checked against the codebase at 40f93d3c82, which had moved: accept; found: nothing.
 
 ## The approved plan (version 1)
 
@@ -452,3 +454,563 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Readable top to bottom: each proof of access is one named method with plain conditions, and the cookie is read with a plain split and partition rather than a parser that hides failures.
 - Following Python's strengths: the cookie is encoded and decoded with urllib.parse quote and unquote, and compared with secrets.compare_digest, as today's check is.
 - Parametrised tests: the App-level cookie rule, the handler's reading of headers and the Set-Cookie round trip are each one test with a table of cases.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| merge_questions | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| merge_questions | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| dialogue_analyst | 4 | passed |
+| dialogue_planner | 4 | passed |
+| dialogue_architect | 4 | passed |
+| dialogue_check | 4 | passed |
+| dialogue_analyst | 5 | passed |
+| dialogue_planner | 5 | passed |
+| dialogue_architect | 5 | passed |
+| dialogue_check | 5 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | check: then_steps_check (these Then steps check nothing, so their scenarios pass whatever is built: tests/workbench/test_reopening_the_page.py: _lists (line 119)…) |
+| write_tests | 2 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | check: verdict (The build matches the approved plan in workbench/web.py, workbench/page.html, the specification (WB-2 rewritten, WB-8 and WB-13 amended, new heading), the…) |
+| strengthen_tests | 1 | passed |
+| test | 2 | passed |
+| propose_breaks | 2 | passed |
+| try_breaks | 2 | passed |
+| check_survivors | 2 | passed |
+| check_scenario_breaks | 2 | passed |
+| architecture_review | 2 | passed |
+| document | 2 | passed |
+| converge | 2 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- The build does what the request asked: the page now sends no token itself; when it is opened with the token, the reply sets an HttpOnly, SameSite=Strict cookie named workbench-<port>; and the access check accepts that cookie only on requests marked Sec-Fetch-Site same-origin or none. So a reload or a new tab with the bare address gets back in, and requests from other ports or sites are refused.
+- Every part of the approved plan is present: Reply.keep, the new answer() arguments, the access check split into query, cookie and shared-comparison helpers, the cookie set only on / with the query token, WorkbenchServer.cookie_name, the hand-written cookie reader, Handler._answer and the Set-Cookie header, the page.html edits, the WB-2, WB-8 and WB-13 rewrites and the new heading, the docs, the changelog and the backlog tidies.
+- Each Then step in features/reopening-the-page.feature checks at least what its sentence claims; scenario 4's last step checks more than the plan asked.
+- The token scenario of reading-a-runs-changes.feature and its test file are unchanged, and no existing row of test_answers.py was changed.
+- For the operator at merge: test_reopening_the_page.py defines the refusal body again (also in test_answers.py and spelled inline in seven other workbench test files) and builds the http://127.0.0.1:<port> address again (also in page_in_browser.py's served). The architect logged both in docs/backlog.md; I don't count this as a broken ideal.
+- For the operator at merge: an App subclass could override the access check, or its cookie part, and drop the check. That was true before this run and the approved plan names the override point, so this run does not make it worse.
+- No doc is made untrue: docs/workbench.md, README, CHANGELOG and specs/workbench/specification.md all agree with what was built. Older changelog entries that say the token travels in the address are history, not current claims.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- Scenario 4's last Then step checks more than the plan asked: besides the page's own cookie-only requests, it checks that a reload and a typed address answer 200, that a new tab with no token loads, and that requests from another workbench on another port and on localhost (another site) are refused. It reads the 403 statuses from the browser's network events and also checks that the factory's show count and the conversation's entries are unchanged.
+- The served fixture no longer stops its app itself; the conftest start fixture already does that at teardown, after serve has shut the servers down. Four existing browser test files now also import serve, which served depends on.
+- In WB-2, the heading 'The costs of this design, written down' is plain text where the plan had it in bold.
+- The architect's backlog section adds two suggestions beyond the plan's three tidies: carry the proofs of access as one Access value, and remove two small test repeats (address() and REFUSED).
+
+### Architect's warnings
+
+- none
+
+### Architect's suggestions
+
+- tests/workbench/test_reopening_the_page.py redefines REFUSED, the refusal body tests/workbench/test_answers.py already holds; import it or move it to tests/workbench/conftest.py, so a change to the refusal's body is made in one test place (S9: one home).
+
+## What changed
+
+Reloading the workbench page, or opening its bare address in a new tab of the same browser, no longer locks the operator out: they still see the runs, including one started from the browser. When the page is opened with the right query token, the reply now sets an HttpOnly, SameSite=Strict session cookie named `workbench-<port>`, and the token check accepts that cookie as it accepts the query token, but only on requests the browser marks `Sec-Fetch-Site: same-origin` or `none`. Another local port arrives as `same-site` and is refused. The address bar still never shows the token, and the page no longer holds or sends it. A workbench restarted with a new token refuses the old cookie. A browser that sends no `Sec-Fetch-Site` header still needs the address with the token every time. To see it, run `pytest tests/workbench/test_reopening_the_page.py tests/workbench/test_answers.py`. The run's own test command passed on its second attempt (1502 passed, 67 skipped, 5 deselected). The run added 295 lines of tests, within the 300 budget. The docs were already in place from earlier in the run (a paragraph in docs/workbench.md, the changelog entry, WB-2/WB-8/WB-13 in the specification). I corrected the changelog's measurement line, which quoted the first test attempt, to the second attempt's figures.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- dialogue_planner (attempt 5), plan_lines_within_length: 2 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: Scenario: What the browser keeps is out of the page's script; 154: And the workbench accepts it only from its own page or the o
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 2): passed. The test command's last line: `1502 passed, 67 skipped, 5 deselected, 2 warnings in 464.03s (0:07:44)`
+- Lines of tests this run added: 295; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 21; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: dialogue_planner (attempt 5), plan_lines_within_length: 2 lines of the plan's code are longer than this codebase's 120, counting indentation (length: start): 121: Scenario: What the browser keeps is out of the page's script; 154: And the workbench accepts it only from its own page or the o
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+............................................FFFFFFFFFFF................. [ 57%]
+........................................FF.FFFFFFF..FF                   [100%]
+=================================== FAILURES ===================================
+_ test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-same-origin-200] _
+
+start = <function start.<locals>.start at 0x7dd37afd07d0>
+factory = <conftest.FakeFactory object at 0x7dd37afb9f50>, kept = 's3cret'
+fetch_site = 'same-origin', status = 200
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("kept", "fetch_site", "status"), [
+        ("s3cret", "same-origin", 200),  # the page's own requests, and a reload
+        ("s3cret", "none", 200),  # an address typed, or a new tab
+        ("s3cret", "same-site", 403),  # another port on 127.0.0.1
+        ("s3cret", "cross-site", 403),
+        ("s3cret", None, 403),  # a browser that does not say
+        ("S3CRET", "same-origin", 403),
+        ("", "same-origin", 403),
+        (None, "same-origin", 403),
+    ])
+    def test_the_kept_token_lets_in_only_the_workbench_s_own_requests(start, factory, kept, fetch_site, status):
+>       reply = start("s3cret").answer("/api/runs", kept=kept, fetch_site=fetch_site)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: App.answer() got an unexpected keyword argument 'kept'
+
+tests/workbench/test_answers.py:72: TypeError
+_ test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-none-200] _
+
+start = <function start.<locals>.start at 0x7dd37affa1f0>
+factory = <conftest.FakeFactory object at 0x7dd37afb9b50>, kept = 's3cret'
+fetch_site = 'none', status = 200
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("kept", "fetch_site", "status"), [
+        ("s3cret", "same-origin", 200),  # the page's own requests, and a reload
+        ("s3cret", "none", 200),  # an address typed, or a new tab
+        ("s3cret", "same-site", 403),  # another port on 127.0.0.1
+        ("s3cret", "cross-site", 403),
+        ("s3cret", None, 403),  # a browser that does not say
+        ("S3CRET", "same-origin", 403),
+        ("", "same-origin", 403),
+        (None, "same-origin", 403),
+    ])
+    def test_the_kept_token_lets_in_only_the_workbench_s_own_requests(start, factory, kept, fetch_site, status):
+>       reply = start("s3cret").answer("/api/runs", kept=kept, fetch_site=fetch_site)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: App.answer() got an unexpected keyword argument 'kept'
+
+tests/workbench/test_answers.py:72: TypeError
+_ test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-same-site-403] _
+
+start = <function start.<locals>.start at 0x7dd37affa980>
+factory = <conftest.FakeFactory object at 0x7dd37afba150>, kept = 's3cret'
+fetch_site = 'same-site', status = 403
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("kept", "fetch_site", "status"), [
+        ("s3cret", "same-origin", 200),  # the page's own requests, and a reload
+        ("s3cret", "none", 200),  # an address typed, or a new tab
+        ("s3cret", "same-site", 403),  # another port on 127.0.0.1
+        ("s3cret", "cross-site", 403),
+        ("s3cret", None, 403),  # a browser that does not say
+        ("S3CRET", "same-origin", 403),
+        ("", "same-origin", 403),
+        (None, "same-origin", 403),
+    ])
+    def test_the_kept_token_lets_in_only_the_workbench_s_own_requests(start, factory, kept, fetch_site, status):
+>       reply = start("s3cret").answer("/api/runs", kept=kept, fetch_site=fetch_site)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: App.answer() got an unexpected keyword argument 'kept'
+
+tests/workbench/test_answers.py:72: TypeError
+_ test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-cross-site-403] _
+
+start = <function start.<locals>.start at 0x7dd37afb1b10>
+factory = <conftest.FakeFactory object at 0x7dd37afbad50>, kept = 's3cret'
+fetch_site = 'cross-site', status = 403
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("kept", "fetch_site", "status"), [
+        ("s3cret", "same-origin", 200),  # the page's own requests, and a reload
+        ("s3cret", "none", 200),  # an address typed, or a new tab
+        ("s3cret", "same-site", 403),  # another port on 127.0.0.1
+        ("s3cret", "cross-site", 403),
+        ("s3cret", None, 403),  # a browser that does not say
+        ("S3CRET", "same-origin", 403),
+        ("", "same-origin", 403),
+        (None, "same-origin", 403),
+    ])
+    def test_the_kept_token_lets_in_only_the_workbench_s_own_requests(start, factory, kept, fetch_site, status):
+>       reply = start("s3cret").answer("/api/runs", kept=kept, fetch_site=fetch_site)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: App.answer() got an unexpected keyword argument 'kept'
+
+tests/workbench/test_answers.py:72: TypeError
+_ test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-None-403] _
+
+start = <function start.<locals>.start at 0x7dd37af9bcc0>
+factory = <conftest.FakeFactory object at 0x7dd37afdc250>, kept = 's3cret'
+fetch_site = None, status = 403
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("kept", "fetch_site", "status"), [
+        ("s3cret", "same-origin", 200),  # the page's own requests, and a reload
+        ("s3cret", "none", 200),  # an address typed, or a new tab
+        ("s3cret", "same-site", 403),  # another port on 127.0.0.1
+        ("s3cret", "cross-site", 403),
+        ("s3cret", None, 403),  # a browser that does not say
+        ("S3CRET", "same-origin", 403),
+        ("", "same-origin", 403),
+        (None, "same-origin", 403),
+    ])
+    def test_the_kept_token_lets_in_only_the_workbench_s_own_requests(start, factory, kept, fetch_site, status):
+>       reply = start("s3cret").answer("/api/runs", kept=kept, fetch_site=fetch_site)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: App.answer() got an unexpected keyword argument 'kept'
+
+tests/workbench/test_answers.py:72: TypeError
+_ test_the_kept_token_lets_in_only_the_workbench_s_own_requests[S3CRET-same-origin-403] _
+
+start = <function start.<locals>.start at 0x7dd37af9b320>
+factory = <conftest.FakeFactory object at 0x7dd37afbbf50>, kept = 'S3CRET'
+fetch_site = 'same-origin', status = 403
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("kept", "fetch_site", "status"), [
+        ("s3cret", "same-origin", 200),  # the page's own requests, and a reload
+        ("s3cret", "none", 200)
+… 307 lines left out …
+ <workbench.web.App object at 0x7dd3783ccd50>, 'server': <workbench.web.WorkbenchServer object at 0x7dd37823efd...erver object at 0x7dd37823f110>, 'pages': [<Page url='http://127.0.0.1:36995/'>, <Page url='http://127.0.0.1:32817/'>]}
+
+    @then("each page lists its factory's runs")
+    def _each_lists(ctx):
+        for each in ctx["pages"]:
+            runs = each.locator("#runs li.run")
+>           expect(runs.filter(has_text="#7")).to_be_visible()
+E           AssertionError: Locator expected to be visible
+E           Actual value: None
+E           Error: element(s) not found 
+E           Call log:
+E             - Expect "to_be_visible" locator("#runs li.run").filter(has_text="#7") with timeout 5000ms
+E             - waiting for locator("#runs li.run").filter(has_text="#7")
+E           
+E           Aria snapshot:
+E           - text: "{\"error\": \"refused\"}"
+
+tests/workbench/test_reopening_the_page.py:129: AssertionError
+_ test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[its-own] _
+
+serve = <function serve.<locals>.serve at 0x7dd3782eb110>
+start = <function start.<locals>.start at 0x7dd37afb01a0>
+factory = <conftest.FakeFactory object at 0x7dd3785bfcd0>
+cookie = 'workbench-{port}=s3cret', fetch_site = 'same-origin', status = 200
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("cookie", "fetch_site", "status"), [
+        pytest.param("workbench-{port}=s3cret", "same-origin", 200, id="its-own"),
+        pytest.param("other; workbench-{port}=s3cret", "same-origin", 200, id="after-a-bare-name"),
+        pytest.param('a="b; workbench-{port}=s3cret', "same-origin", 200, id="after-an-open-quote"),
+        pytest.param("a<b=1; workbench-{port}=s3cret", "same-origin", 200, id="after-a-name-SimpleCookie-rejects"),
+        pytest.param("workbench-{port}=s3cret", "same-site", 403, id="from-another-port"),
+        pytest.param("workbench-{other}=s3cret", "same-origin", 403, id="another-port-s-cookie"),
+    ])
+    def test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site(
+            serve, start, factory, cookie, fetch_site, status):
+        server = serve(start("s3cret"))
+        port = server.server_address[1]
+        sent = {"Cookie": cookie.format(port=port, other=port + 1), "Sec-Fetch-Site": fetch_site}
+        reply, body = ask(server, "/api/runs", sent)
+>       assert reply.status == status
+E       assert 403 == 200
+E        +  where 403 = <http.client.HTTPResponse object at 0x7dd37b1068f0>.status
+
+tests/workbench/test_reopening_the_page.py:187: AssertionError
+_ test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[after-a-bare-name] _
+
+serve = <function serve.<locals>.serve at 0x7dd3782e3110>
+start = <function start.<locals>.start at 0x7dd378714d50>
+factory = <conftest.FakeFactory object at 0x7dd3783cf050>
+cookie = 'other; workbench-{port}=s3cret', fetch_site = 'same-origin'
+status = 200
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("cookie", "fetch_site", "status"), [
+        pytest.param("workbench-{port}=s3cret", "same-origin", 200, id="its-own"),
+        pytest.param("other; workbench-{port}=s3cret", "same-origin", 200, id="after-a-bare-name"),
+        pytest.param('a="b; workbench-{port}=s3cret', "same-origin", 200, id="after-an-open-quote"),
+        pytest.param("a<b=1; workbench-{port}=s3cret", "same-origin", 200, id="after-a-name-SimpleCookie-rejects"),
+        pytest.param("workbench-{port}=s3cret", "same-site", 403, id="from-another-port"),
+        pytest.param("workbench-{other}=s3cret", "same-origin", 403, id="another-port-s-cookie"),
+    ])
+    def test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site(
+            serve, start, factory, cookie, fetch_site, status):
+        server = serve(start("s3cret"))
+        port = server.server_address[1]
+        sent = {"Cookie": cookie.format(port=port, other=port + 1), "Sec-Fetch-Site": fetch_site}
+        reply, body = ask(server, "/api/runs", sent)
+>       assert reply.status == status
+E       assert 403 == 200
+E        +  where 403 = <http.client.HTTPResponse object at 0x7dd37bb25b10>.status
+
+tests/workbench/test_reopening_the_page.py:187: AssertionError
+_ test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[after-an-open-quote] _
+
+serve = <function serve.<locals>.serve at 0x7dd37b1771c0>
+start = <function start.<locals>.start at 0x7dd37b175170>
+factory = <conftest.FakeFactory object at 0x7dd3783cfc50>
+cookie = 'a="b; workbench-{port}=s3cret', fetch_site = 'same-origin'
+status = 200
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("cookie", "fetch_site", "status"), [
+        pytest.param("workbench-{port}=s3cret", "same-origin", 200, id="its-own"),
+        pytest.param("other; workbench-{port}=s3cret", "same-origin", 200, id="after-a-bare-name"),
+        pytest.param('a="b; workbench-{port}=s3cret', "same-origin", 200, id="after-an-open-quote"),
+        pytest.param("a<b=1; workbench-{port}=s3cret", "same-origin", 200, id="after-a-name-SimpleCookie-rejects"),
+        pytest.param("workbench-{port}=s3cret", "same-site", 403, id="from-another-port"),
+        pytest.param("workbench-{other}=s3cret", "same-origin", 403, id="another-port-s-cookie"),
+    ])
+    def test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site(
+            serve, start, factory, cookie, fetch_site, status):
+        server = serve(start("s3cret"))
+        port = server.server_address[1]
+        sent = {"Cookie": cookie.format(port=port, other=port + 1), "Sec-Fetch-Site": fetch_site}
+        reply, body = ask(server, "/api/runs", sent)
+>       assert reply.status == status
+E       assert 403 == 200
+E        +  where 403 = <http.client.HTTPResponse object at 0x7dd37ba83f40>.status
+
+tests/workbench/test_reopening_the_page.py:187: AssertionError
+_ test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[after-a-name-SimpleCookie-rejects] _
+
+serve = <function serve.<locals>.serve at 0x7dd37bb09170>
+start = <function start.<locals>.start at 0x7dd37b1ceb90>
+factory = <conftest.FakeFactory object at 0x7dd3783cfe50>
+cookie = 'a<b=1; workbench-{port}=s3cret', fetch_site = 'same-origin'
+status = 200
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize(("cookie", "fetch_site", "status"), [
+        pytest.param("workbench-{port}=s3cret", "same-origin", 200, id="its-own"),
+        pytest.param("other; workbench-{port}=s3cret", "same-origin", 200, id="after-a-bare-name"),
+        pytest.param('a="b; workbench-{port}=s3cret', "same-origin", 200, id="after-an-open-quote"),
+        pytest.param("a<b=1; workbench-{port}=s3cret", "same-origin", 200, id="after-a-name-SimpleCookie-rejects"),
+        pytest.param("workbench-{port}=s3cret", "same-site", 403, id="from-another-port"),
+        pytest.param("workbench-{other}=s3cret", "same-origin", 403, id="another-port-s-cookie"),
+    ])
+    def test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site(
+            serve, start, factory, cookie, fetch_site, status):
+        server = serve(start("s3cret"))
+        port = server.server_address[1]
+        sent = {"Cookie": cookie.format(port=port, other=port + 1), "Sec-Fetch-Site": fetch_site}
+        reply, body = ask(server, "/api/runs", sent)
+>       assert reply.status == status
+E       assert 403 == 200
+E        +  where 403 = <http.client.HTTPResponse object at 0x7dd37c00a5f0>.status
+
+tests/workbench/test_reopening_the_page.py:187: AssertionError
+_ test_the_page_opened_with_the_token_gives_the_browser_a_cookie_that_lets_it_back_in[s3cret] _
+
+serve = <function serve.<locals>.serve at 0x7dd3782cb950>
+start = <function start.<locals>.start at 0x7dd3782cb480>, token = 's3cret'
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize("token", ["s3cret", 'a b;"c,='])  # free text, as --token allows
+    def test_the_page_opened_with_the_token_gives_the_browser_a_cookie_that_lets_it_back_in(serve, start, token):
+        server = serve(start(token))
+        reply, _ = ask(server, f"/?token={quote(token, safe='')}", {})
+        set_cookies = reply.msg.get_all("Set-Cookie") or []
+>       assert (reply.status, len(set_cookies)) == (200, 1)
+E       assert (200, 0) == (200, 1)
+E         
+E         At index 1 diff: 0 != 1
+E         Use -v to get more diff
+
+tests/workbench/test_reopening_the_page.py:200: AssertionError
+_ test_the_page_opened_with_the_token_gives_the_browser_a_cookie_that_lets_it_back_in[a b;"c,=] _
+
+serve = <function serve.<locals>.serve at 0x7dd3782dc250>
+start = <function start.<locals>.start at 0x7dd3782cbc10>, token = 'a b;"c,='
+
+    @pytest.mark.fr("WB-2")
+    @pytest.mark.parametrize("token", ["s3cret", 'a b;"c,='])  # free text, as --token allows
+    def test_the_page_opened_with_the_token_gives_the_browser_a_cookie_that_lets_it_back_in(serve, start, token):
+        server = serve(start(token))
+        reply, _ = ask(server, f"/?token={quote(token, safe='')}", {})
+        set_cookies = reply.msg.get_all("Set-Cookie") or []
+>       assert (reply.status, len(set_cookies)) == (200, 1)
+E       assert (200, 0) == (200, 1)
+E         
+E         At index 1 diff: 0 != 1
+E         Use -v to get more diff
+
+tests/workbench/test_reopening_the_page.py:200: AssertionError
+=============================== warnings summary ===============================
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/265/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/265/scenario-report.json -
+=========================== short test summary info ============================
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-same-origin-200]
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-none-200]
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-same-site-403]
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-cross-site-403]
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[s3cret-None-403]
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[S3CRET-same-origin-403]
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[-same-origin-403]
+FAILED tests/workbench/test_answers.py::test_the_kept_token_lets_in_only_the_workbench_s_own_requests[None-same-origin-403]
+FAILED tests/workbench/test_answers.py::test_only_the_page_opened_with_the_query_token_gives_the_browser_the_token_to_keep[/?token=s3cret-None-None-s3cret]
+FAILED tests/workbench/test_answers.py::test_only_the_page_opened_with_the_query_token_gives_the_browser_the_token_to_keep[/-s3cret-same-origin-None]
+FAILED tests/workbench/test_answers.py::test_only_the_page_opened_with_the_query_token_gives_the_browser_the_token_to_keep[/api/runs?token=s3cret-None-None-None]
+FAILED tests/workbench/test_reopening_the_page.py::test_reloading_the_page_keeps_it_open
+FAILED tests/workbench/test_reopening_the_page.py::test_the_address_without_the_token_opens_the_page_again_in_the_browser_that_was_given_it
+FAILED tests/workbench/test_reopening_the_page.py::test_what_the_browser_keeps_is_out_of_the_pages_scripts_reach_and_is_accepted_only_from_the_workbenchs_own_page
+FAILED tests/workbench/test_reopening_the_page.py::test_a_workbench_started_again_with_a_new_token_does_not_let_the_old_one_in
+FAILED tests/workbench/test_reopening_the_page.py::test_two_workbenches_open_in_one_browser_each_keep_their_own_way_in
+FAILED tests/workbench/test_reopening_the_page.py::test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[its-own]
+FAILED tests/workbench/test_reopening_the_page.py::test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[after-a-bare-name]
+FAILED tests/workbench/test_reopening_the_page.py::test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[after-an-open-quote]
+FAILED tests/workbench/test_reopening_the_page.py::test_the_handler_reads_the_workbench_s_own_cookie_and_the_browser_s_fetch_site[after-a-name-SimpleCookie-rejects]
+FAILED tests/workbench/test_reopening_the_page.py::test_the_page_opened_with_the_token_gives_the_browser_a_cookie_that_lets_it_back_in[s3cret]
+FAILED tests/workbench/test_reopening_the_page.py::test_the_page_opened_with_the_token_gives_the_browser_a_cookie_that_lets_it_back_in[a b;"c,=]
+22 failed, 104 passed, 1 warning in 42.09s
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+.............ssss....................................sssssssssssssssssss [ 50%]
+ssssssssssssssssssss..........ssssssssssssssssssssssss.................. [ 55%]
+........................................................................ [ 59%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 78%]
+........................................................................ [ 82%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 96%]
+.........................................................                [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/265/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 6753 non-blank lines; 12 of its 596 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (36), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/265/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/265/scenario-report.json -
+1502 passed, 67 skipped, 5 deselected, 2 warnings in 464.03s (0:07:44)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.7 | $0.24 |
+| dialogue_planner | 1 | standard | passed | 1.9 | $0.70 |
+| dialogue_architect | 1 | standard | passed | 1.2 | $0.43 |
+| dialogue_check | 1 | standard | passed | 2.0 | $0.71 |
+| merge_questions | 1 | middle | passed | 0.2 | $0.04 |
+| dialogue_analyst | 2 | standard | passed | 0.3 | $0.18 |
+| dialogue_planner | 2 | standard | passed | 2.7 | $0.82 |
+| dialogue_architect | 2 | standard | passed | 0.7 | $0.32 |
+| dialogue_check | 2 | standard | passed | 1.8 | $0.73 |
+| merge_questions | 2 | middle | passed | 0.0 | $0.01 |
+| dialogue_analyst | 3 | standard | passed | 0.2 | $0.17 |
+| dialogue_planner | 3 | standard | passed | 1.4 | $0.50 |
+| dialogue_architect | 3 | standard | passed | 0.4 | $0.26 |
+| dialogue_check | 3 | standard | passed | 1.3 | $0.65 |
+| dialogue_analyst | 4 | standard | passed | 0.1 | $0.16 |
+| dialogue_planner | 4 | standard | passed | 1.5 | $0.53 |
+| dialogue_architect | 4 | standard | passed | 0.3 | $0.29 |
+| dialogue_check | 4 | standard | passed | 1.3 | $0.62 |
+| dialogue_analyst | 5 | standard | passed | 0.1 | $0.17 |
+| dialogue_planner | 5 | standard | passed | 1.0 | $0.43 |
+| dialogue_architect | 5 | standard | passed | 0.1 | $0.26 |
+| dialogue_check | 5 | standard | passed | 0.4 | $0.37 |
+| recheck_plan | 1 | standard | passed | 0.1 | $0.15 |
+| baseline | 1 | - | passed | 7.1 | $0.00 |
+| write_tests | 1 | standard | check | 3.3 | $1.23 |
+| write_tests | 2 | standard | passed | 0.5 | $0.28 |
+| red | 1 | - | passed | 0.7 | $0.00 |
+| build | 1 | standard | passed | 1.1 | $0.65 |
+| test | 1 | - | passed | 7.5 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.8 | $0.35 |
+| try_breaks | 1 | - | passed | 9.0 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.8 | $0.64 |
+| document | 1 | light | passed | 0.6 | $0.02 |
+| converge | 1 | standard | check | 0.7 | $0.59 |
+| strengthen_tests | 1 | standard | passed | 0.9 | $0.36 |
+| test | 2 | - | passed | 7.8 | $0.00 |
+| propose_breaks | 2 | standard | passed | 1.0 | $0.39 |
+| try_breaks | 2 | - | passed | 6.6 | $0.00 |
+| check_survivors | 2 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 2 | - | passed | 0.0 | $0.00 |
+| architecture_review | 2 | standard | passed | 0.7 | $0.56 |
+| document | 2 | middle | passed | 0.3 | $0.17 |
+| converge | 2 | standard | passed | 1.1 | $0.71 |
+| retro | 1 | light | passed | 1.6 | $0.02 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 72.0 minutes of steps, $14.70.
+Waiting for the operator, and between steps: 22.0 minutes.
+The dialogue's speakers: $8.55 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `ebb225c Plan: Reopening the page`
+- `e3c26f4 Tests: The tests cover WB-2's second way in. In the browser: reloading…`
+- `07cfc42 Build: The token check now also accepts the workbench's own port-named…`
+- `c076ef2 Backlog: A well-bounded change: App owns the access rule (query token…`
+- `5627adc Docs: The operator can now reload the workbench page, or open its bare…`
+- `142f1a5 Tests strengthened: Scenario 4's last Then step…`
+- `94ea9f3 Backlog: A well-bounded change: App owns the access rule (query token…`
+- `831ae7b Docs: Reloading the workbench page, or opening its bare address in a…`
+- `ab8abd4 Retro: The reopening-the-page sprint converged on its second converge…`
