@@ -16,7 +16,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 scenarios("reopening-the-page.feature")
 
 REFUSED = {"error": "refused"}
-CROSS_PORT = """async (port) => {
+FROM_ELSEWHERE = """async (port) => {
   const there = `http://127.0.0.1:${port}`, sent = {credentials: "include", mode: "no-cors"};
   await Promise.allSettled([
     fetch(`${there}/api/runs/7/story`, sent),
@@ -147,16 +147,32 @@ def _out_of_scripts_reach(ctx):
 @then("the workbench accepts it only from its own page or the operator's own reload, typed address or new tab, and "
       "refuses it from any other site or port")
 def _only_from_its_own_page(ctx, serve, start, factory):
-    page, app = ctx["page"], ctx["app"]
+    page, app, port = ctx["page"], ctx["app"], ctx["server"].server_address[1]
     shows_run_7(page)  # the page's own requests carry no token once built: they were let in on the cookie
-    other = open_page(page.context.new_page(), address(serve(start("0ther"))), token="0ther")
+    assert page.reload().status == 200, "the operator's own reload is refused"
     loaded(page)
-    loaded(other)
-    before = (shows(factory), len(app.conversation.state()["entries"]))
-    # From the other port's page both reach this workbench as same-site, with its cookie. The 403 itself, and the
-    # run list refused on same-site, are pinned by the handler test below.
-    other.evaluate(CROSS_PORT, ctx["server"].server_address[1])
-    assert (shows(factory), len(app.conversation.state()["entries"])) == before
+    assert page.goto(address(ctx["server"]) + "/").status == 200, "the operator's typed address is refused"
+    loaded(page)
+    loaded(open_page(page.context.new_page(), address(ctx["server"]), token=None))  # a new tab, no token
+    for host in ("127.0.0.1", "localhost"):  # another port on the same site; another site
+        other = open_page(page.context.new_page(), f"http://{host}:{serve(start('0ther')).server_address[1]}",
+                          token="0ther")
+        loaded(other)
+        before = (shows(factory), len(app.conversation.state()["entries"]))
+        assert refused_from(other, port) == (403, 403), f"a page on {host} is not refused"
+        assert (shows(factory), len(app.conversation.state()["entries"])) == before, f"a page on {host} got in"
+
+
+def refused_from(other, port):
+    """The statuses this workbench gave the run's story and a message, asked for from the page `other`. From another
+    port they arrive same-site with this workbench's cookie; from another site, without it. Both resolve opaque in the
+    page, so the statuses are read from the browser's network events. /api/runs refused on same-site is pinned by the
+    handler test below."""
+    there = f"http://127.0.0.1:{port}"
+    with other.expect_response(f"{there}/api/runs/7/story") as story, \
+            other.expect_response(f"{there}/api/conversation/messages") as message:
+        other.evaluate(FROM_ELSEWHERE, port)
+    return story.value.status, message.value.status
 
 
 def ask(server, target, headers):
