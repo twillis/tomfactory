@@ -41,7 +41,25 @@ began. Choosing a run there opens it as the run list does (WB-31).
 
 Choosing a run also shows its story: what was asked, the plan and how it was settled, the questions and answers, each
 step, and how it ended. The story also shows the run's facts, its stages and every check on every step; choosing a
-step shows what its agent was asked and what it produced.
+step shows what its agent was asked and what it produced. The first of the facts is what the run has cost: `Cost`
+once it has ended, `Cost so far` while it is going, and left out when no step has a cost. It is the sum of the steps'
+costs, the same rule as the factory's `costs` total, which sums only the priced steps, so the two never disagree.
+
+The three panes are the runs and files on the left, the centre (the story, a diff, a file or the Costs entry) and the
+coordinator on the right. A side pane can be maximised, which gives it the page but for a rail for each other pane,
+or collapsed to a rail with its name (`Runs`, `Coordinator`), which brings it back when chosen. The centre can be
+maximised but not collapsed; its rail is named `Main`. Choosing a rail ends any maximised pane. There is no dragging.
+The page keeps its arrangement in the browser, under `workbench.arrangement`, and ignores a stored value it does not
+trust. Each folder in the files tree folds and opens when chosen: a codebase's folders start folded, and a run's
+changed files start open.
+
+The coordinator's replies are rendered as markdown, with a Source toggle for the raw text, whose lines wrap. The reply
+being written is rendered as its pieces arrive. While the coordinator works on a reply, the conversation says
+`The coordinator is working…`, including after the page is reopened. Nothing in a reply runs in the page.
+
+To see the panes, folders and replies: `uv run python tests/set_up_page_tests.py` once, then
+`pytest tests/workbench/test_arranging_the_page.py tests/workbench/test_folding_a_codebases_files.py
+tests/workbench/test_reading_the_coordinators_replies.py tests/workbench/test_a_runs_cost_at_a_glance.py`.
 
 A run opens by its id however old it is. Its story, steps and files are read for any run the factory holds, not only
 the newest 10 that the run list shows (WB-3, WB-4, WB-24).
@@ -49,4 +67,4 @@ the newest 10 that the run list shows (WB-3, WB-4, WB-24).
 The Costs entry shows what each run cost, by codebase, with each codebase's median cost over its recent accepted runs
 against the runs before them.
 
-See `specs/workbench/specification.md` (WB-1 to WB-31).
+See `specs/workbench/specification.md` (WB-1 to WB-38).

@@ -267,7 +267,7 @@ brackets.
 Then, from this directory:
 
 ```bash
-uv sync                             # pytest and complexipy, for the factory's own tests; the factory needs nothing else
+uv sync                             # pytest with its plugins, pytest-bdd and pytest-playwright, and complexipy, for the factory's own tests; the factory needs nothing else
 uv run python tests/set_up_page_tests.py   # the workbench page's tests: a headless Chromium and the page's libraries
 uv run python -m factory doctor     # checks git, the agent, notifications, its home and containment
 ```
@@ -1254,6 +1254,9 @@ Be clear-eyed about these before pointing it at anything you care about.
 uv run pytest                           # everything, on a fake agent; uses no subscription
 uv run pytest -m live                   # the few tests that use the real agent and desktop
 ```
+
+The workbench page's browser tests need `uv run python tests/set_up_page_tests.py` (under Setup) run once first, which
+puts a headless Chromium in place for them.
 
 Collection refuses a test that names no requirement, and, when the whole suite is collected,
 a requirement that no test names (constitution S8).
