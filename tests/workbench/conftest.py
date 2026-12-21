@@ -116,6 +116,9 @@ SCENARIOS = {
         ("WB-2",),
     "A workbench started again, with a new token, does not let the old one in": ("WB-2",),
     "Two workbenches open in one browser each keep their own way in": ("WB-2",),
+    # breaking-a-guard-scenario.feature
+    "The break proposer is asked for a break of a guard scenario": ("FR-185", "FR-194"),
+    "A guard test that is not one of the operator's scenarios still gets no break": ("FR-185",),
 }
 
 

@@ -7,7 +7,8 @@ import pytest
 from pytest_bdd import given, parsers, scenario, then, when
 
 from factory import config, operations
-from tests.conftest import PLAN, REVIEW, SOUND, commit_files, git, make_target, script, sprint_settings, to_the_end
+from tests.conftest import (PLAN, REVIEW, SOUND, commit_files, git, make_target, script, sprint_settings, to_the_end,
+                            told)
 from tests.fake_agent import FakeAgent
 from tests.test_cycle import EXISTING, TIDIED
 from tests.test_sprint_cycle import sprint
@@ -21,11 +22,6 @@ REVIEWING, CONVERGING = "# Task: review the result", "# Task: is what was built 
 UNTRUE_DOCS = ("Docs the change made untrue", "quotes the claim")       # the untrue_docs fragment
 TO_THE_README = {"envelope": {"summary": "Added a greeting.", "files_changed": ["README.md"]},
                  "files": {"README.md": "# Greeter\n\nCall greet() for a greeting.\n"}}
-
-
-def told(fake, task) -> str:
-    """The prompt of the first call that starts with `task`, its whitespace made single spaces."""
-    return " ".join(next(call["prompt"] for call in fake.calls if call["prompt"].startswith(task)).split())
 
 
 # ---- the scenarios of keeping-the-docs-true.feature, but 4 and 5 ----
