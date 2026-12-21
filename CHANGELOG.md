@@ -4,6 +4,12 @@
 
 ### Added
 
+- **A guard scenario of yours is given a break like any other (FR-185, FR-194).** The break proposer now asks for one
+  break of each of your scenarios, even one the test writer named in `already_true` as a guard on existing behaviour,
+  bypassing what it guards in the run's code. FR-194 no longer rejects a run whose guard scenarios check what they say
+  (runs 263, 266). The run's own guard tests still get no break.
+  - Where it lives: `prompts/propose_breaks.md`, FR-185 in `specs/001-near-loop-factory/spec.md`, row 7 of the
+    manual's steps table.
 - **The docs stay true in every merge (FR-197 to FR-201).** The documenter finds what the change made untrue in the docs
   under `docs_paths` and fixes it where it stands, not only writes the changelog entry. Each final review names a doc
   the change made untrue, with its claim. A doc under `docs_paths` sends the work back to the documenter once

@@ -303,6 +303,11 @@ def script(**changes):
     return flat
 
 
+def told(fake, task) -> str:
+    """The prompt of the first call that starts with `task`, its whitespace made single spaces."""
+    return " ".join(next(call["prompt"] for call in fake.calls if call["prompt"].startswith(task)).split())
+
+
 @pytest.fixture
 def cycle(home, tmp_path, fake_notify, monkeypatch):
     """Run a request to its end and return (run, fake, store, target). Checks FR-019 and FR-030 every time."""

@@ -206,6 +206,13 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Suggestion** — `prompts/document.md` and `prompts/mend_docs.md`: both still say "Do not change code or tests" and "Write nothing under docs/runs/"; move those two rules into `prompts/fragments/true_docs.md`'s "Where documentation goes", so moving the run record means editing one prompt, not two. (S9: one home.)
 - **Suggestion** — `specs/001-near-loop-factory/contracts/workflow.md` inputs table: the `document` row lists 4 of its 7 inputs (`measured`, `backlog_file`, `backlog_done_file` missing), and the new `mend_docs` row defers to it, though `true_docs.md` needs all three and `inputs.fill` refuses without them; list them. (Docs match the code.)
 
+## From run 20261220-234919-guard-scenario-breaks (FR-185 amended: a guard scenario of the operator's gets a break)
+
+- **Suggestion** — `factory/inputs.py` and `factory/workflows.py` (hand-built) `propose_breaks`: give the proposer the operator's scenarios named in `already_true`, with their JUnit ids, as an input, then make the Given steps of `tests/test_breaking_a_guard_scenario.py` change what the proposer is told; today they set an `already_true` nothing reads. (S2: a stronger discrete layer; the plan's tidy.)
+- **Tidy** — a guard scenario whose guarded code lies in no file the run changed outside its tests cannot be broken under FR-185, so FR-194 still rejects the run; decide by hand: change the check (hand-built), or have the planner keep such a scenario unbound. (The plan's tidy.)
+- **Warning** — a plan that changes `prompts/propose_breaks.md` must override main's copy in its own text, as run 267's did, because the factory reads prompts from main; settle one rule for it in `prompts/propose_breaks.md` or `prompts/dialogue_planner.md`, keeping that a plan may only add breaks, never waive one, so a run cannot loosen the prompt that judges it. (The plan's tidy; explicit interfaces.)
+- **Warning** — `tests/conftest.py:76` reads only `marker.args[0]`, so `tests/test_narrow_red.py:267`'s `@pytest.mark.fr("FR-176", "FR-185")` counts for FR-176 alone; read every argument there (or refuse more than one), so the marker's form cannot drop a requirement without a word. (Explicit interfaces; S8.)
+
 ## The workbench (joined this codebase 2026-12-18; its requirements are WB-n in `specs/workbench/`)
 
 ### From the operator, 2026-12-17 (the next challenge, not yet asked for)

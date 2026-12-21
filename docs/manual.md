@@ -141,7 +141,7 @@ by an agent, each with its own persona. Six are done by plain code.
 | 4 | `red` | code | Runs the tests: only the run's own test files, where the codebase says how. They must **fail** | nothing |
 | 5 | `build` | agent: code writer | Makes the tests pass | anything except tests |
 | 6 | `test` | code | Runs the tests. They must **pass** | nothing |
-| 7 | `propose_breaks` | agent: reviewer | Proposes, for each new test, one small edit to the run's code that should make it fail. **Advisory** | nothing |
+| 7 | `propose_breaks` | agent: reviewer | Proposes, for each new test, one small edit to the run's code that should make it fail; a guard on existing behaviour gets none, unless it is one of your scenarios, which gets one that bypasses what it guards (FR-194). **Advisory** | nothing |
 | 8 | `try_breaks` | code | Makes each break in turn, runs the run's test files, puts the code back; what it finds is a **smell** (FR-185) | nothing |
 | 9 | `check_survivors` | code | A test that still passed with what it claims broken sends the run to `strengthen_tests` (agent: test writer, test files only), **once**; then `test` and the breaks again. Found again, it is told to the review, not chased | nothing |
 | 10 | `check_scenario_breaks` | code | Each of your scenarios the run bound must have failed under at least one break, proof its steps check what they say; if not, `strengthen_tests` **once**, then the run is **rejected** (FR-194) | nothing |
