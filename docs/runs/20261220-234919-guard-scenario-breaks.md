@@ -1,6 +1,6 @@
-# Run 267
+# Run 267: accepted
 
-*A change run, started 2026-12-20 23:49 UTC.*
+*A change run, started 2026-12-20 23:49 UTC, took 58m 35s, an estimated $6.76 of agent time.*
 
 ## The request
 
@@ -239,3 +239,231 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Readable code: the new glue follows `test_keeping_the_docs_true.py` step for step. Each Given's docstring says the case it describes does not change the prompt, and each phrase is asserted with itself as the message.
 - Language paradigms: the tests are plain pytest-bdd steps with markers, as in the rest of the suite.
 - Parametrised tests: scenario 1's three phrases are one loop over a table, not three asserts written out.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- The build matches the approved plan. The new bullet in prompts/propose_breaks.md is the plan's text word for word and sits directly after the unchanged 'No break' bullet. FR-185 gets the planned sentence and amendment note, and FR-194 is untouched. The manual's step 7 row and the CHANGELOG entry are as planned.
+- Scenario 1's Then ('it is asked to give that scenario a break that bypasses, in the run's code, the behaviour it guards') is checked against the prompt's general wording ('one break for each of the operator's scenarios'), not against the particular scenario. The proposer is not told which scenarios are guards, and the plan says this openly, so I do not count it as a weak Then. Making it specific needs a new proposer input in factory/workflows.py (hand-built) and factory/inputs.py, which is already in the backlog.
+- In both scenarios the Given sets an already_true that the proposer never reads, so its prompt does not depend on the Given. The plan and the step docstrings say so. If you want the scenarios to tell cases apart, the backlog entry about giving propose_breaks those inputs is the way.
+- Both planned breaks were caught, so each of the run's two bound scenarios failed under a break, as FR-194 requires. The new tests failed first at scenario 1's Then, as S8 asks. Scenario 2 is a guard and held before the build, as the plan expects.
+- I found no doc the change left untrue. contracts/workflow.md:54 and :205, the comments in factory/checks.py (including the 'none was needed' message at line 950) and prompts/write_tests.md still describe which tests need a break, and that has not changed.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- The build applied a note the plan did not take in: the architect's note 'For the architect's backlog after the build, not this run' about tests/conftest.py:76 reading only marker.args[0]. It is added as a Warning in docs/backlog.md under the run's heading.
+- The first backlog entry the plan asked for (give propose_breaks the operator's scenarios named in already_true as an input) also asks that the Given steps of tests/test_breaking_a_guard_scenario.py be made to change what the proposer is told. This goes beyond the plan's wording of that tidy.
+- In FR-185 the new sentence follows the whole sentence that holds '...one break for each test the run added' (after its ': an object naming ...' clause), not that phrase alone. The meaning is unchanged.
+- `told` is placed directly after `script` in tests/conftest.py. The plan said 'next to script and WRITE_TESTS'. Same intent.
+
+### Architect's warnings
+
+- prompts/propose_breaks.md (or prompts/dialogue_planner.md): a plan that changes the break proposer's prompt must override main's copy in its own text, as run 267's did; settle one rule for it that lets a plan add breaks but never waive one, so a run cannot loosen the prompt that judges it.
+- tests/conftest.py:76 reads only marker.args[0], so tests/test_narrow_red.py:267's @pytest.mark.fr("FR-176", "FR-185") counts for FR-176 alone; read every argument there or refuse more than one.
+
+### Architect's suggestions
+
+- factory/inputs.py and factory/workflows.py (hand-built): give propose_breaks the operator's scenarios named in already_true, with their JUnit ids, as an input, then make the Given steps of tests/test_breaking_a_guard_scenario.py change what the proposer is told; today they set an already_true nothing reads.
+- Tidy: a guard scenario whose guarded code lies in no file the run changed outside its tests cannot be broken under FR-185, so FR-194 still rejects the run; decide by hand whether the check changes or the planner keeps such a scenario unbound.
+
+## What changed
+
+The break proposer now asks for one break of each of the operator's scenarios, even one the test writer named in `already_true` as a guard on existing behaviour, and the break bypasses what that scenario guards in the run's code. The run's own guard tests still get no break. Before this, FR-194 rejected runs 263 and 266 because their guard scenarios were given no break at all. The change is in `prompts/propose_breaks.md` (one new bullet, the existing **No break** bullet kept word for word), in FR-185 of `specs/001-near-loop-factory/spec.md` (one sentence and an amendment note), and in the new glue `tests/test_breaking_a_guard_scenario.py` for the two scenarios in `features/breaking-a-guard-scenario.feature`. `told` moved from the docs test module to `tests/conftest.py`, and two rows went into `SCENARIOS` in `tests/workbench/conftest.py`. The run's tests after the build passed: `1504 passed, 67 skipped, 5 deselected, 2 warnings in 435.76s (0:07:15)`. The run added 77 lines of tests, within the 300-line budget, and cut or rewrote 6 lines with no test files deleted. Smell recorded: `lines_within_length` on `specs/001-near-loop-factory/spec.md:419` (4138 characters), the amended FR-185 line. That file is outside the documentation paths, so I left it for the operator. Coverage is not measured on this codebase. Not done by me: the working tree already holds changes to `docs/backlog.md`, which is the architect's file. I did not touch it, and the factory will undo that change and stop the run, as the instructions say. To see the change working, run `pytest tests/test_breaking_a_guard_scenario.py`.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:419 (4138)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `1504 passed, 67 skipped, 5 deselected, 2 warnings in 435.76s (0:07:15)`
+- Lines of tests this run added: 77; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 6; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:419 (4138)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+F..............                                                          [100%]
+=================================== FAILURES ===================================
+_______ test_the_break_proposer_is_asked_for_a_break_of_a_guard_scenario _______
+
+fixturefunc = <function _a_break_that_bypasses at 0x789489d95380>
+request = <FixtureRequest for <Function test_the_break_proposer_is_asked_for_a_break_of_a_guard_scenario>>
+kwargs = {'ctx': {'write_tests': {'envelope': {'summary': 'greeting tests', 'test_files': ['tests/test_hello.py'], 'edge_cases'... unclear, contradictory or slow in what you were given). It goes to the sprint's retro. Leave it out if nothing did."}}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ctx = {'write_tests': {'envelope': {'summary': 'greeting tests', 'test_files': ['tests/test_hello.py'], 'edge_cases': ['an e..., unclear, contradictory or slow in what you were given). It goes to the sprint's retro. Leave it out if nothing did."}
+
+    @then("it is asked to give that scenario a break that bypasses, in the run's code, the behaviour it guards")
+    def _a_break_that_bypasses(ctx):
+        for phrase in ("one break for each of the operator's scenarios", "even when it is named in `already_true`",
+                       "bypass, in a file the run changed, the behaviour the scenario guards"):
+>           assert phrase in ctx["told"], phrase
+E           AssertionError: one break for each of the operator's scenarios
+E           assert "one break for each of the operator's scenarios" in "# Task: break what each new test claims The tests pass. Would each test this run added fail if the behaviour it claim...g, unclear, contradictory or slow in what you were given). It goes to the sprint's retro. Leave it out if nothing did."
+
+tests/test_breaking_a_guard_scenario.py:62: AssertionError
+- generated json file: /home/twillis/.tomfactory/workspaces/267/scenario-report.json -
+=========================== short test summary info ============================
+FAILED tests/test_breaking_a_guard_scenario.py::test_the_break_proposer_is_asked_for_a_break_of_a_guard_scenario
+1 failed, 14 passed in 11.63s
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  9%]
+........................................................................ [ 13%]
+........................................................................ [ 18%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+...............ssss....................................sssssssssssssssss [ 50%]
+ssssssssssssssssssssss..........ssssssssssssssssssssssss................ [ 54%]
+........................................................................ [ 59%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 73%]
+........................................................................ [ 77%]
+........................................................................ [ 82%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 96%]
+...........................................................              [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/267/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 6753 non-blank lines; 12 of its 596 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (36), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/dialogue.py:transcript (22), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/267/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/267/scenario-report.json -
+1504 passed, 67 skipped, 5 deselected, 2 warnings in 435.76s (0:07:15)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.5 | $0.29 |
+| dialogue_planner | 1 | standard | passed | 3.0 | $1.15 |
+| dialogue_architect | 1 | standard | passed | 0.7 | $0.33 |
+| dialogue_check | 1 | standard | passed | 1.4 | $0.59 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.14 |
+| dialogue_planner | 2 | standard | passed | 1.6 | $0.51 |
+| dialogue_architect | 2 | standard | passed | 0.9 | $0.32 |
+| dialogue_check | 2 | standard | passed | 1.6 | $0.71 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.11 |
+| dialogue_planner | 3 | standard | passed | 0.7 | $0.28 |
+| dialogue_architect | 3 | standard | passed | 0.3 | $0.22 |
+| dialogue_check | 3 | standard | passed | 0.2 | $0.21 |
+| baseline | 1 | - | passed | 8.7 | $0.00 |
+| write_tests | 1 | standard | passed | 1.1 | $0.57 |
+| red | 1 | - | passed | 0.2 | $0.00 |
+| build | 1 | standard | passed | 0.5 | $0.31 |
+| test | 1 | - | passed | 7.3 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.2 | $0.20 |
+| try_breaks | 1 | - | passed | 0.5 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.8 | $0.48 |
+| document | 1 | light | passed | 0.3 | $0.01 |
+| converge | 1 | standard | passed | 0.6 | $0.33 |
+| retro | 1 | light | passed | 0.9 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 32.3 minutes of steps, $6.76.
+Waiting for the operator, and between steps: 26.2 minutes.
+The dialogue's speakers: $4.85 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `917fb21 Plan: an operator's guard scenario is given a break like any other`
+- `0ed11df Tests: Glue for features/breaking-a-guard-scenario.feature: scenario 1…`
+- `7338dfc Build: Added the plan's bullet to prompts/propose_breaks.md, right…`
+- `468c17b Backlog: A narrow, well-placed fix: the contradiction is resolved in…`
+- `ba73547 Retro: The guard-scenario break rule was built and passed its tests…`
