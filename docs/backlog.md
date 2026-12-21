@@ -213,6 +213,21 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 - **Warning** — a plan that changes `prompts/propose_breaks.md` must override main's copy in its own text, as run 267's did, because the factory reads prompts from main; settle one rule for it in `prompts/propose_breaks.md` or `prompts/dialogue_planner.md`, keeping that a plan may only add breaks, never waive one, so a run cannot loosen the prompt that judges it. (The plan's tidy; explicit interfaces.)
 - **Warning** — `tests/conftest.py:76` reads only `marker.args[0]`, so `tests/test_narrow_red.py:267`'s `@pytest.mark.fr("FR-176", "FR-185")` counts for FR-176 alone; read every argument there (or refuse more than one), so the marker's form cannot drop a requirement without a word. (Explicit interfaces; S8.)
 
+## From the orchestrator, 2026-12-21 (a 67-break run on a large target codebase)
+
+- **Bug** — converge's rework route never ran: `Rework("build", at_most=2, then="retro")` counts every build attempt
+  (`engine._taken` reads `attempts["build"]`), and the build had already run three times (a malformed reply, two refused
+  checks), so converge's verdict `rework` with real unbuilt work went straight to retro and the run ended accepted. The
+  gap was fixed by hand. Count only the reworks converge itself sent (or the build's runs after the first converge), so
+  "found twice: left for the review" means what its comment says. (FR-114; explicit interfaces.)
+- **Suggestion** — `try_breaks` runs every test file of the run for each break, to keep FR-194's credit (a bound
+  scenario must fall under some break): 67 breaks took 261 minutes, then a second round of 29 for one strengthened test
+  took 112 more. Run the break's target test plus the run's scenario files only; the suite's other files add minutes per
+  break and no FR-194 credit. Measure on the same run before changing it.
+- **Suggestion** — record `try_breaks`' progress ("break 41 of 67, 0 survived so far") in the step's output or the
+  driver log, so `factory show` can answer "how far along is it" during a multi-hour step; today the step shows only
+  `running` and `driver.log` stays empty.
+
 ## The workbench (joined this codebase 2026-12-18; its requirements are WB-n in `specs/workbench/`)
 
 ### From the operator, 2026-12-17 (the next challenge, not yet asked for)
