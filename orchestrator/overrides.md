@@ -68,3 +68,10 @@ Each line: date, run, the step that judged, what it judged, what the human found
   reviewed the diff against the plan (no defect; six untrue docstrings, fixed by hand) and the operator merged. Same
   point as run 263, now twice: `prompts/propose_breaks.md` must propose, for every guard scenario the plan names, a
   break that bypasses the guarded behaviour in the run's code.
+- 2026-12-21, run 268 (a target codebase's system columns made traits), converge: rejected for FR-197, two doc
+  sentences still untrue after the documenter's second try. Both said a remove deletes a row of any table without the
+  withdrawal columns, leaving out ref-data, which retires; the final review also named four stale docstrings. The
+  build was otherwise accepted on every count, and all 24 breaks were caught, the operator's guard scenarios
+  included: the first run under run 267's rule, which held. The orchestrator fixed the six texts by hand, the full
+  suite passed, and the operator merged. Points at the documenter: a rule stated as "every table without X does Y"
+  needs its exceptions checked against the code before it is written.
