@@ -142,7 +142,7 @@ by an agent, each with its own persona. Six are done by plain code.
 | 5 | `build` | agent: code writer | Makes the tests pass | anything except tests |
 | 6 | `test` | code | Runs the tests. They must **pass** | nothing |
 | 7 | `propose_breaks` | agent: reviewer | Proposes, for each new test, one small edit to the run's code that should make it fail; a guard on existing behaviour gets none, unless it is one of your scenarios, which gets one that bypasses what it guards (FR-194). **Advisory** | nothing |
-| 8 | `try_breaks` | code | Makes each break in turn, runs the run's test files, puts the code back; what it finds is a **smell** (FR-185) | nothing |
+| 8 | `try_breaks` | code | Makes each break in turn, runs the break's own test file and the files binding your scenarios (all the run's test files where it cannot tell), puts the code back; what it finds is a **smell** (FR-185) | nothing |
 | 9 | `check_survivors` | code | A test that still passed with what it claims broken sends the run to `strengthen_tests` (agent: test writer, test files only), **once**; then `test` and the breaks again. Found again, it is told to the review, not chased | nothing |
 | 10 | `check_scenario_breaks` | code | Each of your scenarios the run bound must have failed under at least one break, proof its steps check what they say; if not, `strengthen_tests` **once**, then the run is **rejected** (FR-194) | nothing |
 | 11 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
@@ -199,7 +199,7 @@ third different defect in one run's tests is for you to look at. A codebase can 
 
 No step runs more than three times in one run (you can change the number per request). What counts is the
 step's own work: a run that asked a question you answered does not count, and sending a plan back gives
-the planner its attempts again. A step that asks ends once it has asked three questions, counted the same
+the planner its attempts again, and converge sending unbuilt work back gives the build its attempts again (it sends back once). A step that asks ends once it has asked three questions, counted the same
 way: one the lead answered still counts, so a step that only asks still ends, and its rejections do not count
 toward this (FR-183). When a step has used its attempts or its questions, the run ends as **needs-me** and tells
 you what failed; a question still waiting is named, and `factory answer` carries the run on from it (FR-180).
@@ -867,8 +867,9 @@ A codebase may tune the steps it already has, in its `.factory.toml`, without ch
 factory. Each `[steps.<name>]` table may set only `model` (a grade), `effort` (how hard an
 agent step thinks: `low`, `medium`, `high`, `xhigh` or `max`, passed to the agent program as
 `--effort`; with none set, `medium`), `timeout` (seconds), `smells` (added to
-the step's own, never removed) and `rework_at_most` (the cap on a step's capped rework routes; not the
-untrue-doc route, whose once is the operator's ruling);
+the step's own, never removed) and `rework_at_most` (the cap on a step's capped rework routes; on converge's
+unbuilt-work route, how many times converge sends work back; not the untrue-doc route, whose once is the
+operator's ruling);
 `climbs_to` sets how high a retried step's model climbs, and `effort_climbs_to` (default `high`)
 how high its effort climbs: a retry thinks one effort harder, as it runs one grade stronger. Raising a step's effort is the cheaper way to
 ask it to think harder than moving it to a bigger model. Nothing that decides
