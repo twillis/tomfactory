@@ -9,6 +9,7 @@ import threading
 import pytest
 
 from factory import records
+from factory.engine import GENERATOR
 from factory.store import open_store
 
 
@@ -152,6 +153,56 @@ def test_a_step_is_on_record_from_its_start_and_every_execution_is_an_attempt(gw
     other = records.start_step(gw, run.id, "test", "code", None, "")
     assert (again.attempt, other.attempt, other.persona) == (2, 1, None)
     assert records.attempts(gw, run.id, "build") == 2 and records.attempts(gw, run.id, "review") == 0
+
+
+def at(second):
+    return f"2026-12-21T10:00:{second:02d}.000Z"
+
+
+def finished_at(gw, monkeypatch, run_id, second, name, produced=None, failure="check", checks=()):
+    """One reply of a step on the run's record, started and finished at `second`."""
+    monkeypatch.setattr(records, "now", lambda: at(second))
+    step = records.start_step(gw, run_id, name, "agent", "", "")
+    return records.finish_step(gw, step.id, produced or {}, list(checks), failure is None, failure)
+
+
+def sent_back(gw, monkeypatch, run_id, second):
+    """The operator sends the plan back at `second`."""
+    monkeypatch.setattr(records, "now", lambda: at(second))
+    records.add_plan(gw, run_id, "a plan", [], [])
+    records.decide(gw, run_id, "revised", comment="again")
+
+
+@pytest.mark.fr("FR-059")
+def test_routed_names_each_verdict_acted_on(gw, monkeypatch):
+    run = new_run(gw)
+
+    def reply(second, verdict, failure="check", checks=()):
+        finished_at(gw, monkeypatch, run.id, second, "converge", {"verdict": verdict}, failure, checks)
+    reply(1, "rework")                          # before the operator sent the work back
+    sent_back(gw, monkeypatch, run.id, 2)
+    reply(3, "rework")
+    reply(4, "weak_then")
+    reply(5, "rework", failure="malformed")     # its shape was refused: not acted on
+    reply(6, "accept", failure=None)            # passed: no route followed
+    reply(7, "rework", checks=[{"name": GENERATOR, "passed": False, "note": "gen.sh failed"}])   # FR-171
+    finished_at(gw, monkeypatch, run.id, 8, "review", {"verdict": "rework"})                     # another step's
+    assert records.routed(gw, run.id, "converge") == [("rework", at(3)), ("weak_then", at(4))]
+
+
+@pytest.mark.fr("FR-105")
+@pytest.mark.parametrize("after, operator_at, counted", [
+    ("", None, 4),              # from the run's start
+    (at(4), None, 1),           # from when new work was sent: the build at 5 alone
+    (at(2), 4, 1),              # the operator's later send-back wins
+], ids=["from the start", "after new work", "the operator's later"])
+def test_attempts_counted_after_new_work(gw, monkeypatch, after, operator_at, counted):
+    run = new_run(gw)
+    for second in (1, 2, 3, 5):
+        finished_at(gw, monkeypatch, run.id, second, "build")
+    if operator_at:
+        sent_back(gw, monkeypatch, run.id, operator_at)
+    assert records.attempts_counted(gw, run.id, "build", after=after) == counted
 
 
 @pytest.mark.fr("FR-025")

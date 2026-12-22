@@ -254,6 +254,73 @@ def test_each_scenario_the_run_bound_fails_under_some_break_of_its_code(breaks, 
     assert result.passed is passes and says in result.note, result.note
 
 
+# ---- a break runs only the tests that judge it: its own test's file and the scenario glue (FR-185) ----
+
+B, C, GLUE = "tests/test_b.py", "tests/test_c.py", "tests/test_glue.py"
+EVERY = [B, C, GLUE]
+
+
+@pytest.mark.fr("FR-185")
+@pytest.mark.parametrize("test, glue, runs", [
+    ("tests.test_b::test_y", [GLUE], [B, GLUE]),                # as a JUnit report names it
+    ("tests/test_b.py::test_y", [GLUE], [B, GLUE]),             # as pytest names it
+    ("tests.test_b.TestY::test_y", [GLUE], [B, GLUE]),          # in a class
+    ("tests.test_b::test_y[a.b-c]", [GLUE], [B, GLUE]),         # a case whose id has dots
+    ("tests.test_glue::test_z", [GLUE], [GLUE]),                # its own file is the glue: run once
+    ("test_y", [GLUE], EVERY),                                  # a bare name: no file can be told
+    ("suite > does y", [GLUE], EVERY),                          # a sentence
+    ("tests.test_bee::test_y", [GLUE], EVERY),                  # no run test file holds it
+    ("tests.test_b::test_y", None, EVERY),                      # the glue cannot be told
+    ("tests.test_b::test_y", [], [B]),                          # no scenario bound
+], ids=["junit", "pytest", "class", "dotted case", "glue's own", "bare", "sentence", "no file", "glue unknown",
+        "no glue"])
+def test_a_break_runs_its_own_tests_file_and_the_scenario_glue(test, glue, runs):
+    assert checks.break_test_files(EVERY, glue, test) == runs
+
+
+X_BOUND, Y_BOUND = "features/x.feature: Doubles", "features/y.feature: Triples"
+NAMES_X = 'FEATURE = "x.feature"\n'
+
+
+@pytest.fixture
+def glue_of(tmp_path):
+    """The scenario glue of a checkout whose run changed three test files, with features x and y hand-built, and the
+    baseline's report having run `before`."""
+    def run(files, before, settings):
+        target = commit_files(operations.init_target(tmp_path / "target"), {".gitignore": config.DEFAULT_GITIGNORE})
+        checkout = Workspace.create(target, tmp_path / "ws", "factory/1-glue", git(target, "rev-parse", "HEAD"))
+        commit_files(checkout.path, {"features/x.feature": "Feature: X\n  Scenario: Doubles\n    Then it doubles\n",
+                                     "features/y.feature": "Feature: Y\n  Scenario: Triples\n    Then it triples\n",
+                                     B: "def test_y():\n    pass\n", C: "def test_z():\n    pass\n", GLUE: NAMES_X,
+                                     **files})
+        target_config = dataclasses.replace(config.read_target_config(target, checkout.base_commit),
+                                            **{**SCENARIOS, **settings})
+        records = Records()
+        records.steps["baseline"] = [Row(checks=[{"name": "baseline", "known": [], "scenarios": list(before)}])]
+        context = CheckContext(run=records.run, step=Step("try_breaks", "code", on_pass="architecture_review"),
+                               checkout=checkout, target_config=target_config, changed=set(), envelope=None,
+                               before="", stderr_file=open(tmp_path / "stderr.txt", "w"),
+                               on_child=lambda group: None, timeout=60, store=records)
+        return checks.scenario_glue(context, checks.run_test_files(checkout, target_config))
+    return run
+
+
+@pytest.mark.fr("FR-185")
+@pytest.mark.fr("FR-194")
+@pytest.mark.parametrize("files, before, settings, glue", [
+    ({}, [Y_BOUND], {}, [GLUE]),
+    ({GLUE: 'scenarios("../features/x.feature")\n'}, [Y_BOUND], {}, [GLUE]),
+    ({C: 'scenarios("../features")\n'}, [], {}, None),                    # y's glue binds a folder: cannot be told
+    ({GLUE: 'FEATURE = "max.feature"\n'}, [Y_BOUND], {}, None),          # names max.feature, never x.feature
+    ({}, [X_BOUND, Y_BOUND], {}, []),                                     # the run bound no scenario
+    ({}, [Y_BOUND], {"scenario_report": ""}, []),                         # FR-194 is not checked
+    ({"tests/glue_steps.py": NAMES_X}, [Y_BOUND], {"test_files": ("test_*.py",)}, [GLUE]),    # a helper is no test
+], ids=["constant", "scenarios()", "folder glue", "exact names", "none bound", "no scenario report", "test_files"])
+def test_the_scenario_glue_is_each_run_test_file_naming_a_bound_scenarios_feature(glue_of, files, before, settings,
+                                                                                  glue):
+    assert glue_of(files, before, settings) == glue
+
+
 @pytest.mark.fr("FR-194")
 def test_a_scenario_that_never_fails_under_a_break_is_strengthened_once_then_the_run_is_rejected():
     step = {entry.name: entry for entry in workflows.STEPS}["check_scenario_breaks"]
