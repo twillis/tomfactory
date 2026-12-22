@@ -215,18 +215,20 @@ the code better. Closed entries are in `docs/backlog-done.md`.
 
 ## From the orchestrator, 2026-12-21 (a 67-break run on a large target codebase)
 
-- **Bug** — converge's rework route never ran: `Rework("build", at_most=2, then="retro")` counts every build attempt
-  (`engine._taken` reads `attempts["build"]`), and the build had already run three times (a malformed reply, two refused
-  checks), so converge's verdict `rework` with real unbuilt work went straight to retro and the run ended accepted. The
-  gap was fixed by hand. Count only the reworks converge itself sent (or the build's runs after the first converge), so
-  "found twice: left for the review" means what its comment says. (FR-114; explicit interfaces.)
-- **Suggestion** — `try_breaks` runs every test file of the run for each break, to keep FR-194's credit (a bound
-  scenario must fall under some break): 67 breaks took 261 minutes, then a second round of 29 for one strengthened test
-  took 112 more. Run the break's target test plus the run's scenario files only; the suite's other files add minutes per
-  break and no FR-194 credit. Measure on the same run before changing it.
 - **Suggestion** — record `try_breaks`' progress ("break 41 of 67, 0 survived so far") in the step's output or the
   driver log, so `factory show` can answer "how far along is it" during a multi-hour step; today the step shows only
   `running` and `driver.log` stays empty.
+
+## From run 20261221-215342-quick-breaks (a break runs only the tests that judge it; converge's send-back is its own)
+
+- **Tidy** — converge's `weak_then` (`Rework("strengthen_tests", at_most=1)`, `factory/workflows.py`) is not taken when `check_survivors` already sent the run to `strengthen_tests`; decide whether it should be `new_work`. (The plan's tidy.)
+- **Tidy** — a build sent back by converge still climbs grades on its earlier failures (FR-109, `records.attempts_climbed`); decide whether it should start afresh too. (The plan's tidy.)
+- **Tidy** — `rework_at_most` on converge sets two caps with different counts (send-backs for `rework`, runs for `weak_then`, `workflows.overridden`); decide whether to set them apart. (The plan's tidy; explicit interfaces.)
+- **Tidy** — `factory/checks.py` `_file_holds` traces a break's test only to Python file names (through `comparable_name`), so on another language every break runs every run test file: slower, never a lost FR-194 credit. (The plan's tidy.)
+- **Warning** — `factory/carrier.py` `_engine_inputs` gets `sent` by dropping `routed`'s last entry on the unstated rule that the driver records the reply before `next_step` runs; if that order changes, converge's once is silently lost; exclude the current reply by its step id (or a `before=` on `records.routed`) instead of by position. (S7: a safety property must not rest on an order; coupling.)
+- **Suggestion** — `tests/test_converge_send_back.py` and `tests/test_trying_breaks_quickly.py` each build `carrier.Carried(store, run.id, SPRINT_STEPS, *([None] * 5))` and call the private `carrier._engine_inputs`; give one test helper `what_follows(store, run, step, result)` (or a public `carrier.engine_inputs`), so a field added to `Carried` or a rename is one edit. (S9: one home; coupling.)
+- **Suggestion** — `tests/test_converge_send_back.py` imports the scenario module `tests.test_trying_breaks_quickly` for `store`, `recorded`, `CONVERGE` and `REWORK`, and `tests/test_records.py` adds its own `finished_at`/`sent_back` record writers; move one step-record writer and the ticking `store` fixture into `tests/conftest.py` (or a helper beside it), so one scenario's glue is not another's API. (S9: one home.)
+- **Suggestion** — `CheckContext(...)` is spelled out by hand in 15 test places (this run added `tests/test_breaks.py` `glue_of` and `tests/test_trying_breaks_quickly.py` `tried`); give `tests/conftest.py` one `check_context(checkout, target_config, store, step=...)` builder, so a field added to `CheckContext` is one test edit. (S9: one home.)
 
 ## The workbench (joined this codebase 2026-12-18; its requirements are WB-n in `specs/workbench/`)
 
