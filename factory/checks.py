@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, replace
 from factory import config, own_files, proc, run_record, sandbox, speckit, workspace
 from factory.config import under
 from factory.engine import (ACCEPT, ALREADY_TRUE_FROM, BREAKS_FROM, GENERATE_TIMEOUT_SECONDS, GENERATOR,
-                            KNOWN_TESTS_FROM, CheckResult, verdicts)
+                            KNOWN_TESTS_FROM, CheckResult, comparable_name, verdicts)
 
 REGISTRY: dict = {}
 
@@ -758,6 +758,12 @@ def _scenarios_before(ctx) -> list[str]:
                  if check.get("scenarios") is not None), [])
 
 
+def _bound_scenarios(ctx) -> list[str]:
+    """The operator's scenarios the run bound: those the baseline's report had not already run (FR-194)."""
+    before = set(_scenarios_before(ctx))
+    return [name for name in _operator_scenarios(ctx) if name not in before]
+
+
 @register("tests_fail_first")
 def tests_fail_first(ctx) -> CheckResult:
     """The new tests fail before the change is built. "No tests found" is not a failing test.
@@ -911,6 +917,49 @@ def run_test_files(checkout, settings) -> list[str]:
     return [name for name in tests if _is_test_file(name, settings.test_files)]
 
 
+def scenario_glue(ctx, every) -> list[str] | None:
+    """The run test files (`every`) that bind the operator's scenarios the run bound (FR-194): each that names one of
+    their feature files, as pytest-bdd's `scenarios("../features/x.feature")` or a constant `FEATURE = "x.feature"`
+    does (Q786). [] when the run bound none, or the codebase names no scenario_report, so FR-194 is not checked. None
+    when a bound scenario's feature file is named by no run test file (its glue binds a folder, or names no file): its
+    glue cannot be told, so every run test file must run."""
+    if not ctx.target_config.scenario_report:
+        return []
+    features = {name.partition(": ")[0] for name in _bound_scenarios(ctx)}
+    texts = {path: (ctx.checkout.path / path).read_text("utf-8", "replace") for path in every}
+    binding = {feature: [path for path in every if _names_feature(texts[path], feature)] for feature in features}
+    if not all(binding.values()):
+        return None
+    return [path for path in every if any(path in paths for paths in binding.values())]
+
+
+def break_test_files(every, glue, test) -> list[str]:
+    """The run test files a break is judged by (FR-185): the one holding the break's own test, and the scenario glue,
+    each once, in `every`'s order. Every run test file where no file holds the test (a bare name, a sentence) or the
+    glue cannot be told (`glue` None): a break then loses speed, never FR-194's credit."""
+    own = [path for path in every if _file_holds(path, test)]
+    if not own or glue is None:
+        return every
+    return [path for path in every if path in own or path in glue]
+
+
+def _file_holds(path, test) -> bool:
+    """Whether the test file at `path` holds the test a break names: the name begins with the file's path, as pytest
+    spells it (`tests/test_x.py::test_y`) or a JUnit report does (`tests.test_x::test_y`, `tests.test_x.TestY::test_y`),
+    compared as `comparable_name` reads both. A bare name (`test_y`) or a sentence (`suite > does x`) is held by
+    none."""
+    file = comparable_name(path)[:-1]
+    named = comparable_name(test)[:-1]
+    return len(named) > len(file) and named[:len(file)] == file
+
+
+def _names_feature(text, feature) -> bool:
+    """Whether a test file's text names this feature file by its own name, quoted or after a folder: `x.feature` is
+    named by `"x.feature"` and `"../features/x.feature"`, never by `"max.feature"`."""
+    name = re.escape(pathlib.PurePosixPath(feature).name)
+    return re.search(rf"[\"'/]{name}[\"']", text) is not None
+
+
 def _is_test_file(name, patterns) -> bool:
     """Whether a file's own name, without its folders, matches one of the codebase's `test_files` patterns."""
     own_name = pathlib.PurePosixPath(name).name
@@ -933,9 +982,10 @@ A_SECOND = 1_000_000_000                           # in nanoseconds
 
 @register(BREAKS_CHECK)
 def tests_caught_breaks(ctx) -> CheckResult:
-    """Each break the run's breaker proposed is made in turn, the run's test files run alone with the codebase's red
-    command, and the checkout put back at its last commit before the next (FR-185). A smell (FR-107): found when a
-    test held under its break, a break proved nothing, a new test was given no break that did, or none was caught.
+    """Each break the run's breaker proposed is made in turn, the test files it is judged by (the break's own test's
+    file and the scenario glue, `break_test_files`) run alone with the codebase's red command, and the checkout put back
+    at its last commit before the next (FR-185). A smell (FR-107): found when a test held under its break, a break
+    proved nothing, a new test was given no break that did, or none was caught.
     What survived is kept as data, for `no_test_survived` to send back (the operator's "A", 2026-12-18)."""
     settings = ctx.target_config
     if not (settings.red_command and settings.test_report):
@@ -953,7 +1003,9 @@ def tests_caught_breaks(ctx) -> CheckResult:
         return CheckResult(False, "no break was proposed, so no new test was tried")
     code = [name for name in run_files(ctx.checkout) if not under(name, settings.test_paths)]
     since = time.time_ns()      # later than any break an earlier pass through `test` made (Q699, 2026-12-14)
-    tried = [(entry, *_tried(ctx, entry, code, since, number))      # the driver guards a smell's sandbox (FR-107)
+    every = run_test_files(ctx.checkout, settings)
+    glue = scenario_glue(ctx, every)        # once for the whole pass, not once for each break
+    tried = [(entry, *_tried(ctx, entry, code, since, number, every, glue))  # the driver guards a smell's sandbox
              for number, entry in enumerate(proposed, start=1)]
     made = [entry["test"] for entry, how, *_ in tried if how != "unproven"]    # a break that proved nothing tried none
     unbroken = _unnamed(needing, made) if needing is not None else []
@@ -979,7 +1031,7 @@ def _proposed_breaks(ctx) -> list:
     return breaks if isinstance(breaks, list) else []
 
 
-def _tried(ctx, entry, code, since, number) -> tuple[str, str, list]:
+def _tried(ctx, entry, code, since, number, every, glue) -> tuple[str, str, list]:
     """One break, made, judged and put back: ("caught" | "survived" | "unproven", why it proved nothing, the operator's
     scenarios the scenario report says did not pass under it (FR-194)).
 
@@ -996,7 +1048,7 @@ def _tried(ctx, entry, code, since, number) -> tuple[str, str, list]:
     try:
         file.write_bytes(broken)
         os.utime(file, ns=(before.st_atime_ns, its_time))
-        how, why = _judged_break(ctx, entry["test"])
+        how, why = _judged_break(ctx, entry["test"], break_test_files(every, glue, entry["test"]))
         failed = [name for name, passed in (_scenarios_run(ctx) or {}).items() if not passed]
         return how, why, (failed if how != "unproven" else [])
     finally:
@@ -1020,14 +1072,13 @@ def _unusable(ctx, entry, code) -> str:
     return ""
 
 
-def _judged_break(ctx, test) -> tuple[str, str]:
-    """The run's test files run alone with a break made, and how the test it names went: caught when a case the
-    name covers failed or erred; survived when every one held. A skip proves nothing: the test did not run, so a
-    break it was skipped under is unproven, not caught (FR-185).
+def _judged_break(ctx, test, paths) -> tuple[str, str]:
+    """The test files the break is judged by (`break_test_files`), run alone with a break made, and how the test it
+    names went: caught when a case the name covers failed or erred; survived when every one held. A skip proves nothing:
+    the test did not run, so a break it was skipped under is unproven, not caught (FR-185).
 
     Each run deletes and replaces the test step's report, so after `try_breaks` the report on disk is the last
     break's, not `test`'s. Nothing after `test` reads it today; a step that does must not rely on it."""
-    paths = run_test_files(ctx.checkout, ctx.target_config)
     ran = _tests_judged(ctx, lambda code: (True, ""), config.red_argv(ctx.target_config, paths))
     if not ran.passed:      # its setup failed, or it did not finish in time
         return "unproven", ran.note.splitlines()[0]
@@ -1097,8 +1148,8 @@ def scenarios_caught_breaks(ctx) -> CheckResult:
                   if check.get("name") == BREAKS_CHECK), None)
     if found is None or found.get("scenarios") is None:
         return CheckResult(True, "not checked: no breaks were tried on this codebase")
-    before, fell = set(_scenarios_before(ctx)), set(found["scenarios"])
-    bound = [name for name in wanted if name not in before]
+    fell = set(found["scenarios"])
+    bound = _bound_scenarios(ctx)
     standing = [name for name in bound if name not in fell]
     if standing:
         return CheckResult(False, "no break of the run's code made these scenarios of the operator's fail, so nothing "

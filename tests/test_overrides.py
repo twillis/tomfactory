@@ -24,10 +24,10 @@ def test_each_overridable_field_is_applied_and_smells_are_added_never_removed():
         "document": {"model": "middle", "timeout": 600},
         "dialogue_planner": {"effort": "high"},
         "build": {"smells": ["tests_within_budget", "lines_within_length"]},
-        "converge": {"rework_at_most": 1}})
+        "converge": {"rework_at_most": 2}})
     assert (entry(table, "document").model, entry(table, "document").timeout) == ("middle", 600)
     assert entry(table, "build").smells == ("lines_within_length", "readable", "shapes", "tests_within_budget")
-    assert entry(table, "converge").routes["rework"] == Rework("build", at_most=1, then="retro")
+    assert entry(table, "converge").routes["rework"] == Rework("build", at_most=2, then="retro", new_work=True)
     assert entry(table, "dialogue_planner").effort == "high" and entry(table, "dialogue_planner").model == "standard"
     assert entry(table, "dialogue_analyst") == entry(workflows.SPRINT_STEPS, "dialogue_analyst")    # untouched: the same
     assert entry(workflows.SPRINT_STEPS, "dialogue_planner").effort is None    # the agent program's default unless set

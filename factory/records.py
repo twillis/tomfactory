@@ -15,7 +15,7 @@ Everything here is done through the gateway's five plain operations.
 import datetime
 
 from factory.store import gt, is_null, ne, not_null, now
-from factory.engine import ANSWERERS, DEFECTIVE_TESTS
+from factory.engine import ANSWERERS, DEFECTIVE_TESTS, GENERATOR
 from factory.workspace import slug
 
 MOVING = ("current_step", "driver_pid", "driver_started", "child_pgid")    # what changes as a run is carried on
@@ -258,6 +258,22 @@ def defect_reports(gw, run_id) -> list[tuple]:
     return [tuple(map(str, s.produced[DEFECTIVE_TESTS] or ())) for s in gw.query("steps", {"run_id": run_id})
             if s.started_at >= since and s.failure == "check" and isinstance(s.produced, dict)
             and DEFECTIVE_TESTS in s.produced]
+
+
+def routed(gw, run_id, name) -> list[tuple[str, str]]:
+    """Each verdict this step's replies sent the run on, with when that reply started, oldest first, since the
+    operator last sent the work back (FR-059): a reply that failed on check, so its verdict's route was followed. Left
+    out: a reply that failed for its shape or a guard, which was not acted on, and one whose codebase's generator
+    failed, whose verdict the engine does not follow (FR-171)."""
+    since = sent_back_at(gw, run_id)
+    return [(str(s.produced.get("verdict")), s.started_at) for s in gw.query("steps", {"run_id": run_id, "name": name})
+            if s.started_at >= since and s.failure == "check" and isinstance(s.produced, dict)
+            and not _check_failed(s, GENERATOR)]
+
+
+def _check_failed(step, check) -> bool:
+    """Whether this check failed in a step's record."""
+    return any(each.get("name") == check and not each.get("passed") for each in step.checks or [])
 
 
 def so_far(gw, run_id) -> tuple[float, list[str]]:

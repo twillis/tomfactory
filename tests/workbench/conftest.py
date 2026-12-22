@@ -118,6 +118,12 @@ SCENARIOS = {
     "Two workbenches open in one browser each keep their own way in": ("WB-2",),
     # breaking-a-guard-scenario.feature
     "The break proposer is asked for a break of a guard scenario": ("FR-185", "FR-194"),
+    # trying-breaks-quickly.feature
+    "A break runs its own test's file and the operator's scenarios, not the run's other test files": ("FR-185",),
+    "A scenario that fails under another test's break still counts as fallen under a break": ("FR-185", "FR-194"),
+    "A break whose test cannot be traced to one of the run's test files runs them all, as today": ("FR-185",),
+    "Converge sends unbuilt work back to the build though the build had been retried": ("FR-059", "FR-105"),
+    "Unbuilt work converge finds a second time is left for the review": ("FR-059",),
     "A guard test that is not one of the operator's scenarios still gets no break": ("FR-185",),
 }
 

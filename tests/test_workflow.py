@@ -190,19 +190,19 @@ NEXT = [
 @pytest.mark.fr("FR-171")
 @pytest.mark.parametrize("name, result, attempts, expected", NEXT)
 def test_what_follows_a_step(name, result, attempts, expected):
-    got = next_step(step(name), result, attempts, LIMIT, asked={})
+    got = next_step(step(name), result, attempts, LIMIT, asked={}, sent=())
     assert follows(got, expected), got
 
 
 @pytest.mark.fr("FR-057")
 @pytest.mark.fr("FR-059")
-@pytest.mark.parametrize("verdict, attempts, expected", [
-    ("rework", {}, Run("build")),
-    ("rework", {"build": 2}, Run("retro")),                   # unbuilt work goes back once, then is a deviation
+@pytest.mark.parametrize("verdict, attempts, sent, expected", [
+    ("rework", {"build": 2}, (), Run("build")),               # the build's own runs do not use up the send-back
+    ("rework", {"build": 1}, ("rework",), Run("retro")),      # found again, the work is a deviation
 ])
-def test_a_judging_steps_verdict_chooses_its_route(verdict, attempts, expected):
+def test_a_judging_steps_verdict_chooses_its_route(verdict, attempts, sent, expected):
     got = next_step(step("converge", workflows.SPEC_KIT_STEPS), failed("verdict", "why", verdict), attempts, LIMIT,
-                    asked={})
+                    asked={}, sent=sent)
     assert follows(got, expected), got
 
 
@@ -278,4 +278,4 @@ def test_the_planner_and_reviewer_are_told_what_kind_of_run_it_is(run_kind, told
 ], ids=["a measurement is asked", "a question is asked", "any other failure goes on"])
 def test_an_advisory_step_that_asks_is_asked_like_any_step(result, expected):
     """Run 184's architect asked for a measurement and was passed over: the run went on without its work."""
-    assert engine.next_step(step("architecture_review"), result, {}, 3, asked={}) == expected
+    assert engine.next_step(step("architecture_review"), result, {}, 3, asked={}, sent=()) == expected

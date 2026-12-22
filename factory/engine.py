@@ -89,11 +89,15 @@ class Rework:
     With `at_most`, once `step` has run that many times this route goes on to `then` instead: the
     step it names, the finding recorded and not chased; or an End, the run boxed (FR-114).
     With `once_per_test`, it is taken only for a report that names a test no earlier report named (FR-150).
+    With `new_work`, what it sends is new work, as a plan sent back is: `at_most` counts this route's own earlier
+    send-backs, never its step's runs, and its step's attempts are counted afresh from it (FR-059, FR-105; the
+    operator's "b" to Q785, 2026-12-21).
     """
     step: str
     at_most: int | None = None
     then: "str | End | None" = None
     once_per_test: bool = False
+    new_work: bool = False
 
 
 @dataclass(frozen=True)
@@ -268,14 +272,17 @@ def effort_for(step, tries, climbs_to=EFFORT_CLIMBS_TO) -> str:
 
 # ---- what happens next ----
 
-def next_step(step, result, attempts, limit, found=None, reports=(), *, asked) -> Run | Wait | Ask | Replan | End:
+def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, sent) -> Run | Wait | Ask | Replan | End:
     """Given how a step went, what the run does now. The whole decision logic, in order.
 
-    `attempts` maps a step's name to how many times it has run in this run; no step runs more than `limit` counted
+    `attempts` maps a step's name to how many times it has run in this run, counted from the operator's latest
+    send-back, or from a route sending new work to it; no step runs more than `limit` counted
     attempts (FR-105). `asked` maps a step's name to how many of its questions count toward `limit` (FR-183): it
     ends as still asking once it has asked `limit` of them, whatever its other attempts were.
     `found` is what a spike's findings said, its outcome and reason, for a step that ends the run as found.
     `reports` is the tests each earlier report of a defective test in the run named, oldest first (FR-150).
+    `sent` is the verdicts this step's earlier replies in the run sent it on, oldest first: a route sending new work
+    counts its own (FR-059).
     """
     note = result.failed_check.note if result.failed_check else ""
     if result.failure == "guard":
@@ -303,7 +310,8 @@ def next_step(step, result, attempts, limit, found=None, reports=(), *, asked) -
         verdict = None if _failed_on(result, GENERATOR) else result.verdict
         route = step.routes.get(verdict) or step.on_fail
         if isinstance(route, Rework):
-            if not _taken(route, result.named, attempts, reports):
+            sent_before = list(sent).count(verdict)
+            if not _taken(route, result.named, attempts, reports, sent_before):
                 if isinstance(route.then, End):         # boxed: had its tries, the run ends saying why
                     return End(route.then.outcome, f"{route.then.reason}: {note}")
                 return Run(route.then)
@@ -326,10 +334,13 @@ def next_step(step, result, attempts, limit, found=None, reports=(), *, asked) -
     return Run(step.on_pass)
 
 
-def _taken(route, named, attempts, reports) -> bool:
-    """Is this rework route taken? Not once its step has run `at_most` times (FR-114). A route taken once per test
-    is taken for a report naming a test no earlier report named; one naming none, only if it is the first (FR-150)."""
-    if route.at_most and attempts.get(route.step, 0) >= route.at_most:
+def _taken(route, named, attempts, reports, sent_before) -> bool:
+    """Is this rework route taken? A capped route is not, once it has had `at_most`: for a route sending new work,
+    counted as its own earlier send-backs (`sent_before`), whatever its step's own retries were (FR-059, Q785); for
+    any other, as its step's runs (FR-114). A route taken once per test is taken for a report naming a test no earlier
+    report named; one naming none, only if it is the first (FR-150)."""
+    done = sent_before if route.new_work else attempts.get(route.step, 0)
+    if route.at_most and done >= route.at_most:
         return False
     if not route.once_per_test:
         return True
@@ -342,6 +353,13 @@ def _taken(route, named, attempts, reports) -> bool:
 def _failed_on(result, check) -> bool:
     """Was it this check whose failure ended the step?"""
     return result.failed_check is not None and result.failed_check.name == check
+
+
+def new_work_routes(steps) -> list[tuple[str, str, str]]:
+    """Each route in this workflow that sends new work (`Rework.new_work`): the step that sends it, its verdict, and
+    the step it is sent to, whose attempts are counted afresh from it (Q785)."""
+    return [(entry.name, verdict, route.step) for entry in steps for verdict, route in entry.routes.items()
+            if isinstance(route, Rework) and route.new_work]
 
 
 def comparable_name(name) -> tuple:

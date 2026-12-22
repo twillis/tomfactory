@@ -84,7 +84,7 @@ def test_only_a_test_that_survived_its_latest_break_fails_the_survivor_check(rec
 def test_a_survivor_or_a_weak_then_step_goes_to_the_test_writer_once_a_run(step, verdict, attempts, goes_to):
     entry = engine.get(step, workflows.SPRINT_STEPS)
     failed = StepResult(False, "check", CheckResult(False, "test_greets is weak", name="verdict"), verdict=verdict)
-    assert engine.next_step(entry, failed, attempts, limit=3, asked={}) == goes_to
+    assert engine.next_step(entry, failed, attempts, limit=3, asked={}, sent=()) == goes_to
 
 
 @pytest.mark.fr("FR-185")

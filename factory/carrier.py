@@ -190,11 +190,11 @@ def _step(carried, step, state: Carrying) -> dict:
     if result.failure == "question":    # on record the moment it is asked, whatever happens next
         records.ask(store, run_id, step.name, step.persona, result.failed_check.note,
                     measure=result.failed_check.name == "measure")
-    then = engine.next_step(step, result, **_engine_inputs(carried, run))
+    then = engine.next_step(step, result, **_engine_inputs(carried, run, step))
     return {"at": _following(carried, run, step, result, envelope, then)}
 
 
-def _engine_inputs(carried, run) -> dict:
+def _engine_inputs(carried, run, step) -> dict:
     """What engine.next_step reads from the records, besides the step and its result."""
     store, run_id = carried.store, carried.run_id
     return {
@@ -203,6 +203,9 @@ def _engine_inputs(carried, run) -> dict:
         "limit": run.attempt_limit,
         "found": records.found(store, run_id),
         "reports": records.defect_reports(store, run_id)[:-1],     # the last is this reply's own, if it is one
+        # `sent` is read only when this reply's verdict route is followed; the driver has then recorded this reply,
+        # with its failure, before next_step runs (driver.recorded), so it is the last entry `routed` gives
+        "sent": [verdict for verdict, _ in records.routed(store, run_id, step.name)][:-1],
     }
 
 

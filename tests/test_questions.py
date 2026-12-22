@@ -33,8 +33,8 @@ def asked(result_note="Tabs or spaces?"):
 @pytest.mark.fr("FR-061")
 def test_a_question_is_one_of_the_ways_a_step_can_end():
     build = engine.get("build", workflows.STEPS)
-    assert next_step(build, asked(), {"build": 1}, 3, asked={"build": 1}) == Ask("Tabs or spaces?")
-    ended = next_step(build, asked(), {"build": 3}, 3, asked={"build": 3})     # it cannot ask for ever
+    assert next_step(build, asked(), {"build": 1}, 3, asked={"build": 1}, sent=()) == Ask("Tabs or spaces?")
+    ended = next_step(build, asked(), {"build": 3}, 3, asked={"build": 3}, sent=())     # it cannot ask for ever
     assert ended.outcome == "needs-me" and "build" in ended.reason and "Tabs or spaces?" in ended.reason
     lead = workflows.LEAD
     assert (lead.capabilities, lead.may_change, lead.may_ask) == ("read", "nothing", False)   # it answers; it cannot ask
@@ -161,9 +161,11 @@ def test_asking_for_a_measurement_is_a_question_that_the_lead_is_not_asked():
     assert engine.asks_to_measure(MEASURE["envelope"]) and not engine.asks_to_measure(QUESTION["envelope"])
     assert engine.question_in(workflows.LEAD, MEASURE["envelope"]) is None          # the lead cannot ask either way
     measure = StepResult(False, "question", CheckResult(False, "Which version?", name="measure"))
-    assert next_step(build, measure, {"build": 1}, 3, asked={"build": 1}) == Ask("Which version?", measure=True)
-    assert next_step(build, asked(), {"build": 1}, 3, asked={"build": 1}) == Ask("Tabs or spaces?", measure=False)
-    ended = next_step(build, measure, {"build": 3}, 3, asked={"build": 3})
+    assert next_step(build, measure, {"build": 1}, 3, asked={"build": 1},
+                     sent=()) == Ask("Which version?", measure=True)
+    assert next_step(build, asked(), {"build": 1}, 3, asked={"build": 1},
+                     sent=()) == Ask("Tabs or spaces?", measure=False)
+    ended = next_step(build, measure, {"build": 3}, 3, asked={"build": 3}, sent=())
     assert ended.outcome == "needs-me"         # it cannot ask for ever
 
 
@@ -297,7 +299,7 @@ def test_a_finding_about_the_database_comes_back_as_a_measurement_not_a_comment(
 ])
 def test_only_a_steps_own_questions_end_it_as_still_asking(asked_so_far, attempts, ends):
     review = engine.get("review", workflows.STEPS)
-    then = next_step(review, asked("Which build?"), attempts, 3, asked=asked_so_far)
+    then = next_step(review, asked("Which build?"), attempts, 3, asked=asked_so_far, sent=())
     if not ends:
         assert then == Ask("Which build?")
     else:
