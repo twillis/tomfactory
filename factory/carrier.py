@@ -197,8 +197,10 @@ def _step(carried, step, state: Carrying) -> dict:
 def _engine_inputs(carried, run, step) -> dict:
     """What engine.next_step reads from the records, besides the step and its result."""
     store, run_id = carried.store, carried.run_id
+    new_work = _new_work_at(carried)
     return {
-        "attempts": {entry.name: records.attempts_counted(store, run_id, entry.name) for entry in carried.steps},
+        "attempts": {entry.name: records.attempts_counted(store, run_id, entry.name, after=new_work.get(entry.name, ""))
+                     for entry in carried.steps},
         "asked": {entry.name: records.questions_counted(store, run_id, entry.name) for entry in carried.steps},
         "limit": run.attempt_limit,
         "found": records.found(store, run_id),
@@ -207,6 +209,16 @@ def _engine_inputs(carried, run, step) -> dict:
         # with its failure, before next_step runs (driver.recorded), so it is the last entry `routed` gives
         "sent": [verdict for verdict, _ in records.routed(store, run_id, step.name)][:-1],
     }
+
+
+def _new_work_at(carried) -> dict[str, str]:
+    """When each step was last sent new work (`engine.new_work_routes`): its attempts are counted from then (the
+    operator's "b" to Q785, 2026-12-21)."""
+    at = {}
+    for sender, verdict, receiver in engine.new_work_routes(carried.steps):
+        sent = [when for said, when in records.routed(carried.store, carried.run_id, sender) if said == verdict]
+        at[receiver] = max([at.get(receiver, ""), *sent])
+    return at
 
 
 def _following(carried, run, step, result, envelope, then) -> str:

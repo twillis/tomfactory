@@ -4,6 +4,28 @@
 
 ### Added
 
+- **A break runs only the tests that judge it, and converge's send-back of unbuilt work is its own (FR-185, FR-059,
+  FR-105).** Before, each break in `try_breaks` ran every test file the run changed, so a 67-break run on a target
+  took 261 minutes, and a second round of 29 took 112 more. A break now runs alone with the red command the file
+  holding its own test and the files binding your bound scenarios; where it cannot tell which file holds the test
+  (a bare name, a sentence) or which files bind the scenarios, it runs every run test file, as before. One break fell
+  from 251 s to about 15 s on that target (measured 2026-12-21). Converge's send-back is a second change: before, its
+  `rework` route (`at_most=2`) counted every run of the build, so the build's own retries (a malformed reply, refused
+  checks) used up converge's send-back, and a run could end accepted with its work unbuilt. Now converge sends unbuilt
+  work back to the build once, and the build's attempts count afresh from that send-back; a build that then fails three
+  more times ends the run needs-me. For a codebase setting `rework_at_most` on converge, the number now counts converge's
+  send-backs: 2 used to mean one send-back, and now allows two.
+  - Where it lives: `checks.break_test_files`, `checks.scenario_glue` and `_file_holds` in `factory/checks.py`;
+    `Rework(..., new_work=True)`, `engine.new_work_routes` and `_taken` in `factory/engine.py`; `converge`'s route in
+    `factory/workflows.py`; `records.routed` and `attempts_counted(after=)` in `factory/records.py`; and
+    `carrier._engine_inputs`. The prompt `prompts/propose_breaks.md`; FR-185 and FR-059 in
+    `specs/001-near-loop-factory/spec.md`.
+  - To see it: `pytest tests/test_breaks.py tests/test_converge_send_back.py tests/test_trying_breaks_quickly.py`.
+  - Measured by the run's tests, after the build (test, attempt 2): `1534 passed, 67 skipped, 5 deselected, 2 warnings
+    in 437.86s (0:07:17)`. Coverage is not measured on this codebase.
+  - This run adds 205 lines of tests, within the codebase's budget of 300, and removes or rewrites 6; no test file is
+    deleted.
+
 - **A guard scenario of yours is given a break like any other (FR-185, FR-194).** The break proposer now asks for one
   break of each of your scenarios, even one the test writer named in `already_true` as a guard on existing behaviour,
   bypassing what it guards in the run's code. FR-194 no longer rejects a run whose guard scenarios check what they say

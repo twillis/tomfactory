@@ -78,7 +78,7 @@ The branch history of an accepted run therefore reads: tests, then the change, t
 | 5 | `analyze` | `reviewer` | analyze, checklist | nothing | `WAIT` | `revise_from="plan"`. Second approval: plan and tasks |
 | 6–10 | `baseline`, `write_tests`, `red`, `build`, `test` | as in the plain table | implement, for the two writers | as in the plain table | | |
 | 11–15 | `propose_breaks`, `try_breaks`, `check_survivors`, `architecture_review`, `document` | as in the plain table | — | | `document` leads to `converge` | |
-| 16 | `converge` | `reviewer` | converge | nothing | `retro` | routes: `rework` → `Rework("build", at_most=2, then="retro")` (FR-059), `weak_then` → `Rework("strengthen_tests", at_most=1, then="retro")` (FR-175), `untrue_doc` → `Rework("mend_docs", at_most=1, then=End("rejected"))` (FR-197) |
+| 16 | `converge` | `reviewer` | converge | nothing | `retro` | routes: `rework` → `Rework("build", at_most=1, then="retro", new_work=True)` (FR-059), `weak_then` → `Rework("strengthen_tests", at_most=1, then="retro")` (FR-175), `untrue_doc` → `Rework("mend_docs", at_most=1, then=End("rejected"))` (FR-197) |
 | 17 | `retro` | `facilitator` | — | docs | `finish` | advisory (FR-091) |
 | 18 | `finish` | — | — | nothing | `END_ACCEPTED` | |
 
@@ -88,7 +88,7 @@ A step with `routes` gives a verdict in its envelope. The check `verdict` is app
 
 | Route | What happens |
 |-------|--------------|
-| `Rework(step)` | That step runs again, told what was found. Bounded by the attempt limit. With `at_most`, once that step has run that many times the route goes on to `then`. With `once_per_test`, it is taken only for a report naming a test no earlier report in the run named (FR-150). |
+| `Rework(step)` | That step runs again, told what was found. Bounded by the attempt limit. With `at_most`, once that step has run that many times the route goes on to `then`; with `new_work`, `at_most` counts the route's own earlier send-backs instead, and its step's attempts are counted afresh from each (FR-059). With `once_per_test`, it is taken only for a report naming a test no earlier report in the run named (FR-150). |
 | `Replan(step)` | The driver sets the build aside, and the run returns to that step in the planning stage, told what was found. It reaches a wait again. Bounded by the attempt limit on that step. |
 | `End(outcome)` | The run ends. |
 
@@ -156,7 +156,7 @@ The three checks that run the test command (`baseline`, `tests_fail_first`, `tes
 
 ## What happens next
 
-`next_step(step, result, attempts, limit, found=None, reports=(), *, asked) -> Next` is the whole decision logic. `attempts` maps a step name to how many times it has run in this run. `asked` maps each step to its questions counted toward the limit (FR-183). It is a pure function.
+`next_step(step, result, attempts, limit, found=None, reports=(), *, asked, sent) -> Next` is the whole decision logic. `attempts` maps a step name to how many times it has run in this run, counted from the operator's latest send-back, or from a route sending new work to it. `sent` is the verdicts this step's earlier replies sent it on; a route sending new work counts its own (FR-059). `asked` maps each step to its questions counted toward the limit (FR-183). It is a pure function.
 
 Rules, in the order they are applied:
 

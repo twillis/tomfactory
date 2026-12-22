@@ -334,3 +334,8 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
 - **Pane states** (replaces his first "resize the width" wording; clarified the same day) — side panes normal, maximised or collapsed; the centre normal or maximised; rails with names; remembered; no dragging. (Answered by 20261220-131144-workbench-read-and-arrange: WB-33, WB-34.)
 - **File tree** — folders collapse; a large codebase's tree is overwhelming open in full. (Answered by 20261220-131144-workbench-read-and-arrange: `<details>` folders, a codebase's folded, WB-35.)
 - **Total cost first** — his words: "when viewing a run the first section should include total cost". (Answered by 20261220-131144-workbench-read-and-arrange: `run.cost_usd` in the story, shown first as `Cost` or `Cost so far`, WB-38.)
+
+## Closed by run 20261221-215342-quick-breaks
+
+- **Bug** — converge's rework route never ran: `Rework("build", at_most=2, then="retro")` counts every build attempt (`engine._taken` reads `attempts["build"]`), and the build had already run three times, so converge's verdict `rework` with real unbuilt work went straight to retro and the run ended accepted. (Answered by 20261221-215342-quick-breaks: `Rework(..., at_most=1, new_work=True)` counts converge's own send-backs, and the build's attempts count afresh from it, FR-059, FR-105.)
+- **Suggestion** — `try_breaks` runs every test file of the run for each break, to keep FR-194's credit: 67 breaks took 261 minutes, then 29 more took 112. (Answered by 20261221-215342-quick-breaks: a break runs its own test's file and the scenario glue, every run test file where either cannot be told, `checks.break_test_files`, FR-185.)
