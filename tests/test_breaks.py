@@ -287,7 +287,7 @@ def glue_of(tmp_path):
     """The scenario glue of a checkout whose run changed three test files, with features x and y hand-built, and the
     baseline's report having run `before`."""
     def run(files, before, settings):
-        target = commit_files(operations.init_target(tmp_path / "target"), {".gitignore": config.DEFAULT_GITIGNORE})
+        target = operations.init_target(tmp_path / "target")
         checkout = Workspace.create(target, tmp_path / "ws", "factory/1-glue", git(target, "rev-parse", "HEAD"))
         commit_files(checkout.path, {"features/x.feature": "Feature: X\n  Scenario: Doubles\n    Then it doubles\n",
                                      "features/y.feature": "Feature: Y\n  Scenario: Triples\n    Then it triples\n",

@@ -1,8 +1,8 @@
 # Task: break what each new test claims
 
 The tests pass. Would each test this run added fail if the behaviour it claims to prove were broken? Propose one
-break for each, and the factory tries them: it makes each break in turn, runs the run's test files, and puts the
-checkout back. Do not change any file and do not run anything; read the codebase in the current directory as you
+break for each, and the factory tries them: it makes each break in turn, runs the test's own file and the files binding the
+operator's scenarios (every run test file where it cannot tell which file holds the test), and puts the checkout back. Do not change any file and do not run anything; read the codebase in the current directory as you
 need to.
 
 ## The request

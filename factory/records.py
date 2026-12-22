@@ -227,11 +227,12 @@ def questions_counted(gw, run_id, name) -> int:
     return sum(1 for q in asked if q.asked_at >= since and q.answered_by not in ANSWERERS)
 
 
-def attempts_counted(gw, run_id, name) -> int:
+def attempts_counted(gw, run_id, name, after="") -> int:
     """How many of this step's runs count toward its attempt limit: its own failures and successes since the
-    operator last sent the work back, leaving out a run that asked a question the operator or the orchestrator
-    answered (FR-105, FR-140). A question the lead answered still counts, so a step that only ever asks still ends."""
-    since = sent_back_at(gw, run_id)
+    operator last sent the work back, or before `after`, when a route sending new work last sent it some (Q785),
+    leaving out a run that asked a question the operator or the orchestrator answered (FR-105, FR-140). A question
+    the lead answered still counts, so a step that only ever asks still ends."""
+    since = max(sent_back_at(gw, run_id), after)
     answered_from_outside = [q for q in gw.query("questions", {"run_id": run_id, "step": name})
                              if q.answered_by in ANSWERERS]
     starts = sorted(s.started_at for s in gw.query("steps", {"run_id": run_id}))
