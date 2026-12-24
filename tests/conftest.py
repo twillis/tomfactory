@@ -338,5 +338,11 @@ def names(store, run):
     return [s.name for s in store.query("steps", {"run_id": run.id})]
 
 
+@pytest.fixture
+def ctx():
+    """What a scenario's steps hand one another."""
+    return {}
+
+
 def record(store, run, name, attempt=-1):
     return [s for s in store.query("steps", {"run_id": run.id}) if s.name == name][attempt]

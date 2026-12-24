@@ -31,6 +31,7 @@ def plan(version, decision="agreed", comment=None):
     ("revised", "sent back"),
     ("stale", "replanned, as the codebase had moved on"),
     ("abandoned", "abandoned"),
+    ("superseded", "agreed, with notes taken into the next version"),     # agreed with notes taken (2026-12-24)
     ("put aside", "put aside"),  # a decision the workbench does not know is shown as the factory gave it
 ])
 def test_each_plan_version_says_how_it_was_settled_in_plain_words(start, factory, decision, settled):

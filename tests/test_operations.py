@@ -1,16 +1,19 @@
 """What the operator can do to a run (Story 1: request, plan, approve, revise, abandon)."""
 import dataclasses
-
+import pathlib
 import re
+import shlex
 
 import pytest
 
-from factory import driver, operations, records
+from factory import dialogue, driver, operations, records
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import drive_with, git, merged, PLAN, script, tree
+from tests.conftest import (drive_with, git, merged, PLAN, commit_files, planner_says, script, speaks, sprint_settings,
+                            tree)
 from tests.fake_agent import FakeAgent
-from tests.test_dialogue import HOW_LOUD, WHO, filled, one_question_waits, over_budget
+from tests.test_dialogue import HOW_LOUD, WHO, filled, one_question_waits, over_budget, start
+from tests.test_taking_a_plan_note import NOTES, TAKEN, noted
 from tests.test_questions import LEAD_UNSURE, QUESTION
 
 
@@ -324,9 +327,9 @@ def _a_question_waits(target):
     return planned(target, None, script=[QUESTION, LEAD_UNSURE])[0]
 
 
-def _paused_at_its_budget(target):
+def _paused_at_its_budget(target, **kw):
     """A dialogue run whose asker said no to spending more: paused, nothing waiting in a batch."""
-    run, _, budget = over_budget(target)
+    run, _, budget = over_budget(target, **kw)
     operations.answer(run.id, filled(run.id, {WHO: "a", HOW_LOUD: "b", budget.question: "no"}))
     return run
 
@@ -413,6 +416,82 @@ def test_an_answer_to_an_ended_run_resume_would_refuse_is_refused_before_anythin
     asked = open_store(home).query("questions", {"run_id": run.id})
     assert asked and all(q.answer is None for q in asked)        # the question or batch still waits
     assert launched == []
+
+
+# ---- taking a plan's notes when agreeing (2026-12-24) ----
+
+def _versions(home, run):
+    return [(p.version, p.decision) for p in open_store(home).query("plans", {"run_id": run.id})]
+
+
+@pytest.mark.fr("FR-130")
+@pytest.mark.parametrize("notes, take, refused", [(NOTES, [0], "notes numbered 1 to 3; there is no note 0"),
+    (NOTES, [4], "there is no note 4"), (NOTES, [-1], "there is no note -1"), ((), [1], "has no notes to take")])
+def test_taking_a_note_the_plan_does_not_have_is_refused_with_nothing_recorded(home, target, fake_notify, notes,
+                                                                               take, refused):
+    run = noted(commit_files(target, sprint_settings()), notes)[0]
+    with pytest.raises(Refused, match=refused):
+        operations.agree(run.id, take=take)
+    assert _versions(home, run) == [(1, "pending")]
+
+
+@pytest.mark.fr("FR-130")
+@pytest.mark.parametrize("take, versions", [([2, 2], [(1, "superseded"), (2, "agreed")]), ([], [(1, "agreed")])],
+                         ids=["a note named twice is taken once", "none taken: no new version, as before"])
+def test_each_note_shows_once_whether_taken_or_not(home, target, fake_notify, take, versions):
+    run = noted(commit_files(target, sprint_settings()))[0]
+    operations.agree(run.id, take=take) if take else operations.agree(run.id)
+    assert operations.plan(run.id).text.count(NOTES[1]) == 1 and _versions(home, run) == versions
+
+
+@pytest.mark.fr("FR-124")
+def test_a_paused_dialogues_draft_shows_each_note_once_and_is_agreed_with_it_taken(home, target, fake_notify):
+    drafting = planner_says(questions=[HOW_LOUD], cost=0.6)
+    drafting["envelope"].update(plan="Add hello.py, quietly.", estimate="ten minutes, $3")
+    run = _paused_at_its_budget(target, planner=drafting, architect=speaks(blocking=(), notes=[NOTES[0]]))
+    store = open_store(home)
+    assert dialogue.so_far(store, store.get("runs", run.id)).count("Note 1, ") == 1
+    operations.agree(run.id, take=[1])
+    [agreed] = store.query("plans", {"run_id": run.id})
+    assert agreed.decision == "agreed" and f"Note 1, the architect: {NOTES[0]}" in agreed.text.split(TAKEN, 1)[1]
+
+
+# ---- the run-kind question's answer (the operator's b to Q856, 2026-12-24) ----
+
+def _kind_asked(target):
+    said = [speaks(no_behaviour_change="yes"), planner_says(), speaks(blocking=()), speaks(blocking=())]
+    return start(commit_files(target, sprint_settings()), said, request="Rename greet; it changes no behaviour")[0]
+
+
+@pytest.mark.fr("FR-066")
+@pytest.mark.parametrize("said, by, needs_me, kind", [("a", "operator", False, "tidy-code"),
+    ("b", "operator", False, "tidy-tests"), ("a", "orchestrator", False, "tidy-code"),
+    ("a", "operator", True, "tidy-code")])      # the last ended needs-me while its batch waited: never reopened
+def test_a_tidy_answer_to_the_run_kind_ends_the_run_saying_how_to_request_it(home, target, fake_notify, monkeypatch,
+                                                                             said, by, needs_me, kind):
+    run = _kind_asked(target)
+    if needs_me:
+        driver.end_run(open_store(home), run.id, "needs-me", "interrupted")
+    launched = _launches_recorded(monkeypatch)
+    operations.answer(run.id, said, by=by)
+    store = open_store(home)
+    now = store.get("runs", run.id)
+    again = f"factory request --kind {kind} --target {shlex.quote(now.target)} {shlex.quote(now.request)}"
+    assert (now.state, now.outcome, launched) == ("ended", "rejected", [])
+    assert now.reason.startswith(f"send it again as a {kind}, as the {by} answered") and again in now.reason
+    assert not pathlib.Path(run.workspace).exists()
+    assert not [e for e in records.events_after(store, run.id) if e.summary.startswith("resumed at")]
+
+
+@pytest.mark.fr("FR-066")
+def test_a_change_after_all_plans_on_and_an_unreadable_kind_is_refused(home, target, fake_notify, monkeypatch):
+    run = _kind_asked(target)
+    launched = _launches_recorded(monkeypatch)
+    with pytest.raises(Refused, match="a, b or c"):
+        operations.answer(run.id, "maybe")
+    assert operations.questions(run.id).questions[0].answer is None and launched == []
+    operations.answer(run.id, "c")
+    assert launched == ["dialogue_analyst"] and open_store(home).get("runs", run.id).outcome is None
 
 
 @pytest.mark.fr("FR-093")
