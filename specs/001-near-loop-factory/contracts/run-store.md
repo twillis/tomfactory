@@ -56,7 +56,9 @@ CREATE TABLE plans (
     conflicts         JSON TEXT NOT NULL,
     comment           TEXT,
     decision          TEXT    NOT NULL CHECK (decision IN ('pending','agreed','approved','revised','abandoned',
-                                                       'stale')),   -- version 6: a dialogue's plan (FR-122, FR-125)
+                                                       'stale','superseded')),   -- version 6: a dialogue's plan
+                                                       -- (FR-122, FR-125); version 10: superseded, agreed with
+                                                       -- notes taken into the next version
     created_at        TEXT    NOT NULL,
     PRIMARY KEY (run_id, version)
 );
@@ -178,6 +180,7 @@ A live view runs it every second or so with the last id it saw. A history view r
 | `commit` | The factory committed to the run's branch | the driver |
 | `question`, `answer` | A step asked a question; the lead or the operator answered it | `records.ask`, `records.answer` |
 | `approved`, `set_aside` | The operator approved at a wait (the payload carries the commit); a build was set aside on a side branch | `operations.approve`, the driver |
+| `left` | A step's findings were left for the merge, its tries used; an accepted end names the step | `records.leave`, from the carrier |
 | `notify` | A notification was sent, or failed to send | the end-of-run and wait routines |
 | `error` | Something went wrong in the factory itself | the driver |
 

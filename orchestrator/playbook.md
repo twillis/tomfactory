@@ -139,8 +139,10 @@ A dialogue run waits for one of three things, and `factory status` or the end of
 **Blocking and notes.** The architect and the plan check give their points in two lists. Only a blocking point (it
 would make the build fail or get stuck, or contradicts a ruling, an answer or the ask) holds the dialogue open; a
 note is the planner's to take or decline, and never holds alignment. A proposed plan may carry "Notes raised on
-this plan, not taken into it": read them, and bring the operator only one that is really blocking, as a reply. Do
-not ask for another round to polish; a good plan agreed today beats a perfect one in round twelve.
+this plan, not taken into it", each numbered: read them, and bring the operator the ones worth taking. A note taken
+goes in with `factory agree --take <number>`, with no round; only a note that changes the plan's design needs a
+reply (`factory revise`). Do not ask for another round to polish; a good plan agreed today beats a perfect one in
+round twelve.
 
 **A ruling mid-dialogue.** When the operator rules on something, or you learn a fact the agents need, while the run
 plans: `factory note <run> "<their words>"` (`--by` to say who, when it is not the operator). Every agent reads it
