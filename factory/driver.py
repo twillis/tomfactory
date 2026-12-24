@@ -107,8 +107,12 @@ def recorded(doing, asked, head, dirty_before):
     records.finish_step(store, doing.record.id, produced(reply, done), [asdict(outcome) for outcome in done],
                         result.passed, result.failure, reply.tokens if reply else None,
                         reply.cost_estimate if reply else None)
-    doing.emit("step_end", f"{step.name}: {'passed' if result.passed else result.failure}",
-               {"passed": result.passed, "failure": result.failure})
+    envelope = reply.envelope if reply is not None and isinstance(reply.envelope, dict) else {}
+    account = envelope.get("summary")
+    ended = {"passed": result.passed, "failure": result.failure}
+    if result.passed and isinstance(account, str) and account.strip():
+        ended[ACCOUNT] = account     # what the step said it did, shown with it while the run goes on (2026-12-24)
+    doing.emit("step_end", f"{step.name}: {'passed' if result.passed else result.failure}", ended)
 
 
 def set_up_before_planning(doing) -> None:
@@ -217,6 +221,7 @@ def merge_questions(store, run, checkout, settings, adapter, personas_dir, promp
 
 
 STARTED_FROM = "dirty_before"   # step_start's key: the files as they stood when the step's row began (FR-108)
+ACCOUNT = "account"             # step_end's key: what a passed step said it did, its reply's summary (2026-12-24)
 GENERATED = "generated"         # the event the codebase's generator's run is recorded as (FR-171)
 GENERATOR_LEFT = "left"         # GENERATED's key: each file as the generator left it, None where clean (FR-171)
 

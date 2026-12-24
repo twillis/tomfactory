@@ -6,6 +6,13 @@ stands.
 
 Make sure the changelog holds one entry for this change, where the documentation paths hold one.
 
+### Searching
+
+Leave the history out of your searches from the first one: the run records under `docs/runs/`, the retros under
+`docs/retros/`, and the backlog's closed entries, `{{backlog_done_file}}`. They name everything, so a search over them
+comes back too large to use. The changelog's earlier entries are history too, and a search cannot skip part of a
+file: read only the top of the changelog, where this change's entry goes, and do not search it.
+
 ### What the factory measured
 
 {{measured}}

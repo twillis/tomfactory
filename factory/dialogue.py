@@ -12,10 +12,16 @@ from typing import NamedTuple
 from factory import records, engine
 
 BUDGET, POINTS = "budget", "points"         # the factory's own questions in a batch (FR-124, FR-120)
+KIND = "run_kind"                           # and the run-kind question (the operator's b to Q855, 2026-12-24)
+KIND_QUESTION = ("This request was sent as a change, which starts from a test that fails first, but the analyst reads"
+                 " it as changing no behaviour. Which should it be? a) a tidy of the code (the tests held still)"
+                 " b) a tidy of the tests (the code held still) c) a change after all")
 SIMILAR = 5                                 # how many earlier runs the estimate is shown beside (FR-123)
 ROLES = {"reviewer": "the plan check"}      # a speaker is named by its persona, but the reviewer by its part here
 FATES = {"pending": "proposed for agreement", "agreed": "agreed by the asker", "approved": "agreed, and approved",
-         "abandoned": "abandoned"}
+         "abandoned": "abandoned", "superseded": "agreed with notes taken into the next version"}
+TAKEN = "## Notes taken into the plan, when it was agreed"
+NOT_TAKEN = "## Notes raised on this plan, not taken into it"
 MARK = re.compile(r"^\[Q(\d+)\]")
 ANSWER = re.compile(r"^answer(?: \(([^)]*)\))?:")     # `answer:`, or `answer (orchestrator):` to say who gave it
 
@@ -42,22 +48,25 @@ def batch(store, run_id) -> list:
 
 def close_round(store, run, steps, settings) -> engine.Run | engine.Wait:
     """Record the round that has just ended: every speaker's questions and measurements as one batch each, the
-    factory's own questions where the agents are stuck or the budget is spent, and the plan proposed aligned. Then
-    say where the run goes: round again at once, or wait for the asker (FR-120, FR-122, FR-124)."""
+    factory's own questions where the agents are stuck, the budget is spent, or a change run's kind is in doubt
+    (the run-kind question, asked once a run before any plan: the operator's b to Q855, 2026-12-24), and the plan
+    proposed aligned. Then say where the run goes: round again at once, or wait for the asker (FR-120, FR-122,
+    FR-124)."""
     speakers = [entry for entry in steps if entry.dialogue]
     done = store.query("steps", {"run_id": run.id})
     said = {entry.name: next(s for s in reversed(done) if s.name == entry.name and s.passed) for entry in speakers}
     closed = rounds(store, run.id)
     number, in_a_row = len(closed) + 1, _points_in_a_row(closed)
-    outcome = engine.round_outcome([s.produced for s in said.values()], in_a_row, run.attempt_limit)
+    batches = [s.produced for s in said.values()]
+    kind_asked_before = bool(store.query("questions", {"run_id": run.id, "step": KIND}))
+    asking = engine.kind_in_doubt(run.run_kind, batches, kind_asked_before)
+    outcome = engine.round_outcome(batches, in_a_row, run.attempt_limit, asking_kind=asking)
     spent = allowances(store, run.id, said)[-1]
     over = outcome != "aligned" and engine.dialogue_over_budget(spent, settings.dialogue_budget_dollars)
     with store.transaction():
-        for name, record in said.items():
-            for text in record.produced.get("questions") or []:
-                records.ask(store, run.id, name, record.persona, text, number)
-            for text in record.produced.get("measure") or []:
-                records.ask(store, run.id, name, record.persona, text, number, measure=True)
+        _record_asked(store, run, said, number)
+        if asking:
+            records.ask(store, run.id, KIND, "factory", KIND_QUESTION, number)
         if outcome == "stuck":
             points = [f"{role(r.persona)}: {p}" for r in said.values() for p in r.produced.get("blocking") or []]
             records.ask(store, run.id, POINTS, "factory", f"The agents have raised blocking points for {in_a_row + 1}"
@@ -70,13 +79,63 @@ def close_round(store, run, steps, settings) -> engine.Run | engine.Wait:
         version = None
         if outcome == "aligned":
             proposed = next(r.produced for r in said.values() if "aligned" in r.produced)
-            notes = [f"{role(r.persona)}: {n}" for r in said.values() for n in r.produced.get("notes") or []]
-            version = records.add_plan(store, run.id, proposal(store, run, proposed, notes),
+            version = records.add_plan(store, run.id, proposal(store, run, proposed, _notes_of(said.values())),
                                        proposed.get("ideals_addressed") or [], proposed.get("conflicts") or []).version
         records.event(store, run.id, "round", f"round {number}: {outcome}",
                       {"round": number, "outcome": outcome, "said": {n: r.id for n, r in said.items()},
                        "plan": version})
     return engine.Wait() if over else engine.after_round(outcome, speakers[0].name)
+
+
+def _record_asked(store, run, said, number) -> None:
+    """Put each speaker's questions and measurements on record, with the round they were asked in (FR-120)."""
+    for name, record in said.items():
+        for text in record.produced.get("questions") or []:
+            records.ask(store, run.id, name, record.persona, text, number)
+        for text in record.produced.get("measure") or []:
+            records.ask(store, run.id, name, record.persona, text, number, measure=True)
+
+
+def _notes_of(said) -> list[str]:
+    """A round's notes, from its speakers' records in speaking order, each named by who raised it: the one home of
+    a round's notes and their order, so note n is the same note wherever it is shown (FR-130)."""
+    return [f"{role(record.persona)}: {note}" for record in said
+            if isinstance(record.produced, dict) for note in record.produced.get("notes") or []]
+
+
+def _numbered(number, note) -> str:
+    """How a note is named by its number, in the plan and in a paused dialogue's transcript alike (2026-12-24)."""
+    return f"Note {number}, {note}"
+
+
+def _round_of(store, run_id, version=None):
+    """The closed round that wrote plan `version`; with none, the round whose planner wrote the latest draft, for a
+    dialogue paused at its budget. None where there is no such round."""
+    closed = rounds(store, run_id)
+    if version is not None:
+        return next((each for each in closed if each.payload.get("plan") == version), None)
+    written = _drafts(store, run_id)
+    if not written:
+        return None
+    return next((each for each in reversed(closed) if written[-1].id in each.payload["said"].values()), None)
+
+
+def round_notes(store, run_id, version=None) -> list[str]:
+    """The notes raised in the round that wrote plan `version` (or, with none, the latest draft), in the order they
+    are numbered: note n is item n-1. Tied to the plan the asker read, never to the last round (2026-12-24)."""
+    return _notes_of(_said_in(store, _round_of(store, run_id, version)))
+
+
+def proposed_in(store, run_id, version) -> dict | None:
+    """The planner's reply that wrote plan `version`, to render that version again with notes taken (2026-12-24)."""
+    said = _said_in(store, _round_of(store, run_id, version))
+    return next((record.produced for record in said
+                 if isinstance(record.produced, dict) and "aligned" in record.produced), None)
+
+
+def _said_in(store, closed) -> list:
+    """The records of what each speaker said in a closed round, in speaking order; none for no round."""
+    return [store.get("steps", record_id) for record_id in closed.payload["said"].values()] if closed else []
 
 
 def _points_in_a_row(closed) -> int:
@@ -104,20 +163,35 @@ def allowances(store, run_id, speakers=()) -> list[float]:
     return [round(cost, 2) for cost in costs]
 
 
-def proposal(store, run, said, notes=()) -> str:
+def proposal(store, run, said, notes=(), taken=()) -> str:
     """The plan the asker is asked to agree to: the planner's plan and estimate, beside similar past runs (FR-123),
-    the points it declined, each with its reason, and the notes raised on it that held nothing open (FR-130)."""
+    the points it declined, each with its reason, and the notes raised on it that held nothing open (FR-130), each
+    named by its number. Notes `taken` (their numbers, from 1) when the asker agreed sit in their own section
+    directly after the plan's text, so the test writer and the builder read them as part of the plan; the others
+    stay under the notes not taken, with their own numbers (2026-12-24). The estimate is the planner reply's alone;
+    the similar runs beside it are the factory's records as they are when this is rendered, so a version agreed
+    later may list a run accepted since the asker read the one before."""
     similar = similar_runs(store, run)
+    numbered = list(enumerate(notes, 1))
+    kept_in = [(number, note) for number, note in numbered if number in taken]
+    left = [(number, note) for number, note in numbered if number not in taken]
     estimate = said.get("estimate", "").strip() or "The planner gave none: it had not yet proposed aligned."
-    text = (said["plan"].strip() + "\n\n## The estimate\n\n" + estimate + "\n\nBeside it, from the"
-            f" factory's own records, the last {SIMILAR} runs of this kind on this codebase that were accepted:\n\n"
-            + "\n".join(f"- {line}" for line in similar or ["none yet"]))
+    text = said["plan"].strip()
+    if kept_in:
+        text += f"\n\n{TAKEN}\n\n" + _listed(kept_in)
+    text += ("\n\n## The estimate\n\n" + estimate + "\n\nBeside it, from the"
+             f" factory's own records, the last {SIMILAR} runs of this kind on this codebase that were accepted:\n\n"
+             + "\n".join(f"- {line}" for line in similar or ["none yet"]))
     if said.get("declined"):
         text += "\n\n## Declined by the planner, with its reason\n\n" + "\n".join(f"- {d}" for d in said["declined"])
-    if notes:
-        text += ("\n\n## Notes raised on this plan, not taken into it\n\nNotes never hold the dialogue open; the plan"
-                 " above is what is built. Reply with any you want taken.\n\n" + "\n".join(f"- {n}" for n in notes))
+    if left:
+        text += (f"\n\n{NOT_TAKEN}\n\nNotes never hold the dialogue open; the plan above is what is built. Take any"
+                 " into the plan by its number when you agree: factory agree --take <number>.\n\n" + _listed(left))
     return text
+
+
+def _listed(numbered) -> str:
+    return "\n".join(f"- {_numbered(number, note)}" for number, note in numbered)
 
 
 def similar_runs(store, run) -> list[str]:
@@ -139,17 +213,26 @@ def paused(store, run_id) -> bool:
 
 def latest_draft(store, run_id) -> dict | None:
     """The planner's latest reply in the dialogue that holds a plan, to agree to at a pause."""
-    said = [s.produced for s in store.query("steps", {"run_id": run_id}) if s.passed and isinstance(s.produced, dict)
+    written = _drafts(store, run_id)
+    return written[-1].produced if written else None
+
+
+def _drafts(store, run_id) -> list:
+    """The planner's passed replies in the dialogue that hold a plan, oldest first."""
+    return [s for s in store.query("steps", {"run_id": run_id}) if s.passed and isinstance(s.produced, dict)
             and "aligned" in s.produced and str(s.produced.get("plan")).strip()]
-    return said[-1] if said else None
 
 
 def so_far(store, run) -> str:
-    """What a paused dialogue has: every round so far, and the planner's latest draft."""
+    """What a paused dialogue has: every round so far, the notes of the draft's round numbered as `factory agree
+    --take` names them, and the planner's latest draft."""
     draft_text = draft(store, run.id) or "The planner has written no plan yet."
+    drafted_in = _round_of(store, run.id)
+    numbered = drafted_in.payload["round"] if drafted_in else None
     return (f"# Run {run.id}: the dialogue is paused at its budget. Nothing is lost; what it has so far is below.\n"
-            f"# Say yes to spend more (factory answer yes), agree to the draft (factory agree), or abandon it.\n\n"
-            f"{transcript(store, run)}\n\n## The planner's latest draft\n\n{draft_text}\n")
+            f"# Say yes to spend more (factory answer yes), agree to the draft (factory agree, with --take <number>"
+            f" for each note to take into it), or abandon it.\n\n"
+            f"{transcript(store, run, numbered)}\n\n## The planner's latest draft\n\n{draft_text}\n")
 
 
 # ---- what a waiting dialogue waits for (FR-128) ----
@@ -177,7 +260,8 @@ def waiting(store, run) -> dict | None:
         return {"for": "agreement", "round": number, "version": plan.version,
                 "short": f"agreement: plan {plan.version}",
                 "says": f"your agreement to plan version {plan.version}, proposed in round {number}",
-                "next": "factory plan, then factory agree, or reply with factory revise \"...\""}
+                "next": "factory plan, then factory agree (factory agree --take <number> takes a note into it),"
+                        " or reply with factory revise \"...\""}
     if plan and plan.decision == "agreed":
         return {"for": "approval", "round": number, "version": plan.version, "short": f"approval: plan {plan.version}",
                 "says": f"approval of plan version {plan.version}, which you agreed", "next": "factory approve"}
@@ -298,14 +382,14 @@ def round_now(store, run_id) -> str:
 
 def draft(store, run_id) -> str:
     """The latest plan the planner wrote in the dialogue, in this round or an earlier one."""
-    written = [s.produced["plan"] for s in store.query("steps", {"run_id": run_id}) if s.passed
-               and isinstance(s.produced, dict) and "aligned" in s.produced and str(s.produced.get("plan")).strip()]
-    return written[-1] if written else ""
+    written = _drafts(store, run_id)
+    return written[-1].produced["plan"] if written else ""
 
 
-def transcript(store, run) -> str:
+def transcript(store, run, numbered=None) -> str:
     """Every round so far: what each speaker asked and was answered, the points it raised, the plan proposed and
-    what the asker did with it; and each re-check of an approved plan against a codebase that had moved."""
+    what the asker did with it; and each re-check of an approved plan against a codebase that had moved. In round
+    `numbered`, each note is named by its number, as `factory agree --take` names it (2026-12-24)."""
     asked = store.query("questions", {"run_id": run.id})
     plans = {p.version: p for p in store.query("plans", {"run_id": run.id})}
     into, why = merged_into(store, run.id), rulings_checked(store, run.id)
@@ -319,17 +403,12 @@ def transcript(store, run) -> str:
     for closed in rounds(store, run.id):
         number = closed.payload["round"]
         lines += [f"### Round {number}", ""]
+        noted = 0           # the notes written so far in this round
         for name, record_id in closed.payload["said"].items():
             record = store.get("steps", record_id)
-            said = record.produced
-            heading = role(record.persona).capitalize()
-            if "aligned" in said:
-                heading += f" (aligned: {said['aligned']}; how much dialogue this needs: {said['how_much']})"
-            items = [_asked(q, into, why) for q in asked if q.round == number and q.step == name]
-            items += [f"- Blocking: {point}" for point in said.get("blocking") or []]
-            items += [f"- A note for the planner: {note}" for note in said.get("notes") or []]
-            items += [f"- Declined, with its reason: {item}" for item in said.get("declined") or []]
-            lines += [f"{heading}:", "", *(items or ["- nothing to raise"]), ""]
+            asked_here = [_asked(q, into, why) for q in asked if q.round == number and q.step == name]
+            lines += _spoke(record, asked_here, noted + 1, numbered=number == numbered)
+            noted += len(_notes_of([record]))
         own = [_asked(q, into) for q in asked if q.round == number and q.asked_by == "factory"]
         lines += ["The factory:", "", *own, ""] if own else []
         if closed.payload.get("plan"):
@@ -343,6 +422,22 @@ def transcript(store, run) -> str:
             lines += [f"Re-checked against the codebase at {moved.payload['to'][:10]}, which had moved: "
                       f"{s.produced.get('verdict')}; found: {found}.", ""]
     return "\n".join(lines).strip()
+
+
+def _spoke(record, asked, first, numbered=False) -> list[str]:
+    """What one speaker said in a round, as the transcript writes it: what it asked, and the points, notes and
+    declines it gave. `numbered`, its notes are named by their numbers in the round, from `first`."""
+    said = record.produced
+    heading = role(record.persona).capitalize()
+    if "aligned" in said:
+        heading += f" (aligned: {said['aligned']}; how much dialogue this needs: {said['how_much']})"
+    items = [*asked, *[f"- Blocking: {point}" for point in said.get("blocking") or []]]
+    if numbered:
+        items += [f"- {_numbered(number, note)}" for number, note in enumerate(_notes_of([record]), first)]
+    else:
+        items += [f"- A note for the planner: {note}" for note in said.get("notes") or []]
+    items += [f"- Declined, with its reason: {item}" for item in said.get("declined") or []]
+    return [f"{heading}:", "", *(items or ["- nothing to raise"]), ""]
 
 
 def _asked(q, into=None, why=None) -> str:

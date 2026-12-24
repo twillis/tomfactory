@@ -124,11 +124,12 @@ def start_queued(gw, run_id, commit):
     return run
 
 
-def set_aside(gw, run_id):
-    """A run that ended needing the operator, abandoned so the queue can go on (FR-161): rejected, its reason kept."""
+def set_aside(gw, run_id, reason=None):
+    """A run that ended needing the operator, set aside so the queue can go on (FR-161): rejected. With a `reason`,
+    that is why; with none, it was abandoned, and the reason it ended with is kept."""
     with gw.transaction():
         run = gw.get("runs", run_id)
-        reason = f"abandoned after it ended needing you: {run.reason}"
+        reason = reason or f"abandoned after it ended needing you: {run.reason}"
         run = gw.update("runs", {"id": run_id}, {"outcome": "rejected", "reason": reason})[0]
         event(gw, run_id, "set_aside", reason, {"outcome": "rejected"})
     return run
@@ -344,6 +345,18 @@ def events_since(gw, run_id, kind, since_kind):
     marks = gw.query("events", {"run_id": run_id, "kind": since_kind})
     after_last_mark = [gt("id", marks[-1].id)] if marks else []
     return gw.query("events", [{"run_id": run_id, "kind": kind}, *after_last_mark])
+
+
+def leave(gw, run_id, step):
+    """Record that a step's findings were left for the merge, its tries used (engine.Run.left, 2026-12-24)."""
+    return event(gw, run_id, "left", f"{step}'s findings left for the merge, its tries used", {"step": step})
+
+
+def left_for_merge(gw, run_id) -> list[str]:
+    """Each step whose findings were left for the merge since the run's plan was last approved, oldest first, each
+    once. A build set aside by a Replan is approved again, so what it left is not counted."""
+    left = [e.payload["step"] for e in events_since(gw, run_id, "left", "approved")]
+    return list(dict.fromkeys(left))
 
 
 # ---- questions ----

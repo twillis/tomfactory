@@ -208,6 +208,7 @@ def _engine_inputs(carried, run, step) -> dict:
         # `sent` is read only when this reply's verdict route is followed; the driver has then recorded this reply,
         # with its failure, before next_step runs (driver.recorded), so it is the last entry `routed` gives
         "sent": [verdict for verdict, _ in records.routed(store, run_id, step.name)][:-1],
+        "left": records.left_for_merge(store, run_id),
     }
 
 
@@ -245,6 +246,8 @@ def _following(carried, run, step, result, envelope, then) -> str:
     if isinstance(then, Ask):
         # No move: the question just put on record at this step is the record of this move, and _next_node reads it.
         return workflows.LEAD.name
+    if isinstance(then, engine.Run) and then.left:      # the engine's decision, recorded: never re-derived here
+        records.leave(store, run_id, then.left)
     records.move(store, run_id, current_step=then.step)
     return then.step
 

@@ -129,7 +129,9 @@ A dialogue run waits for one of three things, and `factory status` or the end of
 - **Agreement.** Read the proposed plan (`factory plan`) and its estimate beside the similar runs. Summarise it for
   the operator as at the approval (below): what it builds, what it will cost against the runs beside it, the points
   the planner declined. The operator agrees (`factory agree`) or replies; a reply goes in with
-  `factory revise "<their words>"`, and begins another round. Agreement is the operator's, like approval.
+  `factory revise "<their words>"`, and begins another round. A note raised on the plan that the operator wants taken
+  is taken with `factory agree --take <number>` (once per note, by the number the plan shows), not by a reply: no
+  round runs. Agreement is the operator's, like approval.
 - **Approval.** Agreement is not approval. An agreed plan may wait, for timing, as long as the operator likes; while
   it waits no other run starts. Approve only on the operator's word. If main moved meanwhile, the approval re-checks
   the plan against it first, and a stale plan comes back to the dialogue.
