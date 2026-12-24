@@ -199,7 +199,9 @@ third different defect in one run's tests is for you to look at. A codebase can 
 
 No step runs more than three times in one run (you can change the number per request). What counts is the
 step's own work: a run that asked a question you answered does not count, and sending a plan back gives
-the planner its attempts again, and converge sending unbuilt work back gives the build its attempts again (it sends back once). A step that asks ends once it has asked three questions, counted the same
+the planner its attempts again, and converge sending unbuilt work back gives the build its attempts again (it sends
+back once). Converge sending a weak Then step to `strengthen_tests` has its own once in the same way, whatever
+break-hunting used. A step that asks ends once it has asked three questions, counted the same
 way: one the lead answered still counts, so a step that only asks still ends, and its rejections do not count
 toward this (FR-183). When a step has used its attempts or its questions, the run ends as **needs-me** and tells
 you what failed; a question still waiting is named, and `factory answer` carries the run on from it (FR-180).

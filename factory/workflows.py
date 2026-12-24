@@ -182,8 +182,9 @@ SPEC_KIT_STEPS: list[Step] = [
     Step("converge", "agent", persona="reviewer", on_pass="retro", on_fail=Rework("converge"),
          speckit=("converge",), model="standard", ideals_stop=False,
          routes={"rework": Rework("build", at_most=1, then="retro", new_work=True),   # found again: left for the review
-                 # a Then step's glue asserts less than its sentence (FR-175): the tests are strengthened, once
-                 "weak_then": Rework("strengthen_tests", at_most=1, then="retro"),
+                 # a Then step's glue asserts less than its sentence (FR-175): the tests are strengthened, once,
+                 # counted as this route's own send-backs, so break-hunting's strengthening never uses it up
+                 "weak_then": Rework("strengthen_tests", at_most=1, then="retro", new_work=True),
                  UNTRUE_DOC: Rework("mend_docs", at_most=1, then=_DOCS_STILL_UNTRUE)},
          inputs=("request", "plan", "constitution", "ideals", "diff", "test_output", "breaks_found", "red_output",
                  "planning_answers", "hand_built", "docs_paths"),
