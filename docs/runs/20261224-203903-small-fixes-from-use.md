@@ -1,6 +1,6 @@
-# Run 289
+# Run 289: accepted
 
-*A change run, started 2026-12-24 20:39 UTC.*
+*A change run, started 2026-12-24 20:39 UTC, took 154m 56s, an estimated $30.97 of agent time.*
 
 ## The request
 
@@ -192,6 +192,8 @@ The plan check:
 - A note for the planner: The agreed event's payload, {version, took}, would be easier to find tested beside the agree it comes from (test_taking_a_plan_note.py scenario 2) than as a separate case in test_operations.py; either works.
 
 The planner proposed plan version 2; it was agreed, and approved.
+
+Re-checked against the codebase at 3e8fa70c8e, which had moved: accept; found: nothing.
 
 ## The approved plan (version 2)
 
@@ -633,3 +635,558 @@ Notes never hold the dialogue open; the plan above is what is built. Reply with 
 - Constitution S2: the analyst's fuzzy reading reaches the run only through a declared reply field that the engine's discrete kind_in_doubt rule reads.
 - Constitution S8: every new behaviour has a test marked new that must fail first, and the hand-built parts are pinned by tests marked guard.
 - Constitution S9: these each have one home, with no repeated code: note numbering (_numbered, _notes_of, _round_of), ending a run that built nothing (_end_unbuilt) and the history to leave out of searches (true_docs.md).
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| merge_questions | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| dialogue_analyst | 4 | passed |
+| dialogue_planner | 4 | passed |
+| dialogue_architect | 4 | passed |
+| dialogue_check | 4 | passed |
+| dialogue_analyst | 5 | passed |
+| dialogue_planner | 5 | passed |
+| dialogue_architect | 5 | passed |
+| dialogue_check | 5 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | malformed |
+| document | 2 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- All four fixes are built as the request and the approved plan ask, including the operator's five notes and section A's hand-built engine, workflows, known_good and prompt lines, which are on main.
+- Every Then step of the four scenario files was checked against its glue, and each asserts what its sentence says. For example, the taken note is checked between the 'Notes taken into the plan' heading and the not-taken heading in both the write_tests and build prompts (note 2), and the run-kind question is checked to be the factory's own, offering a, b and c, with no plan recorded.
+- Every test case in section C is present, with the guards that pass before the build; 21 of 21 breaks were caught, and the suite passes (1588 passed).
+- For the orchestrator at merge: orchestrator/playbook.md:141-142 still says to bring the operator a note that is really blocking 'as a reply'. Line 131 now says a note the operator wants taken goes in with factory agree --take <number>, so the older passage could say the same. It is outside the documenter's paths, and the documenter's docs (the manual and the changelog) say nothing untrue.
+- Four notes the plan left 'not taken' were applied anyway; each is named in details and agrees with the plan's own tests.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- Not-taken note applied anyway (the architect's): the reason for ending on a tidy answer says 'as the {by} answered', with the article written where the reason is built, so the code and the tests agree.
+- Not-taken note applied anyway (the plan check's): _end_unbuilt's docstring says the checkout is removed first, so no run record is committed for a run that built nothing.
+- Not-taken note applied anyway (the plan check's): so_far's numbered note lines keep the speaker's name through _notes_of, so 'Note 2, the plan check: …' reads the same in the paused transcript and in the plan.
+- Not-taken note applied anyway (the plan check's): the agreed event's payload {version: 2, took: [2]} is tested in scenario 2's glue in tests/test_taking_a_plan_note.py, not as a separate case in tests/test_operations.py.
+- The build added helpers the plan did not name: dialogue.proposed_in and _said_in (to render the version read again), _record_asked and _spoke (pulled out of close_round and transcript), and operations._batch_answers, _kind_chosen and _send_again (pulled out of _answer_batch).
+- _end_unbuilt sets aside any run that has already ended, not only one that ended needs-me; only needs-me runs reach it, because answer() calls _resumable first.
+- When one batch answers no to the budget question and also picks a tidy, a 'paused' event is recorded inside the answering transaction just before the run ends rejected.
+- The scenario-1 glue of the-documenters-work-shown.feature checks document and mend_docs in a loop over one run's two prompts, not as a parametrised test.
+- cli.agree lists the taken notes in the order given (dict.fromkeys) while operations._taken records them sorted, so '--take 3 --take 2' prints 'note 3 and note 2' beside a record of [2, 3]; the architect has logged this in the backlog.
+
+### Architect's warnings
+
+- factory/dialogue.py: a note's number is rendered into the plan from close_round's in-memory order but re-derived by round_notes and transcript from the stored round payload's said key order; record the round's numbered notes in the round event so the note the operator read and the note --take takes come from one stored list (S7; coupling).
+- factory/operations.py: abandon's needs-me path keeps the checkout and tells no one, while _end_unbuilt removes it and tells; route abandon through _end_unbuilt or state why they differ, before a third way appears (one home).
+
+### Architect's suggestions
+
+- factory/dialogue.py, factory/operations.py: build KIND_QUESTION's choices and _kind_chosen's refusal from one table beside engine.KIND_CHOICES, so a new run kind is one edit (S9: one home).
+- factory/cli.py agree: print the notes operations.agree actually took, not its own dict.fromkeys(take), so the printed order matches the recorded took list (layers; one home).
+- factory/cli.py event_line: read the step_end account key through a name operations gives, not the literal 'account' that driver.ACCOUNT also owns (explicit interfaces).
+- factory/operations.py _send_again: build the 'factory request --kind … --target …' line from a template the CLI owns beside PROG, so renaming a flag is one edit (coupling; layers).
+- tests/: move start, noted and over_budget from test_dialogue.py and test_taking_a_plan_note.py into tests/conftest.py, so one scenario's glue is not another's API (S9: one home).
+
+## What changed
+
+This run made four fixes from use. (1) An accepted run whose step findings were left for the merge, its tries used (for example converge's weak_then), now ends 'accepted — with findings left for the merge, from the converge step', and records a `left` event. A run with nothing left ends as before. (2) The documenter's prompt tells it to leave `docs/runs/`, `docs/retros/`, the backlog's closed entries and the changelog's earlier entries out of its searches. A passed step's account (its summary) is printed under its end line in `factory show --step` and `factory watch` while the run goes on. (3) `factory agree --take <number>` takes numbered notes ('Note 2, the plan check: …') into the agreed plan with no planning round. The version read is recorded as `superseded` (store version 10), not sent back, and the test writer and builder read the taken notes as part of the plan. (4) On the sprint cycle, a change request the analyst reads as altering no behaviour (`no_behaviour_change`) is asked, before any plan, whether it should be a tidy of the code (a), a tidy of the tests (b) or a change after all (c). A tidy answer ends the run as rejected, with the `factory request --kind …` command to send it again. The auto cycle is not asked. The changelog entry and the manual (outcomes list, finish and document steps, agree --take, the run-kind question, the account in the step view) are updated. To see it: run `pytest tests/test_a_run_ends_saying_what_it_left.py tests/test_the_documenters_work_shown.py tests/test_taking_a_plan_note.py tests/test_choosing_a_run_kind.py`. The tests after the build passed (1588 passed, 67 skipped); the run added 546 lines of tests against a budget of 300, so they may not be proportionate.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- write_tests (attempt 1), tests_within_budget: the tests added 546 lines; this codebase's budget for one run is 300, so they may not be proportionate
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `1588 passed, 67 skipped, 5 deselected, 2 warnings in 437.61s (0:07:17)`
+- Lines of tests this run added: 546; the codebase's budget for one run: 300, so over it.
+- Lines of tests this run removed or rewrote: 8; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: write_tests (attempt 1), tests_within_budget: the tests added 546 lines; this codebase's budget for one run is 300, so they may not be proportionate
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+.F.......................F.....F........FF.............................. [ 25%]
+.......................................................FF............... [ 50%]
+.....................................FFFFF.FFFFFF.............FFFF...... [ 75%]
+.....................F..FFFF......F...................................   [100%]
+=================================== FAILURES ===================================
+_____ test_an_accepted_run_whose_findings_were_left_for_the_merge_says_so ______
+
+fixturefunc = <function _says_so at 0x7f938b8e83b0>
+request = <FixtureRequest for <Function test_an_accepted_run_whose_findings_were_left_for_the_merge_says_so>>
+kwargs = {'ctx': {'entries': [{'envelope': {'questions': [], 'measure': [], 'rulings_checked': [], 'no_behaviour_change': 'no'}...ded_at': '2026-12-24T22:47:44.302Z', 'run_kind': 'change'}, 'store': <factory.store.Gateway object at 0x7f938b2e6030>}}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ctx = {'entries': [{'envelope': {'questions': [], 'measure': [], 'rulings_checked': [], 'no_behaviour_change': 'no'}, 'cost'...nded_at': '2026-12-24T22:47:44.302Z', 'run_kind': 'change'}, 'store': <factory.store.Gateway object at 0x7f938b2e6030>}
+
+    @then("its end line says it was accepted with findings left for the merge, and names the step")
+    def _says_so(ctx):
+>       assert "accepted — with findings left for the merge, from the converge step" in cli.ended(ctx["run"])
+E       AssertionError: assert 'accepted — with findings left for the merge, from the converge step' in 'Run 1 ended: accepted — the tests pass and the review found the result matches the request, the plan and the ideals'
+E        +  where 'Run 1 ended: accepted — the tests pass and the review found the result matches the request, the plan and the ideals' = <function ended at 0x7f938b955f30>({'id': 1, 'request': 'Add a greeting', 'target': '/tmp/pytest-of-twillis/pytest-0/test_an_accepted_run_whose_fin0/targ...ld_pgid': None, 'created_at': '2026-12-24T22:47:42.254Z', 'ended_at': '2026-12-24T22:47:44.302Z', 'run_kind': 'change'})
+E        +    where <function ended at 0x7f938b955f30> = cli.ended
+
+tests/test_a_run_ends_saying_what_it_left.py:72: AssertionError
+_ test_a_passed_steps_end_carries_its_account_and_no_other_does[a passed step's summary] _
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_passed_steps_end_carrie0/home')
+reply = AgentResult(ok=True, text='', envelope={'summary': "Updated the manual's outcome list."}, timed_out=False, denials=[], duration_seconds=0.1, tokens=None, cost_estimate=None, error=None)
+passed = True, account = "Updated the manual's outcome list."
+
+    @pytest.mark.fr("FR-026")
+    @pytest.mark.parametrize("reply, passed, account", [
+        (replied({"summary": ACCOUNT}), True, ACCOUNT),
+        (replied({"summary": ACCOUNT}), False, None),
+        (replied({"files_changed": []}), True, None),
+        (replied({"summary": "  "}), True, None),
+        (replied(None), True, None),
+        (None, True, None),
+    ], ids=["a passed step's summary", "a failed step", "no summary", "an empty summary", "no envelope", "a code step"])
+    def test_a_passed_steps_end_carries_its_account_and_no_other_does(home, reply, passed, account):
+        store = open_store(home)
+        run = records.new_run(store, "Add a greeting", "/nowhere", "0" * 40)
+        doing = driver.Doing(store, run, engine.get("document", workflows.STEPS), None, None, 60)
+        with driver.recorded(doing, "", "0" * 40, {}):
+            doing.went(reply, [], engine.StepResult(passed, None if passed else "check"))
+        [ended] = store.query("events", {"run_id": run.id, "kind": "step_end"})
+>       assert ended.payload.get("account") == account
+E       assert None == "Updated the manual's outcome list."
+E        +  where None = <built-in method get of dict object at 0x7f9388dd1680>('account')
+E        +    where <built-in method get of dict object at 0x7f9388dd1680> = {'passed': True, 'failure': None}.get
+E        +      where {'passed': True, 'failure': None} = {'id': 3, 'run_id': 1, 'step_id': 1, 'at': '2026-12-24T22:48:04.585Z', 'kind': 'step_end', 'summary': 'document: passed', 'payload': {'passed': True, 'failure': None}}.payload
+
+tests/test_carrier.py:264: AssertionError
+_ test_a_change_request_that_says_it_alters_no_behaviour_is_asked_about_first __
+
+fixturefunc = <function _asked at 0x7f938b92a350>
+request = <FixtureRequest for <Function test_a_change_request_that_says_it_alters_no_behaviour_is_asked_about_first>>
+kwargs = {'ctx': {'said': [{'envelope': {'questions': [], 'measure': [], 'rulings_checked': [], 'no_behaviour_change': 'yes'}, ...24T22:48:04.645Z', 'ended_at': None, 'run_kind': 'change'}, 'store': <factory.store.Gateway object at 0x7f9388dc04b0>}}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ctx = {'said':
+… 696 lines left out …
+ngs a run left.", 'files_changed': ['CHANGELOG.md']})}
+
+    @then("the account is shown there")
+    def _shown(ctx):
+>       assert ACCOUNT in ctx["shown"].split("--- what happened ---", 1)[1], ctx["shown"]
+E       AssertionError: Run 1, step 12: document, attempt 1, by documenter, took 0s
+E           tokens in 10, out 5
+E         
+E         --- what it was asked ---
+E         # Task: document the change
+E         
+E         Write an account of what this run changed, for the operator.
+E         
+E         ## The request
+E         
+E         Add a greeting
+E         
+E         ## The approved plan
+E         
+E         Add hello.py that prints hello.
+E         
+E         ## The change
+E         
+E         ```diff
+E         diff --git a/docs/backlog.md b/docs/backlog.md
+E         new file mode 100644
+E         index 0000000..415d11b
+E         --- /dev/null
+E         +++ b/docs/backlog.md
+E         @@ -0,0 +1 @@
+E         +- the greeting text is repeated; give it one home
+E         diff --git a/hello.py b/hello.py
+E         new file mode 100644
+E         index 0000000..65b3fdd
+E         --- /dev/null
+E         +++ b/hello.py
+E         @@ -0,0 +1,2 @@
+E         +def greet(name=''):
+E         +    return 'hello'
+E         diff --git a/tests/test_hello.py b/tests/test_hello.py
+E         new file mode 100644
+E         index 0000000..7dfda46
+E         --- /dev/null
+E         +++ b/tests/test_hello.py
+E         @@ -0,0 +1,9 @@
+E         +from hello import greet
+E         +
+E         +
+E         +def test_greets():
+E         +    assert greet() == 'hello'
+E         +
+E         +
+E         +def test_empty_name_still_greets():
+E         +    assert greet('') == 'hello'
+E         ```
+E         
+E         ## What to produce
+E         
+E         A short written account of the change in the documentation paths. Do not change code or tests. Write no file
+E         outside those paths: not at the codebase's root, not a scratch or summary file; your `summary` is the place for what
+E         you would put in one. Write nothing under docs/runs/: that is the run's record, which the factory writes and
+E         rewrites; your `summary` is put in it, under "What changed".
+E         
+E         In your reply's JSON object:
+E         
+E         - `summary`: one paragraph for the operator: what this run changed
+E         - `files_changed`: the documentation files you created or changed, the changelog among them
+E         
+E         ## Keep the documentation true
+E         
+E         Read the documentation under docs/, CHANGELOG.md, README.md, and find every statement the change made untrue: a command, setting,
+E         step, default, file or behaviour that it names and the change altered, renamed or removed. Fix each one where it
+E         stands.
+E         
+E         Make sure the changelog holds one entry for this change, where the documentation paths hold one.
+E         
+E         ### What the factory measured
+E         
+E         - The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `2 passed in 0.01s`
+E         - Lines of tests this run added: 9; the codebase's budget for one run: 300, so within it.
+E         - Lines of tests this run removed or rewrote: 0; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+E         - Smells found: none.
+E         - Coverage: not measured on this codebase.
+E         
+E         State a number or a claim about the tests (whether they passed, how many lines were added, whether any was cut), the
+E         test budget, the smells or the coverage only from these facts, never from the plan's hopes or its estimate. Where a
+E         fact you would state is not here, leave the claim out.
+E         
+E         ### Where documentation goes
+E         
+E         You may create or change files only under: docs/, CHANGELOG.md, README.md
+E         
+E         Except the backlog, `docs/backlog.md`, and its closed entries, `docs/backlog-done.md`: they are the architect's, who
+E         has already closed what this change answered. Do not change them; the factory undoes a change to them and stops the
+E         run.
+E         
+E         Outside those paths, write nothing. A file outside them is undone and stops the run.
+E         
+E         ## If you cannot go on
+E         
+E         If you cannot go on without an answer that neither the request nor the documents give you,
+E         and a wrong guess would matter, you may ask one question instead of finishing. To ask, end
+E         your reply with only this, and nothing else:
+E         
+E         ```json
+E         {"question": "your question, in one sentence"}
+E         ```
+E         
+E         It goes first to the lead, and to the operator if the lead cannot answer. For anything small,
+E         do not ask: make the most reasonable assumption and say that you did.
+E         
+E         ## If you need a fact only a running system can give
+E         
+E         You can run nothing: no command, no test, no query. Where what you are writing rests on how a
+E         running system behaves (what a statement returns, whether it is accepted, which version or
+E         extension is installed, what an error says), do not write "from reading, not measured" and
+E         carry on: ask for it to be measured. End your reply with only this, and nothing else:
+E         
+E         ```json
+E         {"measure": "what you need to know, exactly: each statement or case, and what about its result you need"}
+E         ```
+E         
+E         Whoever drives the run measures it on a scratch system and you are run again with the answer,
+E         so ask for everything you need in one request, as early as you can; each request uses one of
+E         your attempts. Ask only for what would change what you write.
+E         
+E         ## Questions you asked earlier in this run, and the answers
+E         
+E         (none)
+E         
+E         ## Deleting a file
+E         
+E         You have no tool that deletes a file, and you need none: to delete one, list it under `delete` in your reply's JSON
+E         object, each as its path relative to the current directory (`"delete": ["path/to/old.py"]`). The factory deletes
+E         each after your step, and judges the deletion as it judges any other change: only a file this step may change, and
+E         only inside the current directory. A file deleted that way is committed with the rest of your work. Leave `delete`
+E         out if you delete nothing.
+E         
+E         ## How to end your reply
+E         
+E         End your reply with one JSON object, and nothing after it, with exactly these keys. What
+E         each one holds is said above.
+E         
+E         ```json
+E         {
+E           "summary": "…",
+E           "files_changed": ["…"]
+E         }
+E         ```
+E         
+E         You may also add one more key, `friction`: a list of short sentences saying what made this
+E         step harder than it needed to be (something missing, unclear, contradictory or slow in what
+E         you were given). It goes to the sprint's retro. Leave it out if nothing did.
+E         
+E         --- what it produced ---
+E         {
+E           "summary": "The manual's outcome list now names the findings a run left.",
+E           "files_changed": [
+E             "CHANGELOG.md"
+E           ]
+E         }
+E         
+E         --- checks ---
+E         ok     factory_untouched
+E         ok     changes_allowed
+E         ok     deletions_inside
+E         ok     generated_inside
+E         ok     envelope_valid
+E         
+E         --- what happened ---
+E         22:49:01  step_start  document
+E         22:49:01  check       factory_untouched: passed
+E         22:49:01  check       changes_allowed: passed
+E         22:49:01  check       deletions_inside: passed
+E         22:49:01  check       generated_inside: passed
+E         22:49:01  check       envelope_valid: passed
+E         22:49:01  commit      document: e64ac5e9e6
+E         22:49:01  step_end    document: passed
+E         
+E       assert "The manual's outcome list now names the findings a run left." in '\n22:49:01  step_start  document\n22:49:01  check       factory_untouched: passed\n22:49:01  check       changes_allo...eck       envelope_valid: passed\n22:49:01  commit      document: e64ac5e9e6\n22:49:01  step_end    document: passed\n'
+
+tests/test_the_documenters_work_shown.py:72: AssertionError
+_ test_each_plan_version_says_how_it_was_settled_in_plain_words[superseded-agreed, with notes taken into the next version] _
+
+start = <function start.<locals>.start at 0x7f9388b17ed0>
+factory = <conftest.FakeFactory object at 0x7f938c6a4490>
+decision = 'superseded'
+settled = 'agreed, with notes taken into the next version'
+
+    @pytest.mark.fr("WB-25")
+    @pytest.mark.parametrize(("decision", "settled"), [
+        ("pending", "proposed, not yet settled"),
+        ("agreed", "agreed"),
+        ("approved", "approved"),
+        ("revised", "sent back"),
+        ("stale", "replanned, as the codebase had moved on"),
+        ("abandoned", "abandoned"),
+        ("superseded", "agreed, with notes taken into the next version"),     # agreed with notes taken (2026-12-24)
+        ("put aside", "put aside"),  # a decision the workbench does not know is shown as the factory gave it
+    ])
+    def test_each_plan_version_says_how_it_was_settled_in_plain_words(start, factory, decision, settled):
+        [shown] = story(start, factory, plans=[plan(1, decision)])["plans"]
+>       assert shown["settled"] == settled
+E       AssertionError: assert 'superseded' == 'agreed, with... next version'
+E         
+E         - agreed, with notes taken into the next version
+E         + superseded
+
+tests/workbench/test_story.py:39: AssertionError
+- generated json file: /home/twillis/.tomfactory/workspaces/289/scenario-report.json -
+=========================== short test summary info ============================
+FAILED tests/test_a_run_ends_saying_what_it_left.py::test_an_accepted_run_whose_findings_were_left_for_the_merge_says_so
+FAILED tests/test_carrier.py::test_a_passed_steps_end_carries_its_account_and_no_other_does[a passed step's summary]
+FAILED tests/test_choosing_a_run_kind.py::test_a_change_request_that_says_it_alters_no_behaviour_is_asked_about_first
+FAILED tests/test_cli.py::test_agree_takes_each_note_named_with_take - Assert...
+FAILED tests/test_cli.py::test_an_events_account_is_printed_on_the_lines_after_it[with an account]
+FAILED tests/test_dialogue.py::test_a_plans_notes_are_numbered_from_the_round_that_wrote_it_not_the_last
+FAILED tests/test_dialogue.py::test_the_run_kind_is_asked_once_a_run_and_a_change_after_all_plans_on
+FAILED tests/test_operations.py::test_taking_a_note_the_plan_does_not_have_is_refused_with_nothing_recorded[notes0-take0-notes numbered 1 to 3; there is no note 0]
+FAILED tests/test_operations.py::test_taking_a_note_the_plan_does_not_have_is_refused_with_nothing_recorded[notes1-take1-there is no note 4]
+FAILED tests/test_operations.py::test_taking_a_note_the_plan_does_not_have_is_refused_with_nothing_recorded[notes2-take2-there is no note -1]
+FAILED tests/test_operations.py::test_taking_a_note_the_plan_does_not_have_is_refused_with_nothing_recorded[notes3-take3-has no notes to take]
+FAILED tests/test_operations.py::test_each_note_shows_once_whether_taken_or_not[a note named twice is taken once]
+FAILED tests/test_operations.py::test_a_paused_dialogues_draft_shows_each_note_once_and_is_agreed_with_it_taken
+FAILED tests/test_operations.py::test_a_tidy_answer_to_the_run_kind_ends_the_run_saying_how_to_request_it[a-operator-False-tidy-code]
+FAILED tests/test_operations.py::test_a_tidy_answer_to_the_run_kind_ends_the_run_saying_how_to_request_it[b-operator-False-tidy-tests]
+FAILED tests/test_operations.py::test_a_tidy_answer_to_the_run_kind_ends_the_run_saying_how_to_request_it[a-orchestrator-False-tidy-code]
+FAILED tests/test_operations.py::test_a_tidy_answer_to_the_run_kind_ends_the_run_saying_how_to_request_it[a-operator-True-tidy-code]
+FAILED tests/test_operations.py::test_a_change_after_all_plans_on_and_an_unreadable_kind_is_refused
+FAILED tests/test_records.py::test_left_for_merge_names_each_step_left_since_the_last_approval_once[nothing left]
+FAILED tests/test_records.py::test_left_for_merge_names_each_step_left_since_the_last_approval_once[a step left twice is named once]
+FAILED tests/test_records.py::test_left_for_merge_names_each_step_left_since_the_last_approval_once[left before the last approval]
+FAILED tests/test_records.py::test_a_run_set_aside_keeps_the_reason_it_was_given[with a reason]
+FAILED tests/test_store.py::test_a_home_brought_up_to_date_may_supersede_a_plan_and_keeps_its_plans
+FAILED tests/test_taking_a_plan_note.py::test_notes_raised_on_a_plan_can_each_be_named
+FAILED tests/test_taking_a_plan_note.py::test_the_operator_agrees_taking_a_note_and_no_planning_round_is_run
+FAILED tests/test_the_documenters_work_shown.py::test_the_documenter_is_told_to_leave_the_history_out_of_its_searches
+FAILED tests/test_the_documenters_work_shown.py::test_the_documenters_account_is_shown_with_its_step
+FAILED tests/workbench/test_story.py::test_each_plan_version_says_how_it_was_settled_in_plain_words[superseded-agreed, with notes taken into the next version]
+28 failed, 258 passed in 81.44s (0:01:21)
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 13%]
+........................................................................ [ 17%]
+........................................................................ [ 21%]
+........................................................................ [ 26%]
+........................................................................ [ 30%]
+........................................................................ [ 34%]
+........................................................................ [ 39%]
+........................................................................ [ 43%]
+........................................................................ [ 47%]
+.............ssss....................................sssssssssssssssssss [ 52%]
+ssssssssssssssssssss..........ssssssssssssssssssssssss.................. [ 56%]
+........................................................................ [ 60%]
+........................................................................ [ 65%]
+........................................................................ [ 69%]
+........................................................................ [ 73%]
+........................................................................ [ 78%]
+........................................................................ [ 82%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+.......................................................................  [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/289/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 7037 non-blank lines; 10 of its 626 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (40), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18), factory/driver.py:validate (16)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/289/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/289/scenario-report.json -
+1588 passed, 67 skipped, 5 deselected, 2 warnings in 437.61s (0:07:17)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.6 | $0.27 |
+| dialogue_planner | 1 | standard | passed | 4.1 | $1.91 |
+| dialogue_architect | 1 | standard | passed | 2.4 | $1.01 |
+| dialogue_check | 1 | standard | passed | 0.3 | $0.17 |
+| merge_questions | 1 | middle | passed | 0.0 | $0.02 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.12 |
+| dialogue_planner | 2 | standard | passed | 6.8 | $2.70 |
+| dialogue_architect | 2 | standard | passed | 1.8 | $0.82 |
+| dialogue_check | 2 | standard | passed | 1.9 | $0.80 |
+| dialogue_analyst | 3 | standard | passed | 0.2 | $0.16 |
+| dialogue_planner | 3 | standard | passed | 3.5 | $1.47 |
+| dialogue_architect | 3 | standard | passed | 3.0 | $1.37 |
+| dialogue_check | 3 | standard | passed | 6.1 | $2.67 |
+| dialogue_analyst | 4 | standard | passed | 0.1 | $0.15 |
+| dialogue_planner | 4 | standard | passed | 1.9 | $0.58 |
+| dialogue_architect | 4 | standard | passed | 0.6 | $0.47 |
+| dialogue_check | 4 | standard | passed | 1.8 | $1.04 |
+| dialogue_analyst | 5 | standard | passed | 0.0 | $0.16 |
+| dialogue_planner | 5 | standard | passed | 2.1 | $0.73 |
+| dialogue_architect | 5 | standard | passed | 0.4 | $0.38 |
+| dialogue_check | 5 | standard | passed | 0.5 | $0.43 |
+| recheck_plan | 1 | standard | passed | 0.4 | $0.30 |
+| baseline | 1 | - | passed | 7.2 | $0.00 |
+| write_tests | 1 | standard | passed | 12.6 | $7.30 |
+| red | 1 | - | passed | 1.4 | $0.00 |
+| build | 1 | standard | passed | 5.6 | $3.00 |
+| test | 1 | - | passed | 7.3 | $0.00 |
+| propose_breaks | 1 | standard | passed | 1.1 | $0.62 |
+| try_breaks | 1 | - | passed | 6.0 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.5 | $1.12 |
+| document | 1 | light | malformed | 0.9 | $0.03 |
+| document | 2 | middle | passed | 0.3 | $0.30 |
+| converge | 1 | standard | passed | 1.0 | $0.89 |
+| retro | 1 | light | passed | 1.1 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 84.7 minutes of steps, $30.97.
+Waiting for the operator, and between steps: 70.3 minutes.
+The dialogue's speakers: $17.39 in all, the sum of their rows above; from the start and from each yes to spend more: $13.46, then $3.93 (a budget question quotes the allowance it ends).
+
+## Commits on the run's branch
+
+- `55f3707 Plan: Small fixes from use: plan`
+- `a24eee3 Tests: Tests for the four small fixes. Fix 1: an accepted run whose…`
+- `f4c9e8b Build: Built fixes 1 to 4 on top of the hand-built section A. Fix 1…`
+- `6b07bd8 Backlog: A well-organised change: the engine decides what was left and…`
+- `1b22501 Docs: This run made four fixes from use. (1) An accepted run whose…`
+- `4f3a987 Retro: Four fixes from use were built and converged as one batch, with…`
