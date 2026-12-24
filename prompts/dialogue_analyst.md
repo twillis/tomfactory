@@ -52,3 +52,6 @@ In your reply's JSON object:
   empty if you ask nothing
 - `measure`: anything only a running system can tell that the outcome turns on, each item saying exactly what to
   measure; empty if none
+- `no_behaviour_change`: yes when the ask says, in any words, that it changes no behaviour (a rename, a move, a
+  tidy); else no. On a change run, yes has the factory ask the asker, before any plan, whether it should be a tidy
+  of the code or of the tests

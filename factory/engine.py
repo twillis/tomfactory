@@ -119,8 +119,10 @@ class End:
 
 @dataclass(frozen=True)
 class Run:
-    """Carry on with this step."""
+    """Carry on with this step. With `left`, the step whose findings this move leaves for the merge: a capped route
+    that had its tries passed the run on to its `then` step, the findings recorded and not chased (2026-12-24)."""
     step: str
+    left: str | None = None
 
 
 @dataclass(frozen=True)
@@ -272,7 +274,8 @@ def effort_for(step, tries, climbs_to=EFFORT_CLIMBS_TO) -> str:
 
 # ---- what happens next ----
 
-def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, sent) -> Run | Wait | Ask | Replan | End:
+def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, sent,
+              left=()) -> Run | Wait | Ask | Replan | End:
     """Given how a step went, what the run does now. The whole decision logic, in order.
 
     `attempts` maps a step's name to how many times it has run in this run, counted from the operator's latest
@@ -283,6 +286,8 @@ def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, s
     `reports` is the tests each earlier report of a defective test in the run named, oldest first (FR-150).
     `sent` is the verdicts this step's earlier replies in the run sent it on, oldest first: a route sending new work
     counts its own (FR-059).
+    `left` is each step whose findings an earlier move left for the merge (`Run.left`), oldest first; an accepted end
+    names them.
     """
     note = result.failed_check.note if result.failed_check else ""
     if result.failure == "guard":
@@ -314,7 +319,8 @@ def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, s
             if not _taken(route, result.named, attempts, reports, sent_before):
                 if isinstance(route.then, End):         # boxed: had its tries, the run ends saying why
                     return End(route.then.outcome, f"{route.then.reason}: {note}")
-                return Run(route.then)
+                # a route taken once per test hands the matter to its `then` step, which decides it (FR-150)
+                return Run(route.then, left=None if route.once_per_test else step.name)
             return _rework(route.step, step, note, attempts, limit)
         if isinstance(route, Replan):
             if attempts.get(route.step, 0) >= limit:
@@ -327,8 +333,7 @@ def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, s
     if step.on_pass == WAIT:
         return Wait()
     if step.on_pass == END_ACCEPTED:
-        return End("accepted", "the tests pass and the review found the result matches the request,"
-                               " the plan and the ideals")
+        return End("accepted", _accepted_reason(left))
     if step.on_pass == END_AS_FOUND:
         return as_found(found)
     return Run(step.on_pass)
@@ -401,7 +406,24 @@ def over_budget(steps, step, spent, cap, done) -> End | None:
 STUCK_AFTER = 2     # rounds in a row of blocking points before the asker is shown them, at most (FR-172)
 
 
-def round_outcome(said, points_in_a_row, attempt_limit) -> str:
+ACCEPTED_CLEAN = "the tests pass and the review found the result matches the request, the plan and the ideals"
+
+
+def _accepted_reason(left) -> str:
+    """Why a run ended accepted. Where a step's findings were left for the merge, it says so and names each step, so
+    the operator never takes the run as clean (2026-12-24). The end line prints it after the outcome, so it does
+    not say 'accepted' again."""
+    if not left:
+        return ACCEPTED_CLEAN
+    names = list(dict.fromkeys(left))
+    if len(names) == 1:
+        named = f"the {names[0]} step"
+    else:
+        named = "the " + ", ".join(names[:-1]) + " and " + names[-1] + " steps"
+    return f"with findings left for the merge, from {named}; the tests pass, and what was found is in the run's record"
+
+
+def round_outcome(said, points_in_a_row, attempt_limit, asking_kind=False) -> str:
     """How a round of the dialogue ends, from every speaker's batch in it (FR-120, FR-122).
 
     "questions": a speaker asked the asker something, or asked for a measurement; the run waits for the answers.
@@ -409,9 +431,10 @@ def round_outcome(said, points_in_a_row, attempt_limit) -> str:
     which the artifacts settle; the agents go round again at once. "stuck": the same, STUCK_AFTER rounds in a row, or
     the run's attempt limit where that is fewer; the asker is shown them. "aligned": nothing blocking and nothing
     asked, so the planner proposed aligned (its own check makes it ask otherwise); the asker is asked to agree. A note
-    never holds alignment open (FR-130).
+    never holds alignment open (FR-130). With `asking_kind` the factory is asking which kind of run this is, so the
+    round waits for the answer whatever the speakers said, and no plan is proposed before it.
     """
-    if any(batch.get("questions") or batch.get("measure") for batch in said):
+    if asking_kind or any(batch.get("questions") or batch.get("measure") for batch in said):
         return "questions"
     if any(batch.get("blocking") for batch in said):
         stuck_after = min(attempt_limit, STUCK_AFTER)
@@ -432,6 +455,25 @@ def dialogue_over_budget(spent, cap) -> bool:
 def spend_more(answer) -> bool | None:
     """The asker's answer to the budget question: yes, no, or neither (refused, so it is asked again) (FR-124)."""
     return {"yes": True, "y": True, "a": True, "no": False, "n": False, "b": False}.get(answer.strip().lower())
+
+
+KIND_CHOICES = {"a": "tidy-code", "b": "tidy-tests", "c": "change"}   # the run-kind question's answers (Q855, Q856)
+
+
+def kind_in_doubt(run_kind, said, asked_before) -> bool:
+    """Is a change run's kind in doubt, so the asker is asked which kind it is before any plan? Only on a change
+    run, only when a speaker read the ask as changing no behaviour (the dialogue's analyst: the operator's b to Q855,
+    2026-12-24), and only once a run."""
+    return (run_kind == "change" and not asked_before
+            and any(batch.get("no_behaviour_change") == "yes" for batch in said))
+
+
+def kind_chosen(answer) -> str | None:
+    """The kind of run the asker chose in answer to the run-kind question, by its letter or its name; None for
+    neither (refused, so it is asked again). A tidy ends the run, to be requested again as one (the operator's b to
+    Q856, 2026-12-24); a change carries on."""
+    text = answer.strip().lower()
+    return KIND_CHOICES.get(text) or (text if text in KIND_CHOICES.values() else None)
 
 
 def _rework(target, step, note, attempts, limit) -> Run | End:

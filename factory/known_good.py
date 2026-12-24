@@ -112,7 +112,9 @@ TEST = "from hello import greet\n\n\ndef test_greets():\n    assert greet() == '
 
 def _speaks(blocking=None):
     said = {"questions": [], "measure": [], "rulings_checked": []}
-    if blocking is not None:
+    if blocking is None:
+        said["no_behaviour_change"] = "no"      # the analyst's (Q855)
+    else:
         said.update(blocking=[], notes=[])
     return {"envelope": said}
 

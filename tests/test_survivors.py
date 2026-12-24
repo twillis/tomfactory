@@ -77,11 +77,11 @@ def test_only_a_test_that_survived_its_latest_break_fails_the_survivor_check(rec
 @pytest.mark.fr("FR-185")
 @pytest.mark.parametrize("step, verdict, attempts, sent, goes_to", [
     ("check_survivors", None, {}, (), Run("strengthen_tests")),
-    ("check_survivors", None, {"strengthen_tests": 1}, (), Run("check_scenario_breaks")),
+    ("check_survivors", None, {"strengthen_tests": 1}, (), Run("check_scenario_breaks", left="check_survivors")),
     ("converge", "weak_then", {}, (), Run("strengthen_tests")),
     # break-hunting's strengthening does not use up the final review's own send-back (2026-12-24)
     ("converge", "weak_then", {"strengthen_tests": 1}, (), Run("strengthen_tests")),
-    ("converge", "weak_then", {"strengthen_tests": 2}, ("weak_then",), Run("retro")),
+    ("converge", "weak_then", {"strengthen_tests": 2}, ("weak_then",), Run("retro", left="converge")),
 ], ids=["a survivor", "a survivor again", "a weak Then step", "a weak Then step after break-hunting",
         "a weak Then step again"])
 def test_a_survivor_or_a_weak_then_step_goes_to_the_test_writer_once_a_run(step, verdict, attempts, sent, goes_to):

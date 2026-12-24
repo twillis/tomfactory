@@ -107,7 +107,7 @@ def test_a_reply_that_asks_without_saying_why_no_ruling_settles_it_is_not_accept
 
 @pytest.mark.fr("FR-156")
 def test_a_speaker_that_asks_without_a_reason_is_sent_back_and_told_why(home, sprint, fake_notify):
-    bare = {"envelope": {"questions": [WHO], "measure": [], "rulings_checked": []}}
+    bare = {"envelope": {"questions": [WHO], "measure": [], "rulings_checked": [], "no_behaviour_change": "no"}}
     seen = {}
 
     def analyst_again(call):
