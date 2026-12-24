@@ -185,9 +185,15 @@ def _v9_uncontained_is_a_failure(db) -> None:
            [STEPS_BY_RUN])
 
 
+def _v10_a_plan_may_be_superseded(db) -> None:
+    """A plan agreed with notes taken into it is recorded as a new version; the version the asker read is superseded
+    by it, never sent back (2026-12-24). plans is remade to widen its CHECK."""
+    _widen(db, "plans", "'approved','stale'", "'approved','stale','superseded'")
+
+
 MIGRATIONS = [_v3_kind_of_run, _v4_question_is_a_failure, _v5_a_spike_ends_answered_or_inconclusive,
               _v6_planning_is_a_dialogue, _v7_who_answered, _v8_a_request_may_wait_its_turn,
-              _v9_uncontained_is_a_failure]   # each one up
+              _v9_uncontained_is_a_failure, _v10_a_plan_may_be_superseded]   # each one up
 VERSION = OLDEST + len(MIGRATIONS)
 
 

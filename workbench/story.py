@@ -12,6 +12,7 @@ SETTLED_IN_WORDS = {
     "approved": "approved",
     "revised": "sent back",
     "stale": "replanned, as the codebase had moved on",
+    "superseded": "agreed, with notes taken into the next version",
     "abandoned": "abandoned",
 }
 

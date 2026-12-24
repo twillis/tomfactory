@@ -125,6 +125,18 @@ SCENARIOS = {
     "Converge sends unbuilt work back to the build though the build had been retried": ("FR-059", "FR-105"),
     "Unbuilt work converge finds a second time is left for the review": ("FR-059",),
     "A guard test that is not one of the operator's scenarios still gets no break": ("FR-185",),
+    # a-run-ends-saying-what-it-left.feature
+    "The final review's weak Then steps are strengthened even after break-hunting strengthened the tests":
+        ("FR-175",),
+    "An accepted run whose findings were left for the merge says so": ("FR-018",),
+    # the-documenters-work-shown.feature
+    "The documenter is told to leave the history out of its searches": ("FR-198",),
+    "The documenter's account is shown with its step": ("FR-026",),
+    # taking-a-plan-note.feature
+    "Notes raised on a plan can each be named": ("FR-130",),
+    "The operator agrees to a plan, taking a note, and no planning round is run": ("FR-130",),
+    # choosing-a-run-kind.feature
+    "A change request that says it alters no behaviour is asked about first": ("FR-066",),
 }
 
 

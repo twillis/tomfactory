@@ -280,6 +280,23 @@ def test_an_older_home_is_brought_up_to_date_and_keeps_its_runs(home, left_by):
     assert [r.state for r in gw.query("runs", order="id")] == ["planning", "queued"]    # a queued run beside the open one (FR-161)
 
 
+@pytest.mark.fr("FR-130")
+def test_a_home_brought_up_to_date_may_supersede_a_plan_and_keeps_its_plans(home):
+    db = sqlite3.connect(home / "factory.db")
+    db.executescript(store_module.BASE)
+    db.execute("INSERT INTO runs (request, target, base_commit, state, created_at) VALUES ('r', '/t', 'c', 'planning',"
+               " 'now')")
+    db.execute("INSERT INTO plans VALUES (1, 1, 'the plan', '[]', '[]', NULL, 'pending', 'now')")
+    db.execute("PRAGMA user_version = 2")
+    db.commit()
+    db.close()
+    gw = open_store(home)
+    assert gw.db.execute("PRAGMA user_version").fetchone()[0] == store_module.VERSION
+    gw.update("plans", {"run_id": 1, "version": 1}, {"decision": "superseded"})    # agreed with notes taken
+    assert [(p.version, p.text, p.decision) for p in gw.query("plans", {"run_id": 1})] == [
+        (1, "the plan", "superseded")]
+
+
 @pytest.mark.fr("FR-061")
 def test_the_store_accepts_exactly_the_failure_kinds_the_rules_name(gw):
     from factory import engine

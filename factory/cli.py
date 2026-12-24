@@ -94,7 +94,9 @@ def _parser_and_commands() -> tuple[argparse.ArgumentParser, list[str]]:
                                                       " in a batch, answer (orchestrator): marks one answer")
     with_run(command("questions", print_questions, "The questions a dialogue is waiting on, each with a place for its"
                                              " answer.")).add_argument("--json", action="store_true")
-    with_run(command("agree", agree, "Agree to the plan a dialogue proposed. Agreement is not approval."))
+    sub = with_run(command("agree", agree, "Agree to the plan a dialogue proposed. Agreement is not approval."))
+    sub.add_argument("--take", type=int, action="append", metavar="number",
+                     help="a note on the plan to take into it, by its number; give it again for another")
     sub = command("note", note, "Add a ruling or a fact to a run while its dialogue plans; every agent reads it"
                                 " from its next round on.")
     sub.add_argument("words", nargs="+", metavar="[run] note")
@@ -202,8 +204,14 @@ def print_questions(args):
 
 
 def agree(args):
-    run = operations.agree(args.run_id)
-    print(f"Run {run.id}: the plan is agreed. It waits for your approval:  {PROG} approve")
+    take = args.take or []
+    run = operations.agree(args.run_id, take=take)
+    if not take:
+        print(f"Run {run.id}: the plan is agreed. It waits for your approval:  {PROG} approve")
+        return
+    taken = " and ".join(f"note {number}" for number in dict.fromkeys(take))
+    print(f"Run {run.id}: the plan is agreed, with {taken} taken into it; {PROG} plan shows it."
+          f" It waits for your approval:  {PROG} approve")
 
 
 def note(args):
@@ -431,7 +439,12 @@ def elapsed(stamp):
 
 
 def event_line(event):
-    return f"{event.at[11:19]}  {event.kind:11} {event.summary}"
+    """One event as a line; a step's account, if it gave one (step_end's `account`), on the lines after it."""
+    line = f"{event.at[11:19]}  {event.kind:11} {event.summary}"
+    account = (event.payload or {}).get("account")
+    if not account:
+        return line
+    return "\n".join([line, *(" " * 10 + said for said in account.splitlines())])
 
 
 

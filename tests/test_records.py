@@ -190,6 +190,34 @@ def test_routed_names_each_verdict_acted_on(gw, monkeypatch):
     assert records.routed(gw, run.id, "converge") == [("rework", at(3)), ("weak_then", at(4))]
 
 
+@pytest.mark.fr("FR-018")
+@pytest.mark.parametrize("happened, named", [
+    ([], []),
+    (["converge", "check_survivors", "converge"], ["converge", "check_survivors"]),
+    (["check_survivors", "approved", "converge"], ["converge"]),     # a build set aside and approved again
+], ids=["nothing left", "a step left twice is named once", "left before the last approval"])
+def test_left_for_merge_names_each_step_left_since_the_last_approval_once(gw, happened, named):
+    run = new_run(gw)
+    for step in happened:
+        if step == "approved":
+            records.event(gw, run.id, "approved", "approved at dialogue_check", {"commit": "abc123"})
+        else:
+            records.leave(gw, run.id, step)
+    assert records.left_for_merge(gw, run.id) == named
+
+
+@pytest.mark.fr("FR-161")
+@pytest.mark.parametrize("reason, kept", [
+    ("send it again as a tidy-code; nothing was built", "send it again as a tidy-code; nothing was built"),
+    (None, "abandoned after it ended needing you: stuck at the build"),
+], ids=["with a reason", "with none, as before"])
+def test_a_run_set_aside_keeps_the_reason_it_was_given(gw, reason, kept):
+    run = new_run(gw)
+    records.end(gw, run.id, "needs-me", "stuck at the build")
+    aside = records.set_aside(gw, run.id) if reason is None else records.set_aside(gw, run.id, reason)
+    assert (aside.outcome, aside.reason) == ("rejected", kept)
+
+
 @pytest.mark.fr("FR-105")
 @pytest.mark.parametrize("after, operator_at, counted", [
     ("", None, 4),              # from the run's start

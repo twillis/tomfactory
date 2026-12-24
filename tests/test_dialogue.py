@@ -484,12 +484,12 @@ def test_the_dialogue_budget_is_ten_dollars_unless_the_codebase_says_otherwise()
                                                                                           None]
 
 
-def over_budget(target, planner=None, then=()):
+def over_budget(target, planner=None, then=(), architect=None):
     """A codebase with a $1.00 dialogue budget, and a first round that costs $1.20 and asks two questions."""
     toml = sprint_settings()[".factory.toml"].replace("dialogue_budget_dollars = 10.0", "dialogue_budget_dollars = 1.0")
     commit_files(target, {".factory.toml": toml})
     run, fake = start(target, [speaks([WHO], cost=0.6), planner or planner_says(questions=[HOW_LOUD], cost=0.6),
-                               speaks(blocking=()), speaks(blocking=()), merges(), *then])
+                               architect or speaks(blocking=()), speaks(blocking=()), merges(), *then])
     budget = next(q for q in operations.questions(run.id).questions if q.asked_by == "factory")
     return run, fake, budget
 
@@ -809,3 +809,28 @@ def test_every_speaker_is_told_the_ask_is_an_ask_and_how_to_ask(home, sprint, fa
     run, fake = start(sprint, aligned_round())
     for call in fake.calls:
         assert says in call["prompt"], says
+
+
+# ---- notes taken when agreeing, and the run-kind question (2026-12-24) ----
+
+@pytest.mark.fr("FR-130")
+def test_a_plans_notes_are_numbered_from_the_round_that_wrote_it_not_the_last(home, sprint, fake_notify):
+    run, _ = start(sprint, [speaks(), planner_says(), speaks(blocking=(), notes=["first"]), speaks(blocking=()),
+                            speaks(), planner_says("Add hello.py and say hi."), speaks(blocking=(), notes=["second"]),
+                            speaks(blocking=())])
+    operations.revise(run.id, "Say hi, not hello.")
+    store = open_store(home)
+    assert records.current_plan(store, run.id).version == 2
+    assert dialogue.round_notes(store, run.id, 1) == ["the architect: first"]
+    assert dialogue.round_notes(store, run.id, 2) == ["the architect: second"]
+
+
+@pytest.mark.fr("FR-066")
+def test_the_run_kind_is_asked_once_a_run_and_a_change_after_all_plans_on(home, sprint, fake_notify):
+    no_change = [speaks(no_behaviour_change="yes"), planner_says(), speaks(blocking=()), speaks(blocking=())]
+    run, _ = start(sprint, [*no_change, *no_change])
+    asked = operations.questions(run.id).questions
+    assert [(q.step, q.asked_by, q.round) for q in asked] == [("run_kind", "factory", 1)]     # really asked
+    operations.answer(run.id, "c")
+    assert [q.step for q in open_store(home).query("questions", {"run_id": run.id})] == ["run_kind"]
+    assert operations.waiting(run.id)["for"] == "agreement"

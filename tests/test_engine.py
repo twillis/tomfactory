@@ -131,3 +131,47 @@ def test_sending_a_later_stage_back_does_not_disturb_an_approved_earlier_one(mad
     assert "simpler please" in fake.calls[2]["prompt"]
     assert operations.approve(run.id).outcome == "accepted"
     assert [p.decision for p in open_store(home).query("plans", {"run_id": run.id})] == ["approved", "revised", "approved"]
+
+
+# ---- an accepted run names the steps whose findings it left for the merge (2026-12-24) ----
+
+def found(verdict=None, *named):
+    return engine.StepResult(False, "check", engine.CheckResult(False, "x", name="verdict"), verdict=verdict,
+                             named=named)
+
+
+@pytest.mark.fr("FR-018")
+@pytest.mark.parametrize("left, says", [((), engine.ACCEPTED_CLEAN), (("converge",), "from the converge step;"),
+                                        (("check_survivors", "converge", "converge"),
+                                         "from the check_survivors and converge steps;")])
+def test_an_accepted_end_names_each_step_whose_findings_were_left_once(left, says):
+    ended = engine.next_step(engine.get("finish", workflows.SPRINT_STEPS), engine.StepResult(True), {}, 3,
+                             asked={}, sent=(), left=left)
+    assert ended.outcome == "accepted" and says in ended.reason and ended.reason.count("converge") <= 1
+
+
+@pytest.mark.fr("FR-059")
+@pytest.mark.parametrize("step, result, attempts, reports, sent, then", [
+    ("converge", found("rework"), {"build": 1}, (), ("rework",), engine.Run("retro", left="converge")),
+    ("build", found("test_defect", "t.py::a"), {"mend_tests": 1}, [("t.py::a",)], (), engine.Run("test")),
+    ("propose_breaks", found(), {}, (), (), engine.Run("try_breaks")),        # an advisory step's failure
+])
+def test_only_a_capped_route_passing_the_run_on_leaves_findings(step, result, attempts, reports, sent, then):
+    entry = engine.get(step, workflows.SPRINT_STEPS)
+    assert engine.next_step(entry, result, attempts, 3, reports=reports, asked={}, sent=sent) == then
+
+
+@pytest.mark.fr("FR-066")
+@pytest.mark.parametrize("kind, said, asked_before, in_doubt", [("change", "yes", False, True),
+    ("tidy-code", "yes", False, False), ("change", "no", False, False), ("change", "yes", True, False)])
+def test_only_a_change_read_as_changing_no_behaviour_is_asked_its_kind_once(kind, said, asked_before, in_doubt):
+    assert engine.kind_in_doubt(kind, [{"no_behaviour_change": said}, {"aligned": "yes"}], asked_before) is in_doubt
+
+
+@pytest.mark.fr("FR-066")
+@pytest.mark.parametrize("answer, chosen", [("a", "tidy-code"), ("B ", "tidy-tests"), ("tidy-tests", "tidy-tests"),
+                                            ("c", "change"), ("maybe", None)])
+def test_the_run_kind_question_holds_the_round_and_its_answer_is_a_letter_or_a_kind(answer, chosen):
+    assert engine.kind_chosen(answer) == chosen
+    assert set(engine.KIND_CHOICES.values()) <= set(workflows.RUN_KINDS)
+    assert engine.round_outcome([{}, {"aligned": "yes"}], 0, 3, asking_kind=True) == "questions"   # waits for it

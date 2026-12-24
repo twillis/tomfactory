@@ -10,6 +10,7 @@ import pytest
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from factory import driver, engine, operations, records, workflows
+from factory.agent import AgentResult
 from factory.store import open_store
 from tests.conftest import (BUILD, PLAN, WRONG, aligned_round, commit_files, drive_with, names, script,
                             sprint_settings, to_the_end)
@@ -225,3 +226,39 @@ def test_a_factory_error_inside_a_node_ends_the_run_needing_the_operator_and_is_
     assert run.reason == "the factory itself failed: ValueError: no edge leads from here"
     errors = [event.summary for event in store.query("events", {"run_id": run.id, "kind": "error"})]
     assert "ValueError: no edge leads from here" in errors
+
+
+# ---- what a run's end and a step's end say (2026-12-24) ----
+
+@pytest.mark.fr("FR-018")
+def test_a_run_that_left_no_findings_ends_accepted_as_clean(cycle):
+    run, _, store, _ = cycle(script())
+    assert (run.outcome, run.reason) == ("accepted", engine.ACCEPTED_CLEAN)
+    assert store.query("events", {"run_id": run.id, "kind": "left"}) == []
+
+
+ACCOUNT = "Updated the manual's outcome list."
+
+
+def replied(envelope):
+    return AgentResult(ok=True, text="", envelope=envelope, timed_out=False, denials=[], duration_seconds=0.1,
+                       tokens=None, cost_estimate=None, error=None)
+
+
+@pytest.mark.fr("FR-026")
+@pytest.mark.parametrize("reply, passed, account", [
+    (replied({"summary": ACCOUNT}), True, ACCOUNT),
+    (replied({"summary": ACCOUNT}), False, None),
+    (replied({"files_changed": []}), True, None),
+    (replied({"summary": "  "}), True, None),
+    (replied(None), True, None),
+    (None, True, None),
+], ids=["a passed step's summary", "a failed step", "no summary", "an empty summary", "no envelope", "a code step"])
+def test_a_passed_steps_end_carries_its_account_and_no_other_does(home, reply, passed, account):
+    store = open_store(home)
+    run = records.new_run(store, "Add a greeting", "/nowhere", "0" * 40)
+    doing = driver.Doing(store, run, engine.get("document", workflows.STEPS), None, None, 60)
+    with driver.recorded(doing, "", "0" * 40, {}):
+        doing.went(reply, [], engine.StepResult(passed, None if passed else "check"))
+    [ended] = store.query("events", {"run_id": run.id, "kind": "step_end"})
+    assert ended.payload.get("account") == account

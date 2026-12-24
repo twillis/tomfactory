@@ -6,6 +6,7 @@ import pathlib
 import pytest
 
 from factory import cli, operations, records
+from factory.store import Row
 from tests.conftest import in_process, on_the_plain_cycle, PLAN, script, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
@@ -130,6 +131,30 @@ def test_the_kind_of_run_is_chosen_with_a_flag(capsys, tmp_path, fake):
     code, out = run_cli(capsys, "request", "Trim the tests", "--target", str(target), "--kind", "tidy-tests")
     assert code == 0 and operations.get_run().run_kind == "tidy-tests"
     assert run_cli(capsys, "request", "x", "--target", str(target), "--kind", "everything")[0] == 2
+
+
+@pytest.mark.fr("FR-130")
+def test_agree_takes_each_note_named_with_take(capsys, monkeypatch):
+    took = []
+
+    def agree(run_id=None, take=()):
+        took.append((run_id, list(take)))
+        return Row(id=7)
+    monkeypatch.setattr(operations, "agree", agree)
+    code, out = run_cli(capsys, "agree", "7", "--take", "2", "--take", "3")
+    assert (code, took) == (0, [(7, [2, 3])]), out
+    assert "note 2 and note 3 taken into it" in out
+
+
+@pytest.mark.fr("FR-025")
+@pytest.mark.parametrize("payload, after", [
+    ({"passed": True, "failure": None, "account": "Updated the manual.\nAdded the entry."},
+     [" " * 10 + "Updated the manual.", " " * 10 + "Added the entry."]),
+    ({"passed": True, "failure": None}, []),
+], ids=["with an account", "without one, as before"])
+def test_an_events_account_is_printed_on_the_lines_after_it(payload, after):
+    event = Row(at="2026-12-24T10:00:05.000Z", kind="step_end", summary="document: passed", payload=payload)
+    assert cli.event_line(event).splitlines() == ["10:00:05  step_end    document: passed", *after]
 
 
 # ---- Story 3 ----

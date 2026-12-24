@@ -146,9 +146,9 @@ by an agent, each with its own persona. Six are done by plain code.
 | 9 | `check_survivors` | code | A test that still passed with what it claims broken sends the run to `strengthen_tests` (agent: test writer, test files only), **once**; then `test` and the breaks again. Found again, it is told to the review, not chased | nothing |
 | 10 | `check_scenario_breaks` | code | Each of your scenarios the run bound must have failed under at least one break, proof its steps check what they say; if not, `strengthen_tests` **once**, then the run is **rejected** (FR-194) | nothing |
 | 11 | `architecture_review` | agent: architect | Reviews the change for maintainability; adds suggestions and warnings to a backlog. **Advisory**: it never fails the run | documentation only |
-| 12 | `document` | agent: documenter | Writes an account of what changed, and fixes the docs under `docs_paths` that the change made untrue (FR-198); states figures only from what the factory measured (the record's "What the factory measured") | documentation only |
+| 12 | `document` | agent: documenter | Writes an account of what changed, and fixes the docs under `docs_paths` that the change made untrue (FR-198), searching with the history (`docs/runs/`, `docs/retros/`, the backlog's closed entries, the changelog's earlier entries) left out; states figures only from what the factory measured (the record's "What the factory measured") | documentation only |
 | 13 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals. A doc under `docs_paths` the change made untrue goes to `mend_docs` (agent: documenter, documentation only) **once**, then the review again; found again, the run is **rejected** (FR-197). A doc outside `docs_paths`, or any doc a tidy's review names, is named for the orchestrator to fix at merge (FR-200) | nothing |
-| 14 | `finish` | code | Ends the run as accepted | nothing |
+| 14 | `finish` | code | Ends the run as accepted, saying so in its reason where a step's findings were left for the merge | nothing |
 
 On a codebase that chooses the sprint cycle (below), step 1 is a dialogue instead: rounds of `dialogue_analyst`,
 `dialogue_planner`, `dialogue_architect` and `dialogue_check`, each asking you its own few short questions, until the
@@ -211,8 +211,12 @@ you what failed; a question still waiting is named, and `factory answer` carries
 Every run ends in exactly one of three outcomes, with a reason you can read:
 
 - **accepted** — the tests pass and the review found the result matches the request, the
-  plan and your ideals. The work is on a branch, waiting for you to merge it.
-- **rejected** — the review found a mismatch, or you abandoned the request.
+  plan and your ideals. The work is on a branch, waiting for you to merge it. Where a step's findings were left for
+  the merge, because its tries were used up, the reason says so and names the step ("accepted — with findings left for
+  the merge, from the converge step"), so an accepted run is never taken as clean without it. The findings are in the
+  run's record.
+- **rejected** — the review found a mismatch, you abandoned the request, or you answered a change's run-kind question
+  with a tidy (see "A change that says it alters no behaviour" below).
 - **needs-me** — the factory could not finish on its own.
 
 A spike, whose product is an answer and not a change, ends instead as **answered** or
@@ -310,11 +314,13 @@ factory answer --by orchestrator -- 176 "-- a SQL comment"   # after --, the ans
 factory note "Ruling: ..."          # a ruling or fact every agent reads from its next round on
 factory plan                        # the plan they propose, with its estimate
 factory agree                       # agree to it: this is not yet approval
+factory agree --take 2 --take 3     # agree, taking notes 2 and 3 on the plan into it (by the numbers it shows); no round runs
 factory approve                     # now build it
 ```
 
 Add `--kind tidy-tests` or `--kind tidy-code` for a change that must not alter behaviour, or `--kind spike`
-for a question to be answered by a throwaway probe; see below.
+for a question to be answered by a throwaway probe; see below. On a sprint codebase, a change request that says it
+alters no behaviour is asked which kind it should be before any plan (see "A change that says it alters no behaviour").
 
 This returns at once. A plan is written in the background, and a desktop notification tells
 you when it is ready.
@@ -338,6 +344,9 @@ factory costs                       # what every run cost, by phase, newest firs
 factory stop                        # stop a run; nothing it started is left running
 factory resume                      # carry on a run that stopped as needs-me: from where it stopped, or from main's head if it built nothing
 ```
+
+A passed step that gives an account of what it did (the documenter's, for one) prints that account under its end line
+in `factory show --step` and `factory watch` as soon as the step ends, while the run goes on.
 
 An approved run that stopped before it built anything starts again from the codebase's head when you resume it, if
 the head has moved, and its plan is re-checked against it first, as at approval (FR-125, FR-173).
@@ -544,8 +553,23 @@ transcript, and so the run's record. Refused on a run that has ended, or one not
   (or the run's attempt limit, if lower), the blocking points are put to you as a question.
 - Nothing blocking and nothing asked: the planner has proposed **aligned**, with the whole plan and its estimate.
   Only the agents propose it, and only when no one else raised anything blocking that round; notes raised beside it
-  are shown to you with the plan, under "Notes raised on this plan, not taken into it". You `factory agree`, or
-  reply with `factory revise "..."`, which begins another round.
+  are shown to you with the plan, under "Notes raised on this plan, not taken into it", each by its number ("Note 2,
+  the plan check: ..."). You `factory agree`, or reply with `factory revise "..."`, which begins another round.
+  To take a note into the plan without another round, agree with `factory agree --take <number>`, once per note. The
+  agreed plan is a new version that holds the taken notes in its own section, "Notes taken into the plan, when it was
+  agreed", directly after the plan's text, where the test writer and the builder read them as part of the plan. The
+  version you read is shown as agreed with notes taken into the next version, and is never sent back. Refused, with
+  nothing recorded, where the number names no note.
+
+**A change that says it alters no behaviour.** On a sprint codebase, a request sent as a change (the default kind)
+starts from a test that fails first. Where the analyst reads the ask as changing no behaviour (a rename, a move, a
+tidy), the factory asks you once in the run, before any plan, which it should be: `a` a tidy of the code, with the
+tests held still; `b` a tidy of the tests, with the code held still; or `c` a change after all. Answer it in the batch that `factory questions` shows
+(`factory answer`, or `factory answer --file`), or with `factory answer a` (or `b`, or `c`) where it is the only
+question waiting. A tidy ends the run as rejected, its reason giving the command to send the
+request again as that kind, `factory request --kind tidy-code --target … "…"` or `--kind tidy-tests`, and nothing is
+built. `c` carries on as planning did. The question is asked on the sprint cycle only: a change on an auto-cycle
+codebase, plain or spec kit, has no dialogue and is not asked.
 
 **Agreement is not approval.** An agreed plan waits as a run awaiting approval, approved whenever you choose; one run
 at a time, as always. If the codebase's head has moved since the dialogue read it, `factory approve` starts the run's

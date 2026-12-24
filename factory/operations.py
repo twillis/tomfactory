@@ -417,22 +417,48 @@ def _moved_since_approval(store, run, steps) -> str | None:
     return then if restarted else None
 
 
-def agree(run_id=None) -> dict:
-    """Agree to the plan the agents proposed aligned. Agreement is not approval: the run waits for that (FR-122)."""
+def agree(run_id=None, take=()) -> dict:
+    """Agree to the plan the agents proposed aligned, or a paused dialogue's draft. Agreement is not approval: the run
+    waits for that (FR-122). Notes raised on the plan may be taken into it by their numbers (`take`): the plan is
+    agreed as a new version holding them, and the version read is superseded by it, never sent back. No planning
+    round runs (2026-12-24)."""
     store = _open()
     _catch_up(store)
     run = _run_awaiting_decision(store, run_id)
     current = records.current_plan(store, run.id)
-    drafted = dialogue.latest_draft(store, run.id)
-    if dialogue.paused(store, run.id) and drafted and not (current and current.decision == "pending"):
-        current = records.add_plan(store, run.id, dialogue.proposal(store, run, drafted),     # the draft (FR-124)
-                                   drafted.get("ideals_addressed") or [], drafted.get("conflicts") or [])
-    if not dialogue.rounds(store, run.id) or not current or current.decision != "pending":
+    pending = current is not None and current.decision == "pending"
+    drafted = None if pending or not dialogue.paused(store, run.id) else dialogue.latest_draft(store, run.id)
+    if not dialogue.rounds(store, run.id) or not (pending or drafted):
         raise Refused(f"run {run.id} has no plan proposed for agreement"
                       + (f"; plan version {current.version} is {current.decision}" if current else ""))
-    records.decide(store, run.id, "agreed")
-    records.event(store, run.id, "agreed", f"plan version {current.version} agreed", {"version": current.version})
+    notes = dialogue.round_notes(store, run.id, None if drafted else current.version)
+    taken = _taken(run, notes, take)
+    with store.transaction():
+        if drafted:         # the draft of a dialogue paused at its budget (FR-124)
+            records.add_plan(store, run.id, dialogue.proposal(store, run, drafted, notes, taken),
+                             drafted.get("ideals_addressed") or [], drafted.get("conflicts") or [])
+        elif taken:         # the version read gives way to one that holds the notes taken
+            said = dialogue.proposed_in(store, run.id, current.version)
+            records.decide(store, run.id, "superseded")
+            records.add_plan(store, run.id, dialogue.proposal(store, run, said, notes, taken),
+                             current.ideals_addressed, current.conflicts)
+        agreed = records.decide(store, run.id, "agreed")
+        took = {"took": taken} if taken else {}
+        records.event(store, run.id, "agreed", f"plan version {agreed.version} agreed",
+                      {"version": agreed.version, **took})
     return store.get("runs", run.id)
+
+
+def _taken(run, notes, take) -> list[int]:
+    """The numbers of the notes to take into a plan as it is agreed, each once, in order. Refused, with nothing
+    recorded, where the plan has no such note."""
+    taken = sorted(set(take))
+    if taken and not notes:
+        raise Refused(f"run {run.id}'s plan has no notes to take")
+    missing = [number for number in taken if not 1 <= number <= len(notes)]
+    if missing:
+        raise Refused(f"run {run.id}'s plan has notes numbered 1 to {len(notes)}; there is no note {missing[0]}")
+    return taken
 
 
 def revise(run_id=None, comment="") -> dict:
@@ -468,10 +494,23 @@ def abandon(run_id=None) -> dict:
         records.decide(store, run.id, "abandoned")
     steps = driver.workflow_of(run)
     then = engine.after_wait("abandon", engine.get(run.current_step, steps), steps)
+    return _end_unbuilt(store, run, then.outcome, then.reason)
+
+
+def _end_unbuilt(store, run, outcome, reason) -> dict:
+    """End a run that built nothing, and return it ended: its checkout removed first, so no run record is
+    committed for it, then ended with `outcome` and `reason`. A run already ended needing the operator is set aside
+    with that reason instead, as driver.end_run leaves an ended run as it is, and the operator told. The queue then
+    goes on."""
     Workspace.of(run).remove()
-    ended = driver.end_run(store, run.id, then.outcome, then.reason)
+    if store.get("runs", run.id).state != "ended":
+        driver.end_run(store, run.id, outcome, reason)
+    else:
+        records.set_aside(store, run.id, reason)
+        driver.tell(store, run.id, "rejected", reason)
     start_next(store)
-    return ended
+    return store.get("runs", run.id)
+
 
 def stop(run_id=None) -> dict:
     """Stop a run that is being worked. Nothing it started is left running; its record is kept."""
@@ -561,20 +600,12 @@ def answer(run_id=None, text="", by="operator") -> dict:
 
 
 def _answer_batch(store, run, waiting, text, by, ended) -> dict:
-    if any(dialogue.MARK.match(line) for line in text.splitlines()):
-        try:
-            answers = dialogue.parse_batch(text, waiting, by)
-        except ValueError as problem:
-            raise Refused(str(problem)) from None
-    elif len(waiting) == 1 and text.strip():
-        answers = {waiting[0].id: dialogue.Answer(text.strip(), by)}
-    else:
-        raise Refused(f"{len(waiting)} questions are waiting: answer them with factory answer, which opens them in"
-                      " your editor, or with factory answer --file, from the batch factory questions shows")
+    answers = _batch_answers(waiting, text, by)
     budget = [q for q in waiting if q.step == dialogue.BUDGET]
     more = [engine.spend_more(answers[q.id].text) for q in budget]
     if None in more:
         raise Refused("the budget question takes yes or no: whether to spend more on the dialogue")
+    chosen = _kind_chosen(waiting, answers)
     merged = dialogue.merged_into(store, run.id)
     with store.transaction():
         for q in waiting:
@@ -587,12 +618,47 @@ def _answer_batch(store, run, waiting, text, by, ended) -> dict:
         if False in more:      # paused at its budget: the run waits, everything kept, to go on later (FR-124)
             records.event(store, run.id, "paused", f"paused at its budget, after round {waiting[0].round}",
                           {"round": waiting[0].round})
+    if chosen and chosen[0] != "change":    # a tidy ends the run, never reopened, to be requested as one (Q856)
+        return _end_unbuilt(store, run, "rejected", _send_again(run, *chosen))
     if False in more:
         run_record.write(store, run, Workspace.of(run), run_record.paused_message(store, run))
         return store.get("runs", run.id)
     if ended:
         run, _ = _reopened(store, run)    # a needs-me run is reopened before it carries on (FR-180)
     return _carry_on(store, run, "revise")
+
+
+def _batch_answers(waiting, text, by) -> dict:
+    """The answers to a dialogue's waiting batch, by question: the batch with each answer under its question, or
+    plain words where one question waits (FR-121)."""
+    if any(dialogue.MARK.match(line) for line in text.splitlines()):
+        try:
+            return dialogue.parse_batch(text, waiting, by)
+        except ValueError as problem:
+            raise Refused(str(problem)) from None
+    if len(waiting) == 1 and text.strip():
+        return {waiting[0].id: dialogue.Answer(text.strip(), by)}
+    raise Refused(f"{len(waiting)} questions are waiting: answer them with factory answer, which opens them in"
+                  " your editor, or with factory answer --file, from the batch factory questions shows")
+
+
+def _kind_chosen(waiting, answers) -> tuple[str, str] | None:
+    """The kind of run chosen in answer to the run-kind question in this batch, and who chose it; None where it is
+    not in the batch. Refused, before anything is recorded, where the answer names no kind."""
+    asked = next((q for q in waiting if q.step == dialogue.KIND), None)
+    if asked is None:
+        return None
+    kind = engine.kind_chosen(answers[asked.id].text)
+    if kind is None:
+        raise Refused("the run-kind question takes a, b or c: a tidy of the code, a tidy of the tests, or a change"
+                      " after all")
+    return kind, answers[asked.id].by
+
+
+def _send_again(run, kind, by) -> str:
+    """Why a run asked to be a tidy ends: what to do first, and who answered (the operator's b to Q856, FR-139)."""
+    again = f"factory request --kind {kind} --target {shlex.quote(run.target)} {shlex.quote(run.request)}"
+    return f"send it again as a {kind}, as the {by} answered: {again}; nothing was built"
 
 
 def note(run_id=None, text="", by="the operator") -> dict:

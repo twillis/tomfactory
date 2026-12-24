@@ -4,6 +4,36 @@
 
 ### Added
 
+- **Four small fixes from use: what a run left is named, the documenter's searches and account, notes taken at
+  agreement, and a change that alters no behaviour is asked about (FR-018, FR-026, FR-066, FR-130, FR-198).** The
+  change record is `specs/001-near-loop-factory/changes/2026-12-24-small-fixes-from-use.md`.
+  - **An accepted run that left findings says so.** When a step's findings were left for the merge, its tries used
+    (a capped route that passed the run on, such as converge's `weak_then`), the run still ends accepted, but its end
+    line names the step: "accepted — with findings left for the merge, from the converge step". Before, it read as
+    clean. The factory records a `left` event for each such step; a run with nothing left ends as before.
+  - **The documenter searches without the history, and its account is shown with its step.** Its prompt now says to
+    leave out `docs/runs/`, `docs/retros/` and the backlog's closed entries, and to read only the top of the changelog,
+    where this change's entry goes. A passed step's account (its summary) is printed under its end line in
+    `factory show --step` and `factory watch` while the run goes on, instead of appearing only in the run record at the
+    end.
+  - **A plan's notes can be taken into it at agreement.** `factory agree --take <number>` takes a note the plan shows,
+    by its number, into the agreed plan, with no planning round. Notes are numbered ("Note 2, the plan check: …") in
+    the plan and in a paused dialogue's transcript. The version read is recorded as `superseded`, never sent back, and
+    the test writer and the builder read the taken notes as part of the plan. Refused, with nothing recorded, for a
+    number that names no note.
+  - **A change that says it alters no behaviour is asked about first.** On the sprint cycle, the analyst reports
+    `no_behaviour_change`; on a change run that says yes, the factory asks before any plan whether it should be a tidy
+    of the code (`a`), a tidy of the tests (`b`), or a change after all (`c`). A tidy ends the run as rejected, its
+    reason giving the `factory request --kind …` command to send it again. The auto cycle has no analyst and is not
+    asked.
+  - Store: the plans table gains `superseded` at version 10; an older home is brought up to date when it is opened.
+  - To see it: `pytest tests/test_a_run_ends_saying_what_it_left.py tests/test_the_documenters_work_shown.py
+    tests/test_taking_a_plan_note.py tests/test_choosing_a_run_kind.py`.
+  - Measured by the run's tests, after the build (test, attempt 1): `1588 passed, 67 skipped, 5 deselected, 2 warnings
+    in 437.61s (0:07:17)`. Coverage is not measured on this codebase.
+  - This run adds 546 lines of tests, over the codebase's budget of 300, and removes or rewrites 8; no test file is
+    deleted. The factory recorded that the tests may not be proportionate to the change.
+
 - **A break runs only the tests that judge it, and converge's send-back of unbuilt work is its own (FR-185, FR-059,
   FR-105).** Before, each break in `try_breaks` ran every test file the run changed, so a 67-break run on a target
   took 261 minutes, and a second round of 29 took 112 more. A break now runs alone with the red command the file
