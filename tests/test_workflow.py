@@ -199,7 +199,8 @@ def test_what_follows_a_step(name, result, attempts, expected):
 @pytest.mark.fr("FR-105")
 @pytest.mark.parametrize("verdict, attempts, sent, overrides, expected", [
     ("rework", {"build": 2}, (), {}, Run("build")),               # the build's own runs do not use up the send-back
-    ("rework", {"build": 1}, ("rework",), {}, Run("retro")),      # found again, the work is a deviation
+    # found again, the work is a deviation
+    ("rework", {"build": 1}, ("rework",), {}, Run("retro", left="converge")),
     ("rework", {"build": 1}, ("weak_then",), {}, Run("build")),   # another verdict's send-back does not count
     ("rework", {"build": 1}, ("rework",), {"converge": {"rework_at_most": 2}}, Run("build")),    # the codebase's cap
     ("rework", {"build": 3}, (), {}, ended("needs-me")),          # the limit holds: the fresh count is the carrier's

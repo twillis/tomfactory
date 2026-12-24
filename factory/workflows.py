@@ -227,7 +227,8 @@ def _speaker(name, persona, on_pass, inputs=(), envelope=None, checks=(), **entr
 
 
 DIALOGUE = [
-    _speaker("dialogue_analyst", "analyst", "dialogue_planner", envelope={}),
+    _speaker("dialogue_analyst", "analyst", "dialogue_planner",
+             envelope={"no_behaviour_change": ("yes", "no")}),    # the ask says it alters no behaviour (Q855)
     # It proposes aligned with the plan and an estimate, or asks something: its own check holds it to one (FR-122).
     _speaker("dialogue_planner", "planner", "dialogue_architect", checks=("dialogue_moves", "plan_edits_allowed"),
              smells=("plan_lines_within_length",),

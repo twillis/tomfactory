@@ -226,11 +226,14 @@ def checked(questions):
     return [f"no ruling in the standing documents settles: {q}" for q in questions]
 
 
-def speaks(questions=(), measure=(), blocking=None, notes=(), cost=0.0):
+def speaks(questions=(), measure=(), blocking=None, notes=(), cost=0.0, no_behaviour_change="no"):
     """The analyst's batch, or with `blocking` the architect's or the plan check's: what would break the build or
-    contradict a ruling, and the notes the planner may take or leave (FR-130)."""
+    contradict a ruling, and the notes the planner may take or leave (FR-130). The analyst's says whether the ask
+    changes no behaviour (Q855)."""
     said = {"questions": list(questions), "measure": list(measure), "rulings_checked": checked(questions)}
-    if blocking is not None:
+    if blocking is None:
+        said["no_behaviour_change"] = no_behaviour_change
+    else:
         said.update(blocking=list(blocking), notes=list(notes))
     return {"envelope": said, "cost": cost}
 

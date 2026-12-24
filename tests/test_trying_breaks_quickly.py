@@ -185,6 +185,6 @@ def _found_again(ctx):
 
 @then("the run goes on to the retro with the finding recorded, and the build does not run again")
 def _left_for_the_review(ctx):
-    assert ctx["then"] == Run("retro"), ctx["then"]
+    assert ctx["then"] == Run("retro", left="converge"), ctx["then"]
     latest = ctx["store"].query("steps", {"run_id": ctx["run"].id, "name": "converge"})[-1]
     assert latest.produced["unbuilt"] == REWORK["unbuilt"]
