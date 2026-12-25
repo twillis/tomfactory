@@ -21,7 +21,7 @@ from dataclasses import dataclass, field, replace
 
 from factory import config, own_files, proc, run_record, sandbox, speckit, workspace
 from factory.config import under
-from factory.engine import (ACCEPT, ALREADY_TRUE_FROM, BREAKS_FROM, GENERATE_TIMEOUT_SECONDS, GENERATOR,
+from factory.engine import (ACCEPT, ALREADY_TRUE_FROM, BREAKS_FROM, GENERATE_TIMEOUT_SECONDS, GENERATOR, GREEN_FROM,
                             KNOWN_TESTS_FROM, CheckResult, comparable_name, verdicts)
 
 REGISTRY: dict = {}
@@ -47,6 +47,8 @@ class CheckContext:
     store: object = None        # the factory's records, for a smell that compares with an earlier step (FR-110)
     refused: list = field(default_factory=list)     # deletions the agent asked for that were not made (FR-135)
     generated: set = field(default_factory=set)     # files the codebase's generator changed after the step (FR-170)
+    built: tuple = ()           # a run built one scenario at a time: the scenarios built before this one (FR-205)
+    later: tuple = ()           # and those still to come, which red and test excuse (FR-205)
 
 
 def register(name):
@@ -602,6 +604,8 @@ def measured_before(store, run_id) -> dict | None:
 def coverage_holds(ctx) -> CheckResult:
     """Coverage after the run is not below the codebase's floor, and the run did not lower it by more than the
     codebase allows (FR-110). A smell: reported, never a reason to send work back."""
+    if ctx.later:       # a focused green runs part of the suite (FR-205)
+        return CheckResult(True, "judged at the last scenario's green, over the whole suite")
     settings = ctx.target_config
     after = _coverage(ctx)
     if not after:
@@ -625,12 +629,22 @@ def coverage_holds(ctx) -> CheckResult:
 @register("baseline")
 def baseline(ctx) -> CheckResult:
     """Before anything changes: the existing tests pass, or there are none. It keeps which tests there were, as its
-    report names them, so red can judge only the run's new ones (FR-176)."""
+    report names them, so red can judge only the run's new ones (FR-176); and, where the codebase has a scenario
+    report, which of the operator's scenarios ran (FR-192) and which are left to build, in their files' order
+    (FR-205)."""
     none = ctx.target_config.no_tests_exit_code
     judged = _tests_judged(ctx, lambda code: (True, "no prior tests") if code == none else
                            (True, "") if code == 0 else (False, "the existing tests were already failing"))
+    if (ran := _scenarios_run(ctx)) is not None:
+        judged = replace(judged, scenarios=sorted(ran),
+                         to_build=[name for name in _operator_scenarios(ctx) if name not in ran])
+    return _keeping_known(ctx, judged)
+
+
+def _keeping_known(ctx, judged) -> CheckResult:
+    """`judged`, keeping a short hash of each test its report names, so red can tell the run's new tests from the ones
+    there before (FR-176, FR-205); as it was where there is no report."""
     cases = _cases(ctx)
-    judged = replace(judged, scenarios=sorted(ran)) if (ran := _scenarios_run(ctx)) is not None else judged
     return replace(judged, known=sorted({_short(test) for test, _ in cases})) if cases is not None else judged
 
 
@@ -643,12 +657,17 @@ def baseline(ctx) -> CheckResult:
 @register("scenarios_bound")
 def scenarios_bound(ctx) -> CheckResult:
     """Every scenario of the operator's has a test that runs it (FR-192): the scenario report red's tests wrote, or
-    the baseline's, names it. A scenario no test binds is never run, so it could never stop a run."""
+    the baseline's, names it. A scenario no test binds is never run, so it could never stop a run. In a run built one
+    scenario at a time, the scenarios still to come are excused, and one bound before its turn is refused (FR-205)."""
     wanted, unread = _scenarios_wanted(ctx)
     if unread:
         return unread
     ran = (_scenarios_run(ctx) or {}).keys() | set(_scenarios_before(ctx))
-    missing = [name for name in wanted if name not in ran]
+    early = [name for name in ctx.later if name in ran]
+    if early:
+        return CheckResult(False, "these scenarios are bound before their turn: " + "; ".join(early[:FAILING_KEPT])
+                           + ". Bind only the scenario this step builds")
+    missing = [name for name in wanted if name not in ran and name not in ctx.later]
     if missing:
         return CheckResult(False, "these scenarios of the operator's have no test that runs them: "
                            + "; ".join(missing[:FAILING_KEPT]) + ". Bind each with the codebase's Gherkin runner, "
@@ -659,15 +678,20 @@ def scenarios_bound(ctx) -> CheckResult:
 @register("scenarios_pass")
 def scenarios_pass(ctx) -> CheckResult:
     """Every scenario of the operator's ran with the whole suite and each of its steps passed (FR-192): the run is
-    done only when they pass. A skipped or undefined step is not a pass."""
+    done only when they pass. A skipped or undefined step is not a pass. While scenarios are left to build, the
+    focused green judges those built so far (FR-205)."""
     wanted, unread = _scenarios_wanted(ctx)
     if unread:
         return unread
+    so_far = ""
+    if ctx.later:       # a focused green names only the scenarios built so far (FR-205)
+        wanted, so_far = [name for name in _bound_scenarios(ctx) if name not in ctx.later], " built so far"
     ran = _scenarios_run(ctx) or {}
     wrong = [f"{name} ({'not run' if name not in ran else 'did not pass'})" for name in wanted if not ran.get(name)]
     if wrong:
         return CheckResult(False, "these scenarios of the operator's do not pass: " + "; ".join(wrong[:FAILING_KEPT]))
-    return CheckResult(True, f"each of the operator's {len(wanted)} scenarios passes")
+    return CheckResult(True, f"each of the {len(wanted)} scenarios{so_far} passes" if so_far
+                       else f"each of the operator's {len(wanted)} scenarios passes")
 
 
 TAG_LATER = "@wip"      # a scenario written ahead of its run: left out until that run takes the tag off
@@ -751,6 +775,14 @@ def _feature_file(ctx, uri, files) -> str:
     return next((file for file in files if file == path or file.endswith("/" + path)), path)
 
 
+def _broken_earlier(ctx) -> list[str]:
+    """Each scenario built before this one that the scenario report shows not passing or does not show at all
+    (FR-205); none where the report cannot be read, which `scenarios_pass` says, so a missing report is not blamed
+    on the build."""
+    ran = _scenarios_run(ctx)
+    return [name for name in ctx.built if not ran.get(name)] if ran is not None else []
+
+
 def _scenarios_before(ctx) -> list[str]:
     """The operator's scenarios the run's baseline report already ran, as `baseline` kept them."""
     step = _latest_step(ctx, KNOWN_TESTS_FROM)
@@ -802,10 +834,11 @@ def _judged_red(none, code) -> tuple[bool, str]:
 def _run_alone(ctx, judge) -> CheckResult | None:
     """The run's own test files, run alone with the codebase's red command (FR-152): what they did, where it settles
     red (a test among them failing, as the test report names, or a timeout); else None, for the whole suite."""
-    paths = run_test_files(ctx.checkout, ctx.target_config)
-    if not paths:
+    argv = _focused_argv(ctx)
+    if argv is None:
         return None
-    alone = _tests_judged(ctx, judge, config.red_argv(ctx.target_config, paths))
+    paths = run_test_files(ctx.checkout, ctx.target_config)
+    alone = _tests_judged(ctx, judge, argv)
     if alone.timed_out:
         return alone
     if alone.passed and (alone.failing or {}).get("count"):
@@ -817,6 +850,14 @@ def _run_alone(ctx, judge) -> CheckResult | None:
                 "it as a guard on existing behaviour, list it in already_true with why"))
         return replace(alone, note="the run's test files, run alone, fail: " + ", ".join(paths))
     return None
+
+
+def _focused_argv(ctx) -> list[str] | None:
+    """The focused tests (FR-152, FR-205): the codebase's red command over the run's own test files; None where it
+    names no red command or the run has no test files of its own."""
+    settings = ctx.target_config
+    paths = run_test_files(ctx.checkout, settings) if settings.red_command else []
+    return config.red_argv(settings, paths) if paths else None
 
 
 def _cases(ctx) -> list[tuple[str, bool]] | None:
@@ -850,9 +891,10 @@ def _short(test) -> str:
 
 
 def _holding(ctx) -> list[str]:
-    """The run's new tests that held, as red's report names them: new meaning not among the tests the baseline's
-    report named (FR-176). Where the baseline kept no names (no report), none is judged, so red decides as before."""
-    known = _known_before(ctx)
+    """The run's new tests that held, as red's report names them: new meaning not among the tests the baseline or the
+    previous scenario's green named (FR-176, FR-205). Where the baseline kept no names (no report), none is judged,
+    so red decides as before."""
+    known = _known_at_red(ctx)
     if known is None:
         return []
     return [test for test, held in _cases(ctx) or [] if held and _short(test) not in known]
@@ -871,6 +913,21 @@ def _known_before(ctx) -> set | None:
     checks = step.checks if step is not None else None
     found = next((check["known"] for check in checks or [] if check.get("known") is not None), None)
     return set(found) if found is not None else None
+
+
+def _known_at_red(ctx) -> set | None:
+    """The tests red takes as there before: the baseline's, and those the latest passing `test` since the baseline
+    named, that is the previous scenario's green in a run built one at a time (FR-205); None where the baseline kept
+    none."""
+    known = _known_before(ctx)
+    baseline = _latest_step(ctx, KNOWN_TESTS_FROM)
+    if known is None or baseline is None:
+        return known
+    greens = ctx.store.query("steps", {"run_id": ctx.run.id, "name": GREEN_FROM}, order="-id")
+    green = next((step for step in greens if step.passed and step.id > baseline.id), None)
+    kept = next((check["known"] for check in (green.checks if green else None) or [] if check.get("known") is not None),
+                [])
+    return known | set(kept)
 
 
 def _already_true(ctx) -> list[str]:
@@ -968,8 +1025,23 @@ def _is_test_file(name, patterns) -> bool:
 
 @register("tests_pass")
 def tests_pass(ctx) -> CheckResult:
-    """Every test passes: the new ones and the ones that were already there."""
-    return _tests_judged(ctx, lambda code: (code == 0, "" if code == 0 else "the tests fail"))
+    """Every test passes: the new ones and the ones that were already there. While scenarios are left to build after
+    this one (FR-205), only the focused tests run: the red command over the run's own test files, which hold the
+    glue of the scenarios built so far and the tests placed under them (the operator, 2026-12-25: "just focused test
+    for each scenario for quickness and the whole suite at review time"); the whole suite runs after the last, and on
+    a codebase with no red_command. A pass keeps the tests it named, for red to read (FR-176); a failure names each
+    scenario built before this one that the scenario report shows not passing or does not show at all."""
+    def judge(code):
+        if code == 0:
+            return True, ""
+        broken = _broken_earlier(ctx)
+        return False, "the tests fail" + ("; this build broke scenarios built before it: "
+                                          + "; ".join(broken[:FAILING_KEPT]) if broken else "")
+    argv = _focused_argv(ctx) if ctx.later else None
+    judged = _tests_judged(ctx, judge, argv)
+    if argv:        # part of the suite: its coverage is not the run's (FR-110)
+        judged = replace(judged, measured=None)
+    return _keeping_known(ctx, judged) if judged.passed else judged
 
 
 # ---- breaks: would each new test fail if what it claims were broken? (FR-185) ----

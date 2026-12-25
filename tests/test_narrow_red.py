@@ -73,7 +73,8 @@ class WrittenBy:
 
     def query(self, table, where=None, order=None, limit=None):
         assert table == "steps" and where["run_id"] == 1
-        rows = self.steps[where["name"]][::-1] if order == "-id" else self.steps[where["name"]]
+        named = self.steps.get(where["name"], [])
+        rows = named[::-1] if order == "-id" else named
         return rows[:limit] if limit else rows
 
 

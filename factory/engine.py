@@ -28,6 +28,7 @@ ANSWERERS = ("operator", "orchestrator")   # who may answer through `factory ans
 ACCEPT = "accept"               # the verdict that passes a judging step; every other verdict is a route
 DEFECTIVE_TESTS = "defective_tests"     # where a builder's reply names the tests no build can pass (FR-150)
 KNOWN_TESTS_FROM = "baseline"   # the step whose check keeps which tests were there before the run (FR-176)
+GREEN_FROM = "test"     # the step whose passing report names the tests each scenario's build left passing (FR-205)
 ALREADY_TRUE_FROM = "write_tests"   # the step whose reply names, in `already_true`, new tests that pin what is there
 BREAKS_FROM = "propose_breaks"   # the step whose reply proposes, in `breaks`, an edit each new test should fail under
 WAIT = "WAIT"                   # as an on_pass: stop and wait for the operator
@@ -56,13 +57,16 @@ class CheckResult:
     measured: dict | None = None    # what a test run measured beside passing: {"coverage": %, "files": {name: %}}
     failing: dict | None = None     # what its test report names as failing (FR-141): {"count": n, "tests":
                                     # [{"test": id, "message": text}, ...]}, the first checks.FAILING_KEPT of them
-    known: list | None = None       # the baseline only: a short hash of each test its report names, so red can
-                                    # tell the run's new tests from the ones there before (FR-176)
+    known: list | None = None       # the baseline, and a passing `test`: a short hash of each test its report
+                                    # names, so red can tell the run's new tests from the ones there before (FR-176,
+                                    # FR-205)
     exit_code: int | None = None    # a check that runs a command: how it exited; None if it hit its time limit
     survived: list | None = None    # the break check only: each test that held under its break, as
                                     # {"test", "break", "why"} (FR-185), what sends the run to strengthen_tests
     scenarios: list | None = None   # the baseline only: the operator's scenarios its scenario report ran, as
                                     # "<feature file>: <title>", so red asks a test only of the ones without (FR-192)
+    to_build: list | None = None    # the baseline only: the operator's scenarios its report did not run, in the order
+                                    # their files give them; the run builds them one at a time (FR-205)
 
 
 @dataclass
@@ -172,6 +176,8 @@ class Step:
     dialogue: bool = False              # agent steps: it speaks in a planning dialogue, its reply a batch (FR-120)
     on_moved: str | None = None         # a dialogue's waiting step: where approval leads when the codebase has
                                         # moved since the dialogue read it (FR-125)
+    next_scenario: str | None = None    # a step that ends one scenario's build: where the next scenario's starts,
+                                        # while the run has one left (FR-205)
 
     def __post_init__(self):
         def wrong(problem):
@@ -275,7 +281,7 @@ def effort_for(step, tries, climbs_to=EFFORT_CLIMBS_TO) -> str:
 # ---- what happens next ----
 
 def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, sent,
-              left=()) -> Run | Wait | Ask | Replan | End:
+              left=(), scenarios_left=0) -> Run | Wait | Ask | Replan | End:
     """Given how a step went, what the run does now. The whole decision logic, in order.
 
     `attempts` maps a step's name to how many times it has run in this run, counted from the operator's latest
@@ -288,6 +294,9 @@ def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, s
     counts its own (FR-059).
     `left` is each step whose findings an earlier move left for the merge (`Run.left`), oldest first; an accepted end
     names them.
+    `scenarios_left` is unrelated to `left`: in a run built one scenario at a time, how many of the operator's
+    scenarios are still to build once this step is recorded (FR-205). A passing step that ends a scenario's build goes
+    to its `next_scenario` while any is left, and on to its `on_pass` after the last.
     """
     note = result.failed_check.note if result.failed_check else ""
     if result.failure == "guard":
@@ -336,6 +345,8 @@ def next_step(step, result, attempts, limit, found=None, reports=(), *, asked, s
         return End("accepted", _accepted_reason(left))
     if step.on_pass == END_AS_FOUND:
         return as_found(found)
+    if step.next_scenario and scenarios_left:
+        return Run(step.next_scenario)
     return Run(step.on_pass)
 
 
@@ -365,6 +376,16 @@ def new_work_routes(steps) -> list[tuple[str, str, str]]:
     the step it is sent to, whose attempts are counted afresh from it (Q785)."""
     return [(entry.name, verdict, route.step) for entry in steps for verdict, route in entry.routes.items()
             if isinstance(route, Rework) and route.new_work]
+
+
+def scenario_steps(steps) -> list[str]:
+    """The steps built afresh for each scenario (FR-205): on the main path, from the step `next_scenario` names
+    through the step that names it. Their attempts and grade are counted from the scenario's start."""
+    ender = next((entry for entry in steps if entry.next_scenario), None)
+    if ender is None:
+        return []
+    names = [entry.name for entry in main_path(steps)]
+    return names[names.index(ender.next_scenario):names.index(ender.name) + 1]
 
 
 def comparable_name(name) -> tuple:

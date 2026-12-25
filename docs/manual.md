@@ -1178,7 +1178,9 @@ step fails as a guard (`deletions_inside`). A deletion is committed with the ste
 
 The inputs a prompt can use, written `{{name}}` in the prompt file: `request`, `run_kind`,
 `ideals`, `constitution`, `plan`, `previous_plan`, `comment`, `test_paths`, `docs_paths`, `backlog_file`, `backlog_done_file`,
-`test_files`, `failure`, `question`, `diff`, `test_output`, `run_facts`, `friction`, `operator_feedback`, `asked`, `findings`, `run_name`, `red_output`, `planning_answers`, for a dialogue `round`,
+`test_files`, `failure`, `question`, `diff`, `test_output`, `run_facts`, `friction`, `operator_feedback`, `asked`,
+`findings`, `run_name`, `red_output`, `scenario` (the scenario a step builds, FR-205), `planning_answers`, for a
+dialogue `round`,
 `dialogue`, `draft`, `similar_runs`, `standing`, `what_it_uses`, `to_merge` and `codebase_moved`, for the documenter `measured`
 (what the factory measured of the tests, budget, smells and coverage, the only figures it may state; the retro is
 given it too), for the architect `readability` (the functions the readability smell flagged, to judge), for the

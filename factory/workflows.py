@@ -37,7 +37,7 @@ STEPS: list[Step] = [
          on_pass="red", checks=("tests_added", "edge_cases_stated", "no_runner_hooks", "then_steps_check"),
          smells=("tests_within_budget", "lines_within_length"),
          on_fail=Rework("write_tests"),
-         inputs=("request", "plan", "what_it_uses", "test_paths", "limits", "failure"),
+         inputs=("request", "plan", "what_it_uses", "test_paths", "limits", "failure", "scenario"),
          envelope={"summary": "text", "test_files": "list", "edge_cases": "list"}),
 
     Step("red", "code", on_pass="build", checks=("tests_fail_first", "scenarios_bound"),
@@ -50,7 +50,8 @@ STEPS: list[Step] = [
     Step("build", "agent", persona="code_writer", capabilities="read+edit", may_change="not_tests",
          on_pass="test", routes={"test_defect": Rework("mend_tests", at_most=2, then="test", once_per_test=True)},
          smells=("lines_within_length", "readable", "shapes"), on_fail=Rework("build"),
-         inputs=("request", "plan", "what_it_uses", "constitution", "ideals", "test_files", "limits", "failure"),
+         inputs=("request", "plan", "what_it_uses", "constitution", "ideals", "test_files", "limits", "failure",
+                 "scenario"),
          envelope={"summary": "text", "files_changed": "list", "verdict": "verdict", "reasons": "list",
                    DEFECTIVE_TESTS: "list"}),
 
@@ -63,11 +64,13 @@ STEPS: list[Step] = [
          inputs=("request", "plan", "test_paths", "limits", "failure", "defective_tests", "failing_tests"),
          envelope={"summary": "text", "mended": "list"}),
 
+    # A run binding the operator's scenarios builds them one at a time (FR-205): a passing `test` goes back to
+    # write_tests while one is left to build, and on to the breaks after the last. A tidy builds none.
     Step("test", "code", on_pass="propose_breaks",
          checks=("tests_pass", "scenarios_pass", "no_runner_hooks", "then_steps_check"),
          smells=("coverage_holds",),
          on_fail=Rework("build"),
-         commit_after=True),
+         commit_after=True, next_scenario="write_tests"),
 
     # Would each new test fail if what it claims were broken? A reviewer proposes one break of the run's own lines
     # for each; the factory makes them one at a time and puts the checkout back after each (FR-185). What it finds is
@@ -269,7 +272,7 @@ SPRINT_STEPS: list[Step] = [
 
 def _tidy(step: Step, planning=(_plain["plan"],)) -> list[Step]:
     return [*planning, replace(_plain["baseline"], on_pass=step.name), step,
-            replace(_plain["test"], on_pass="architecture_review", on_fail=Rework(step.name)),
+            replace(_plain["test"], on_pass="architecture_review", on_fail=Rework(step.name), next_scenario=None),
             replace(_plain["architecture_review"], on_pass="review"),
             replace(_plain["review"], routes={"reject": Rework(step.name)}),    # a rejection guides another try
             _plain["finish"]]

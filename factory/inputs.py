@@ -126,6 +126,12 @@ def _red_output(src):
     return reds[-1].produced["output"] if reds else ""
 
 
+def _scenario(src):
+    """The scenario this step builds, in a run built one at a time (FR-205); filled in by its run. It assumes a
+    Gherkin runner that binds one scenario alone, as pytest-bdd's `@scenario` does."""
+    return ""
+
+
 def _test_output(src):
     outputs = [r.produced["output"] for r in src.finished if r.kind == "code" and (r.produced or {}).get("output")]
     return outputs[-1] if outputs else ""
@@ -335,6 +341,7 @@ INPUTS = {
     "diff": lambda src: src.checkout.diff_since_base(leaving_out=run_record.name(src.run)),
     "test_output": _test_output,
     "red_output": _red_output,
+    "scenario": _scenario,
     "run_facts": lambda src: "\n".join(run_record.facts(src.store, src.run)),
     "friction": _friction,
     "operator_feedback": _operator_feedback,
