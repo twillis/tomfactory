@@ -14,6 +14,9 @@ readability_command = ".venv/bin/complexipy factory --isolated -q --output-forma
 readability_report = "readability.json"   # read and removed by the factory, never committed
 readability_limit = 15                    # a smell when a function a step changed scores over this
 step_timeout_seconds = 1800        # the time limit for any one step
+step_vocabulary = ["tests/steps/"]  # its shared scenario steps (FR-206; run 295 moved the workbench's glue)
+drivers = ["tests/drivers/"]       # its code that reaches the system for its scenarios (FR-206)
+glue_check = "warn"               # warn while the factory's own glue moves over; refuse once it all has
 # Its gates and guards, kept for the operator's own hands (spec 007, question 3 and D2; FR-166).
 hand_built = [
     "factory/sandbox.py",          # containment
