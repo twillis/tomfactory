@@ -165,5 +165,6 @@ def place(items):
         for requirement in SCENARIOS[name]:
             item.add_marker(pytest.mark.fr(requirement))
     if unplaced:
-        raise pytest.UsageError("these scenarios cover no requirement in tests/scenario_requirements.py's SCENARIOS:\n  "
+        raise pytest.UsageError("these scenarios cover no requirement in tests/scenario_requirements.py's "
+                                "SCENARIOS:\n  "
                                 + "\n  ".join(sorted(set(unplaced))))
