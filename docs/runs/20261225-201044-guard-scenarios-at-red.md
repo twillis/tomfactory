@@ -1,6 +1,6 @@
-# Run 296
+# Run 296: accepted
 
-*A change run, started 2026-12-25 20:10 UTC.*
+*A change run, started 2026-12-25 20:10 UTC, took 76m 27s, an estimated $7.81 of agent time.*
 
 ## The request
 
@@ -71,6 +71,8 @@ The plan check:
 - A note for the planner: The plan's quoted FR-152 phrases and contracts/workflow.md:137's tests_fail_first row match the checkout's text, so each Builder edit has something to replace.
 
 The planner proposed plan version 1; it was agreed with notes taken into the next version.
+
+Re-checked against the codebase at 4b6a6f8e06, which had moved: accept; found: nothing.
 
 ## The approved plan (version 2)
 
@@ -309,3 +311,208 @@ Notes never hold the dialogue open; the plan above is what is built. Take any in
 ## Where it conflicts with them
 
 - The operator's ruling deliberately moves the catch of a helper that breaks an older test from red to the last scenario's whole-suite `test` (FR-205). S8 still holds, because the new tests are guards named as such, but red no longer sees that break. FR-152, FR-176, the contract and the manual are amended to say so.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| write_tests | 2 | passed |
+| red | 2 | passed |
+| build | 2 | passed |
+| test | 2 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The scenarios, one at a time
+
+| Scenario | Failing (red) | Passing (test) | Commit |
+|----------|---------------|----------------|--------|
+| features/guard-scenarios-at-red.feature: A scenario whose new tests are all guards passes red | failed (0 failing) | passed | `955c723838` |
+| features/guard-scenarios-at-red.feature: A passing test not named as a guard is sent back without the whole suite | failed (0 failing) | passed | — |
+
+## The review: accept
+
+- Part A is on main: factory/checks.py keeps the exit code at line 618 and _run_alone settles red when none fails (lines 864-882), so the request's behaviour is in place, and both scenarios of features/guard-scenarios-at-red.feature are bound one at a time with @scenario.
+- Each Then step's function asserts what its sentence says. 'red passes without running the whole suite' checks the pass and that red ran exactly the two new tests. 'the tests are sent back, naming each passing test not named as a guard' checks a failure whose note names test_new_also_holds and not test_new_already_holds. 'the whole suite is not run' checks the same exact two-test set, without test_old_still_holds.
+- Every step of the plan is built: the driver move with CHECKOUT and tests_red_ran, the table test's new mark, columns and row, the reworded comments (Note 6 included), the scenario_requirements entries, the FR-152 and FR-176 amendments, the contract row, the manual paragraph (Notes 4 and 5 included), the changelog entry, and the backlog move with the _failing tidy folded into its existing entry (Note 1).
+- specs/001-near-loop-factory/spec.md:439 (FR-205) says that for each scenario 'red fails them'; a scenario whose new tests are all guards now passes red without a test failing. It should say red fails them, or passes them alone when each one that holds is named in already_true (FR-176). This is outside the documenter's paths, for the orchestrator at merge.
+- test_anything_but_a_new_test_failing_is_settled_by_the_whole_suite_as_before in tests/test_narrow_red.py is now untrue of its name; the plan kept the name on purpose and the backlog carries the rename.
+- No test covers a run that keeps baseline names, whose new tests all hold while a helper it changed breaks an older test; that case is now caught only by the last scenario's whole-suite test step, as the plan and the operator's ruling accept.
+- No break step ran because every new test was named in already_true, as the plan said; scenarios_caught_breaks reports 'not checked'.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- tests/drivers/red.py sets tests_red_ran.__test__ = False, which the plan did not mention; red runs the driver file by name and pytest would otherwise collect it as a test. Logged by the architect for a rename.
+- The architect added four backlog entries beyond the plan's two tidies: one home for red-report.xml, renaming the table test, checking the table's 'ran' column with tests_red_ran, and no driver name beginning with 'test'.
+- No note the planner declined or left out of the plan was applied by the build.
+
+### Architect's warnings
+
+- tests/drivers/red.py names a driver function tests_red_ran and needs `__test__ = False` because pytest collects any `test*` function in a file it is given by path; rename it names_red_ran and say in tests/drivers/__init__.py that no driver name begins with `test`, or the next driver a run changes will be collected as a test by red's focused run (coupling to pytest's collection rule).
+
+### Architect's suggestions
+
+- tests/test_narrow_red.py: the new row asserts "2 passed" in red's output, which is pytest's summary text; check a set of test names with tests_red_ran instead, the one reader the driver added for this (operator's ideal: layers with explicit interfaces; coupling to pytest's output).
+- tests/drivers/red.py: `red-report.xml` is spelled in NARROW, NARROWED, STRICT and tests_red_ran; name it once as REPORT and build the four from it (S9: one home).
+- tests/test_narrow_red.py: test_anything_but_a_new_test_failing_is_settled_by_the_whole_suite_as_before no longer matches its name, because new tests that hold are now settled alone; rename it in a later run whose test writer lists the new name in already_true (ideal: readable top to bottom).
+- factory/run_record.py `_failing` shows a red that passed on guards as "failed (0 failing)"; this is folded into the existing `_failing`/records.Turn entry, with a row for it in test_the_records_failing_cell_says_how_red_failed_its_scenario (S9: one home).
+- factory/checks.py `_run_alone`/`_holding`: a new test skipped in the focused run is never judged at red; left as the plan's tidy (hand-built: the orchestrator).
+
+## What changed
+
+Red now settles on the run's own test files when they run alone, pass, and name a new test that held, instead of falling back to the whole suite (about 8 minutes). Red passes when every such test is named in the test writer's already_true as a guard on existing behaviour, and otherwise sends back each one not named. A failing new test still settles red alone; a timeout, no red_command, no new test that held, and a non-zero exit with no failing test named still fall back to the whole suite. The whole suite now runs only at the last scenario's test step, so a helper change that breaks an older test is caught there rather than at red. The manual's red_command section and its test_report comment were updated to say this, and the changelog gained one entry under Unreleased. The red check in factory/checks.py was hand-built by the orchestrator before approval, not by this run. The run's tests passed after the build (1732 passed, 67 skipped, 5 deselected, 2 warnings in 489.46s). This run added 164 test lines, within the budget of 300, and removed or rewrote 74; no test file was deleted. Coverage is not measured on this codebase. The build's first attempt recorded three lines over the 120-character limit, in specs/001-near-loop-factory/contracts/workflow.md:137 and specs/001-near-loop-factory/spec.md:334 and :401; those are outside the documentation paths, so I did not touch them.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/workflow.md:137 (500), specs/001-near-loop-factory/spec.md:334 (1889), specs/001-near-loop-factory/spec.md:401 (1945)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 2): passed. The test command's last line: `1732 passed, 67 skipped, 5 deselected, 2 warnings in 489.46s (0:08:09)`
+- Lines of tests this run added: 164; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 74; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/workflow.md:137 (500), specs/001-near-loop-factory/spec.md:334 (1889), specs/001-near-loop-factory/spec.md:401 (1945)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+.......................................................................  [100%]
+- generated json file: /home/twillis/.tomfactory/workspaces/296/scenario-report.json -
+71 passed in 29.46s
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+........................................................................ [ 16%]
+........................................................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 40%]
+........................................................................ [ 44%]
+........................................................................ [ 48%]
+..................................ssss.................................. [ 52%]
+..sssssssssssssssssssssssssssssssssssssss............................... [ 56%]
+.........................ssssssssssssssssssssssss....................... [ 60%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+........................................................................ [ 92%]
+........................................................................ [ 96%]
+.......................................................................  [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/296/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 7816 non-blank lines; 10 of its 696 functions have a cognitive complexity over 15, the highest: factory/engine.py:next_step (42), factory/workflows.py:overridden (42), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:_written_by (17), factory/driver.py:validate (16)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/296/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/296/scenario-report.json -
+1732 passed, 67 skipped, 5 deselected, 2 warnings in 489.46s (0:08:09)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.4 | $0.23 |
+| dialogue_planner | 1 | standard | passed | 4.1 | $1.57 |
+| dialogue_architect | 1 | standard | passed | 1.3 | $0.54 |
+| dialogue_check | 1 | standard | passed | 2.2 | $0.85 |
+| dialogue_analyst | 2 | standard | passed | 0.1 | $0.10 |
+| dialogue_planner | 2 | standard | passed | 1.9 | $0.64 |
+| dialogue_architect | 2 | standard | passed | 0.4 | $0.24 |
+| dialogue_check | 2 | standard | passed | 1.1 | $0.54 |
+| recheck_plan | 1 | standard | passed | 0.2 | $0.18 |
+| baseline | 1 | - | passed | 8.2 | $0.00 |
+| write_tests | 1 | standard | passed | 2.0 | $0.92 |
+| red | 1 | - | passed | 0.5 | $0.00 |
+| build | 1 | standard | passed | 0.4 | $0.30 |
+| test | 1 | - | passed | 0.5 | $0.00 |
+| write_tests | 2 | standard | passed | 0.3 | $0.20 |
+| red | 2 | - | passed | 0.5 | $0.00 |
+| build | 2 | standard | passed | 0.1 | $0.15 |
+| test | 2 | - | passed | 8.2 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.3 | $0.28 |
+| try_breaks | 1 | - | passed | 0.0 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.9 | $0.55 |
+| document | 1 | light | passed | 0.3 | $0.01 |
+| converge | 1 | standard | passed | 0.6 | $0.50 |
+| retro | 1 | light | passed | 1.4 | $0.02 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 36.1 minutes of steps, $7.81.
+Waiting for the operator, and between steps: 40.3 minutes.
+The dialogue's speakers: $4.71 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `257a2da Plan: Guard scenarios at red: red settles on the run's own tests when…`
+- `ff6423d Tests for scenario 1/2: A scenario whose new tests are all guards…`
+- `955c723 Build for scenario 1/2: A scenario whose new tests are all guards…`
+- `f2439fc Tests for scenario 2/2: A passing test not named as a guard is sent…`
+- `fadcc98 Backlog: A sound, small change: the hand-built `_run_alone` keeps one…`
+- `bac38ed Docs: Red now settles on the run's own test files when they run alone…`
+- `f66f25a Retro: Red now settles on the run's own focused tests when none fails…`
