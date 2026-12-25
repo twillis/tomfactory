@@ -11,7 +11,7 @@ from factory import checks, config, engine, operations, records, sandbox, workfl
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
-from tests.conftest import BREAKS, make_target, section, SOUND
+from tests.conftest import BREAKS, make_target, section, signed_off, SOUND
 from tests.fake_agent import FakeAgent
 
 @pytest.mark.fr("FR-034")
@@ -479,8 +479,8 @@ def test_the_final_review_judges_the_glue_of_the_operators_then_steps(step, tabl
 def test_the_final_review_is_given_the_hand_built_list_to_find_the_operators_scenarios_among(cycle):
     feature = "features/greet.feature"
     settings = config.DEFAULT_FACTORY_TOML.replace("hand_built = []", f'hand_built = ["{feature}"]')
-    run, fake, _, _ = cycle(script(), files={".factory.toml": settings,
-                                             feature: "Feature: greet\n  Scenario: hi\n    Then it says hello\n"})
+    greet = "Feature: greet\n  Scenario: hi\n    Then it says hello\n"
+    run, fake, _, _ = cycle(script(), files={".factory.toml": settings, **signed_off({feature: greet})})  # FR-204
     review = fake.calls[-1]["prompt"]           # the review is the last step to call an agent
     assert SCENARIOS in review
     given = section(review, SCENARIOS)

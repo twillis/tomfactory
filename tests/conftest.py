@@ -1,8 +1,10 @@
 """Shared fixtures, and the rule that every test names the requirement it covers (constitution S8)."""
+import json
 import pathlib
 import re
 import shutil
 import subprocess
+import tempfile
 
 collect_ignore_glob = ["fixtures/*"]     # files copied into target codebases, not the factory's tests
 
@@ -138,6 +140,23 @@ def commit_files(target, files):
         git(target, "add", "-A")
         git(target, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "files")
     return target
+
+
+def blob_of(text) -> str:
+    """Git's object id for this text's exact bytes, as a sign-off records it (FR-203). Run outside any repository:
+    contained, the factory's own checkout is a worktree whose git folder is hidden, and git there fails."""
+    data = text if isinstance(text, bytes) else text.encode()
+    return subprocess.run(["git", "hash-object", "--stdin"], input=data, capture_output=True, check=True,
+                          cwd=tempfile.gettempdir()).stdout.decode().strip()
+
+
+def signed_off(files) -> dict:
+    """These files, with a sign-off record beside each .feature, in FR-203's format, matching its text, so a run
+    on them is not refused (FR-204)."""
+    entry = {"signed_off": "2026-12-24T00:00:00Z", "words": "Yes", "shown": ["# shown"]}
+    return {**files, **{name.removesuffix(".feature") + ".sign-offs.json":
+                        json.dumps([{"blob": blob_of(text), **entry}], indent=2) + "\n"
+                        for name, text in files.items() if name.endswith(".feature")}}
 
 
 def section(text, heading):
