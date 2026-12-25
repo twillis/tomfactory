@@ -1,10 +1,11 @@
-"""A project's per-step overrides in .factory.toml: a closed list of fields on steps that exist (FR-112)."""
+"""A project's per-step overrides in .factory.toml: a closed list of fields on steps that exist (FR-112); and the
+settings that hold its scenario glue to a step vocabulary and drivers, refused when unsound (FR-206)."""
 import pytest
 
 from factory import cli, config, operations, workflows
 from factory.operations import Refused
 from factory.engine import Rework
-from tests.conftest import BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS
+from tests.conftest import BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, REVIEW, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 
@@ -112,3 +113,34 @@ def test_effort_climbs_to_must_be_an_effort(home, target, fake_notify):
                                                                                'effort_climbs_to = "huge"')})
     with pytest.raises(Refused, match="effort_climbs_to must be low, medium, high, xhigh or max"):
         operations.request("Add a greeting", target)
+
+
+# ---- where a codebase's step vocabulary and drivers live (FR-206) ----
+
+LAID_OUT = {"steps/a.py": "A = 1\n", "src/drivers.py": "B = 1\n", "tests/test_a.py": "C = 1\n",
+            "tests/steps/a.py": "D = 1\n"}
+
+
+@pytest.mark.fr("FR-206")
+@pytest.mark.parametrize("chosen, refused", [
+    ({"glue_check": "refuses"}, ("glue_check must be warn or refuse",)),
+    ({"step_vocabulary": ("steps/",), "test_paths": ("tests/",)},
+     ("step_vocabulary", "steps/", "outside test_paths")),
+    ({"drivers": ("src/drivers.py",)}, ("drivers", "src/drivers.py", "outside test_paths")),
+    ({"step_vocabulary": ("tests/",)}, ("step_vocabulary", "tests/", "a whole test path")),
+    ({"drivers": ("tests",)}, ("drivers", "tests", "a whole test path")),
+    ({"drivers": ("tests/drivers/",)}, ("drivers", "tests/drivers/", "which is not committed")),
+    ({"glue_check": "warn"}, ()),
+    ({"glue_check": "refuse"}, ()),
+    ({"step_vocabulary": ("tests/steps/",), "glue_check": "refuse"}, ()),
+])
+def test_a_step_vocabulary_and_drivers_are_committed_files_or_folders_under_the_test_paths(target, chosen, refused):
+    commit_files(target, {**LAID_OUT, ".factory.toml": config.factory_toml(**chosen)})
+    commit = git(target, "rev-parse", "HEAD")
+    if not refused:
+        settings = config.read_target_config(target, commit)
+        assert {name: getattr(settings, name) for name in chosen} == chosen
+        return
+    with pytest.raises(config.ConfigError) as caught:
+        config.read_target_config(target, commit)
+    assert all(piece in str(caught.value) for piece in refused), str(caught.value)

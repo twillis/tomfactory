@@ -159,6 +159,21 @@ def signed_off(files) -> dict:
                         for name, text in files.items() if name.endswith(".feature")}}
 
 
+def layered(glue_check="refuse", layers=True) -> dict:
+    """A scratch codebase's files keeping a step vocabulary and drivers (FR-206): nums.py, a driver reaching it, a
+    vocabulary of one Given step, and settings naming both (neither, where `layers` is false)."""
+    paths = {"step_vocabulary": ("tests/steps/",), "drivers": ("tests/drivers/",)} if layers else {}
+    return {"nums.py": "def add(a, b):\n    return a + b\n",
+            "tests/drivers/numbers.py": ('"""Reaches nums for the scenarios."""\nimport nums\n\n\n'
+                                         'def add_up(*values):\n    """Adds the numbers up, through nums."""\n'
+                                         '    total = 0\n'
+                                         '    for value in values:\n        total = nums.add(total, value)\n'
+                                         '    return total\n'),
+            "tests/steps/vocabulary.py": "from pytest_bdd import given\n\n\n@given('a number')\ndef a_number():\n"
+                                         "    return 1\n",
+            ".factory.toml": config.factory_toml(**paths, glue_check=glue_check)}
+
+
 def section(text, heading):
     """The text after `heading`, up to the next line that starts with `## `."""
     return re.split(r"^## ", text.split(heading, 1)[1], maxsplit=1, flags=re.M)[0]
