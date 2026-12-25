@@ -604,6 +604,8 @@ def measured_before(store, run_id) -> dict | None:
 def coverage_holds(ctx) -> CheckResult:
     """Coverage after the run is not below the codebase's floor, and the run did not lower it by more than the
     codebase allows (FR-110). A smell: reported, never a reason to send work back."""
+    if ctx.later:       # a focused green runs part of the suite (FR-205)
+        return CheckResult(True, "judged at the last scenario's green, over the whole suite")
     settings = ctx.target_config
     after = _coverage(ctx)
     if not after:
@@ -633,10 +635,16 @@ def baseline(ctx) -> CheckResult:
     none = ctx.target_config.no_tests_exit_code
     judged = _tests_judged(ctx, lambda code: (True, "no prior tests") if code == none else
                            (True, "") if code == 0 else (False, "the existing tests were already failing"))
-    cases = _cases(ctx)
     if (ran := _scenarios_run(ctx)) is not None:
         judged = replace(judged, scenarios=sorted(ran),
                          to_build=[name for name in _operator_scenarios(ctx) if name not in ran])
+    return _keeping_known(ctx, judged)
+
+
+def _keeping_known(ctx, judged) -> CheckResult:
+    """`judged`, keeping a short hash of each test its report names, so red can tell the run's new tests from the ones
+    there before (FR-176, FR-205); as it was where there is no report."""
+    cases = _cases(ctx)
     return replace(judged, known=sorted({_short(test) for test, _ in cases})) if cases is not None else judged
 
 
@@ -670,16 +678,20 @@ def scenarios_bound(ctx) -> CheckResult:
 @register("scenarios_pass")
 def scenarios_pass(ctx) -> CheckResult:
     """Every scenario of the operator's ran with the whole suite and each of its steps passed (FR-192): the run is
-    done only when they pass. A skipped or undefined step is not a pass."""
+    done only when they pass. A skipped or undefined step is not a pass. While scenarios are left to build, the
+    focused green judges those built so far (FR-205)."""
     wanted, unread = _scenarios_wanted(ctx)
     if unread:
         return unread
+    so_far = ""
+    if ctx.later:       # a focused green names only the scenarios built so far (FR-205)
+        wanted, so_far = [name for name in _bound_scenarios(ctx) if name not in ctx.later], " built so far"
     ran = _scenarios_run(ctx) or {}
-    wrong = [f"{name} ({'not run' if name not in ran else 'did not pass'})" for name in wanted
-             if not ran.get(name) and name not in ctx.later]        # those still to come are excused (FR-205)
+    wrong = [f"{name} ({'not run' if name not in ran else 'did not pass'})" for name in wanted if not ran.get(name)]
     if wrong:
         return CheckResult(False, "these scenarios of the operator's do not pass: " + "; ".join(wrong[:FAILING_KEPT]))
-    return CheckResult(True, f"each of the operator's {len(wanted)} scenarios passes")
+    return CheckResult(True, f"each of the {len(wanted)} scenarios{so_far} passes" if so_far
+                       else f"each of the operator's {len(wanted)} scenarios passes")
 
 
 TAG_LATER = "@wip"      # a scenario written ahead of its run: left out until that run takes the tag off
@@ -761,6 +773,13 @@ def _feature_file(ctx, uri, files) -> str:
     path = os.path.normpath(str(uri or "").removeprefix("file://"))
     path = pathlib.Path(os.path.relpath(path, ctx.checkout.path) if os.path.isabs(path) else path).as_posix()
     return next((file for file in files if file == path or file.endswith("/" + path)), path)
+
+
+def _broken_earlier(ctx) -> list[str]:
+    """Each scenario built before this one that the scenario report shows not passing or does not show at all
+    (FR-205)."""
+    ran = _scenarios_run(ctx) or {}
+    return [name for name in ctx.built if not ran.get(name)]
 
 
 def _scenarios_before(ctx) -> list[str]:
@@ -996,20 +1015,22 @@ def _is_test_file(name, patterns) -> bool:
 
 @register("tests_pass")
 def tests_pass(ctx) -> CheckResult:
-    """Every test passes: the new ones and the ones that were already there. When they pass, it keeps which tests
-    its report names, as `baseline` does, so the next scenario's red judges only what that scenario adds; when they
-    fail in a run built one scenario at a time, its note names each scenario built before this one that no longer
-    passes, not run counting as not passing (FR-205)."""
-    judged = _tests_judged(ctx, lambda code: (code == 0, "" if code == 0 else "the tests fail"))
+    """Every test passes: the new ones and the ones that were already there. While scenarios are left to build after
+    this one (FR-205), only the focused tests run: the red command over the run's own test files, which hold the
+    glue of the scenarios built so far and the tests placed under them (the operator, 2026-12-25: "just focused test
+    for each scenario for quickness and the whole suite at review time"); the whole suite runs after the last, and on
+    a codebase with no red_command. A pass keeps the tests it named, for red to read (FR-176); a failure names each
+    scenario built before this one that the scenario report shows not passing or does not show at all."""
+    settings = ctx.target_config
+    focused = run_test_files(ctx.checkout, settings) if ctx.later and settings.red_command else []
+    argv = config.red_argv(settings, focused) if focused else None
+    judged = _tests_judged(ctx, lambda code: (code == 0, "" if code == 0 else "the tests fail"), argv)
     if judged.passed:
-        cases = _cases(ctx)
-        return replace(judged, known=sorted({_short(test) for test, _ in cases})) if cases is not None else judged
-    if ctx.built:
-        ran = _scenarios_run(ctx) or {}
-        broken = [name for name in ctx.built if not ran.get(name)]
-        if broken:
-            return replace(judged, note=judged.note + "; this build broke scenarios built before it: "
-                           + "; ".join(broken[:FAILING_KEPT]))
+        return _keeping_known(ctx, judged)
+    broken = _broken_earlier(ctx)
+    if broken:
+        return replace(judged, note=judged.note + "; this build broke scenarios built before it: "
+                       + "; ".join(broken[:FAILING_KEPT]))
     return judged
 
 
