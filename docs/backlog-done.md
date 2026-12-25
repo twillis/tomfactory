@@ -353,3 +353,7 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
 ## Done by hand, 2026-12-24 (after run 290 was rejected by it)
 
 - **Warning** — `tests/workbench/conftest.py` `SCENARIOS` and its collection hook: move them to `tests/conftest.py`, beside the S8 marker check, then drop the second `@pytest.mark.fr` on the six scenario tests in `tests/test_keeping_the_docs_true.py`; the factory's own FR markers now live in the workbench's conftest, so separating the two breaks them. (Layers; S9: one home.) Done: the table and its hook moved to `tests/scenario_requirements.py`, which `tests/conftest.py`'s S8 gate calls first, so a glue file run alone (as a break is tried on it) is marked; run 290's breaks all proved nothing for want of it. The second markers were left as they are.
+
+## Closed by run 20261225-013454-signing-off-scenarios-2
+
+- The operator, 2026-12-23: "the operator needs to sign off on the scenario/feature": (1) scenarios a dialogue drafts are shown to the operator on their own and wait for sign-off before they are committed and the plan approved (today the orchestrator relays them). (Answered in part by 20261225-013454-signing-off-scenarios-2: `factory scenarios` and `factory sign-off`, records beside each feature, and the gate at request, queued start and restart, FR-202 to FR-204; change (2), building scenario by scenario, stays in the backlog.)
