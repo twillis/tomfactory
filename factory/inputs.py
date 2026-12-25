@@ -10,7 +10,7 @@ import pathlib
 import re
 from dataclasses import dataclass
 
-from factory import checks, dialogue, outline, records, run_record, speckit, workflows, workspace
+from factory import checks, config, dialogue, glue, outline, records, run_record, speckit, workflows, workspace
 from factory.workspace import Workspace
 
 NO_IDEALS = "No ideals have been stated."
@@ -145,6 +145,28 @@ def _scenario(src):
             " above is from the codebase's root; the binding's path is usually relative to the test module (with"
             " pytest-bdd, or to `bdd_features_base_dir`). The scenarios after it are not yet yours, and red refuses"
             f" one bound before its turn: {later}.")
+
+
+def _glue_layers(src):
+    """The codebase's step vocabulary and drivers, for the test writer to reuse before writing new ones, and what
+    befalls glue that reaches past them (FR-206). It reads only the settings and the checkout."""
+    settings = src.settings
+    if not settings.step_vocabulary and not settings.drivers:
+        return "This codebase keeps no step vocabulary or drivers, so its scenario glue is not held to them."
+    if settings.glue_check == config.GLUE_WARN:
+        befalls = "is recorded for the operator while this codebase moves its glue over"
+    else:
+        befalls = "is sent back at this step"
+    vocabulary = ", ".join(settings.step_vocabulary) or "none named"
+    drivers = ", ".join(settings.drivers) or "none named"
+    sentences = glue.step_sentences(src.checkout.path, settings)
+    offered = glue.driver_names(src.checkout.path, settings)
+    return (f"This codebase's scenarios speak through its step vocabulary ({vocabulary}) and drivers ({drivers})."
+            " Reuse a step sentence below before writing a new one. A new step goes in the vocabulary, and code that"
+            " reaches the system goes in a driver, never in the glue. Scenario glue that imports the codebase's own"
+            f" code past them {befalls}.\n\n"
+            "The vocabulary's steps:\n" + ("\n".join(f"- {line}" for line in sentences) or "none yet") + "\n\n"
+            "The drivers:\n" + ("\n".join(f"- {line}" for line in offered) or "none yet"))
 
 
 def _test_output(src):
@@ -357,7 +379,7 @@ INPUTS = {
     "test_output": _test_output,
     "red_output": _red_output,
     "scenario": _scenario,
-    "glue_layers": lambda src: "",     # the step vocabulary and drivers: built by run 294 (FR-206)
+    "glue_layers": _glue_layers,
     "run_facts": lambda src: "\n".join(run_record.facts(src.store, src.run)),
     "friction": _friction,
     "operator_feedback": _operator_feedback,
