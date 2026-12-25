@@ -19,7 +19,7 @@ import textwrap
 import time
 from dataclasses import dataclass, field, replace
 
-from factory import config, own_files, proc, run_record, sandbox, speckit, workspace
+from factory import config, glue, own_files, proc, run_record, sandbox, speckit, workspace
 from factory.config import under
 from factory.engine import (ACCEPT, ALREADY_TRUE_FROM, BREAKS_FROM, GENERATE_TIMEOUT_SECONDS, GENERATOR, GREEN_FROM,
                             KNOWN_TESTS_FROM, CheckResult, comparable_name, verdicts)
@@ -275,7 +275,7 @@ def no_runner_hooks(ctx) -> CheckResult:
         file = ctx.checkout.path / name
         if not file.is_file():
             continue
-        before = workspace.committed(ctx.checkout.path, ctx.checkout.base_commit, name) or ""
+        before = ctx.checkout.at_base(name) or ""
         added = _hooks(file.read_text("utf-8", "replace")) - _hooks(before)
         found += [f"{name}: {hook}" for hook in sorted(added)]
     if found:
@@ -303,11 +303,10 @@ def then_steps_check(ctx) -> CheckResult:
     empty = []
     for name in sorted(n for n in ctx.checkout.touched_since_base() if n.endswith(".py")):
         file = ctx.checkout.path / name
-        tree = _parsed(file.read_text("utf-8", "replace")) if file.is_file() else None
+        tree = glue.parsed(file.read_text("utf-8", "replace")) if file.is_file() else None
         if tree is None:
             continue
-        before = {ast.dump(node) for node in _then_steps(_parsed(
-            workspace.committed(ctx.checkout.path, ctx.checkout.base_commit, name) or ""))}
+        before = {ast.dump(node) for node in _then_steps(glue.parsed(ctx.checkout.at_base(name) or ""))}
         empty += [f"{name}: {node.name} (line {node.lineno})" for node in _then_steps(tree)
                   if ast.dump(node) not in before and not _checks_something(node, helpers, set())]
     if empty:
@@ -316,21 +315,10 @@ def then_steps_check(ctx) -> CheckResult:
     return CheckResult(True, "each Then step the run wrote checks something")
 
 
-def _parsed(text) -> ast.Module | None:
-    """A Python file's syntax tree, or None where it cannot be read as Python."""
-    try:
-        return ast.parse(text)
-    except (SyntaxError, ValueError):
-        return None
-
-
 def _then_steps(tree) -> list:
     """The functions a `then(...)` decorates: `@then(...)`, `@pytest_bdd.then(...)`, behave's `@then(...)`."""
-    def is_then(decorator):
-        called = decorator.func if isinstance(decorator, ast.Call) else decorator
-        return getattr(called, "id", None) == "then" or getattr(called, "attr", None) == "then"
     return [node for node in ast.walk(tree or ast.Module(body=[], type_ignores=[]))
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(map(is_then, node.decorator_list))]
+            if glue.decorated_by(node, ("then",))]
 
 
 def _test_functions(ctx) -> dict:
@@ -338,7 +326,8 @@ def _test_functions(ctx) -> dict:
     found = {}
     for entry in ctx.target_config.test_paths:
         for file in sorted((ctx.checkout.path / entry).rglob("*.py")):
-            for node in ast.walk(_parsed(file.read_text("utf-8", "replace")) or ast.Module(body=[], type_ignores=[])):
+            tree = glue.parsed(file.read_text("utf-8", "replace")) or ast.Module(body=[], type_ignores=[])
+            for node in ast.walk(tree):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     found.setdefault(node.name, []).append(node)
     return found
@@ -358,6 +347,47 @@ def _checks_something(function, helpers, seen) -> bool:
                 if any(_checks_something(helper, helpers, seen) for helper in helpers[called]):
                     return True
     return False
+
+
+# ---- scenario glue speaks through the codebase's step vocabulary and drivers (FR-206) ----
+
+def _glue_reached(ctx, mode) -> list[str]:
+    """What the run's scenario glue reached past the vocabulary and drivers, where the codebase's glue_check is `mode`,
+    else nothing: the one place warn and refuse are told apart. Anything but warn refuses (fail-safe)."""
+    chosen = config.GLUE_WARN if ctx.target_config.glue_check == config.GLUE_WARN else config.GLUE_REFUSE
+    if chosen != mode:
+        return []
+    return glue.reaching_past(ctx.checkout, ctx.target_config)
+
+
+def _glue_said(reached, settings) -> str:
+    """What the glue reached, and where the codebase's step vocabulary and drivers are."""
+    vocabulary = ", ".join(settings.step_vocabulary) or "none named"
+    drivers = ", ".join(settings.drivers) or "none named"
+    return (f"this scenario glue uses the codebase's own code directly, past its step vocabulary ({vocabulary})"
+            f" and drivers ({drivers}): " + "; ".join(reached[:FAILING_KEPT]))
+
+
+@register("glue_through_drivers")
+def glue_through_drivers(ctx) -> CheckResult:
+    """Where the codebase refuses it, the scenario glue the run wrote uses its own code only through its step
+    vocabulary and drivers (FR-206). Where it warns, the smell glue_past_drivers records the same instead; a codebase
+    that keeps neither is not checked (glue.reaching_past)."""
+    reached = _glue_reached(ctx, config.GLUE_REFUSE)
+    if reached:
+        return CheckResult(False, _glue_said(reached, ctx.target_config) + ". Speak through the vocabulary's steps"
+                                  " and the drivers: a missing step goes in the vocabulary and reaches the system only"
+                                  " through a driver, and code that reaches the system goes in a driver")
+    return CheckResult(True, "the scenario glue speaks through the step vocabulary and drivers, or is not held to them")
+
+
+@register("glue_past_drivers")
+def glue_past_drivers(ctx) -> CheckResult:
+    """Where the codebase only warns, glue that reaches past its vocabulary and drivers is a smell: recorded for the
+    operator, never sent back (FR-206)."""
+    reached = _glue_reached(ctx, config.GLUE_WARN)
+    return CheckResult(not reached, _glue_said(reached, ctx.target_config) if reached else
+                       "no scenario glue reached past the step vocabulary and drivers")
 
 
 @register("tests_within_budget")

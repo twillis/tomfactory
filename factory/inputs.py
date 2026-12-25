@@ -357,6 +357,7 @@ INPUTS = {
     "test_output": _test_output,
     "red_output": _red_output,
     "scenario": _scenario,
+    "glue_layers": lambda src: "",     # the step vocabulary and drivers: built by run 294 (FR-206)
     "run_facts": lambda src: "\n".join(run_record.facts(src.store, src.run)),
     "friction": _friction,
     "operator_feedback": _operator_feedback,

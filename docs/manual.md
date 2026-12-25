@@ -1197,7 +1197,8 @@ step fails as a guard (`deletions_inside`). A deletion is committed with the ste
 The inputs a prompt can use, written `{{name}}` in the prompt file: `request`, `run_kind`,
 `ideals`, `constitution`, `plan`, `previous_plan`, `comment`, `test_paths`, `docs_paths`, `backlog_file`, `backlog_done_file`,
 `test_files`, `failure`, `question`, `diff`, `test_output`, `run_facts`, `friction`, `operator_feedback`, `asked`,
-`findings`, `run_name`, `red_output`, `scenario` (the scenario a step builds, FR-205), `planning_answers`, for a
+`findings`, `run_name`, `red_output`, `scenario` (the scenario a step builds, FR-205), `glue_layers` (the step
+vocabulary and drivers the test writer reuses, FR-206), `planning_answers`, for a
 dialogue `round`,
 `dialogue`, `draft`, `similar_runs`, `standing`, `what_it_uses`, `to_merge` and `codebase_moved`, for the documenter `measured`
 (what the factory measured of the tests, budget, smells and coverage, the only figures it may state; the retro is
@@ -1265,6 +1266,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `driver.py` | control | One execution of one step |
 | `inputs.py` | control | Everything a step's prompt may ask for, by name, and how a prompt is filled in |
 | `checks.py` | control | The checks applied to each step's result |
+| `glue.py` | control | Scenario glue, read: what it imports past the step vocabulary and drivers, and what they offer (FR-206) |
 | `records.py` | control | The rules about what a run's record must say |
 | `run_record.py` | control | A run's record as a document in the codebase: `docs/runs/`, from approval to its end |
 | `dialogue.py` | control | A planning dialogue's rounds, the batch you answer, what it waits for, and its transcript |
