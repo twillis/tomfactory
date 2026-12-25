@@ -686,8 +686,7 @@ def scenarios_pass(ctx) -> CheckResult:
     so_far = ""
     if ctx.later:       # a focused green names only the scenarios built so far (FR-205)
         wanted, so_far = [name for name in _bound_scenarios(ctx) if name not in ctx.later], " built so far"
-    ran = _scenarios_run(ctx) or {}
-    wrong = [f"{name} ({'not run' if name not in ran else 'did not pass'})" for name in wanted if not ran.get(name)]
+    wrong = _scenarios_not_passing(ctx, wanted)
     if wrong:
         return CheckResult(False, "these scenarios of the operator's do not pass: " + "; ".join(wrong[:FAILING_KEPT]))
     return CheckResult(True, f"each of the {len(wanted)} scenarios{so_far} passes" if so_far
@@ -775,12 +774,14 @@ def _feature_file(ctx, uri, files) -> str:
     return next((file for file in files if file == path or file.endswith("/" + path)), path)
 
 
-def _broken_earlier(ctx) -> list[str]:
-    """Each scenario built before this one that the scenario report shows not passing or does not show at all
-    (FR-205); none where the report cannot be read, which `scenarios_pass` says, so a missing report is not blamed
-    on the build."""
+def _scenarios_not_passing(ctx, names) -> list[str]:
+    """Each of `names` the scenario report shows not passing, or does not show at all, as "<name> (did not pass)" or
+    "<name> (not run)" (FR-192, FR-205); none where the report cannot be read, which `scenarios_pass` has already
+    said on its own (`_scenarios_wanted` returns first), so a missing report is not blamed on the build."""
     ran = _scenarios_run(ctx)
-    return [name for name in ctx.built if not ran.get(name)] if ran is not None else []
+    if ran is None:
+        return []
+    return [f"{name} ({'not run' if name not in ran else 'did not pass'})" for name in names if not ran.get(name)]
 
 
 def _scenarios_before(ctx) -> list[str]:
@@ -1034,7 +1035,7 @@ def tests_pass(ctx) -> CheckResult:
     def judge(code):
         if code == 0:
             return True, ""
-        broken = _broken_earlier(ctx)
+        broken = _scenarios_not_passing(ctx, ctx.built)
         return False, "the tests fail" + ("; this build broke scenarios built before it: "
                                           + "; ".join(broken[:FAILING_KEPT]) if broken else "")
     argv = _focused_argv(ctx) if ctx.later else None
