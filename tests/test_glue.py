@@ -1,5 +1,6 @@
-"""Scenario glue is read for what of the codebase's own code it imports past its step vocabulary and drivers
-(FR-206): factory/glue.py, over scratch checkouts built from conftest.layered, and a tidy-tests run held to it."""
+"""Scenario glue is read for what of the codebase's own code it imports past its step vocabulary and drivers, and
+the vocabulary and drivers for what they offer (FR-206): factory/glue.py, over scratch checkouts built from
+conftest.layered, and a tidy-tests run held to it."""
 import pytest
 
 from factory import config, glue
@@ -17,15 +18,21 @@ def glue_with(imports, body="    return 1\n"):
     return imports + "from pytest_bdd import given\n\n\n@given('a number')\ndef _():\n" + body
 
 
+def put(root, files):
+    """These files written under `root`, uncommitted."""
+    for name, text in files.items():
+        (root / name).parent.mkdir(parents=True, exist_ok=True)
+        (root / name).write_text(text)
+    return root
+
+
 @pytest.fixture
 def reached(tmp_path):
     """What glue.reaching_past names after a run wrote `written` on a layered() codebase also holding `committed`."""
     def run(written, committed=None, layers=True):
         target = make_target(tmp_path / "target", {**layered(layers=layers), **(committed or {})})
         checkout = Workspace.create(target, tmp_path / "ws", "factory/1-glue", git(target, "rev-parse", "HEAD"))
-        for name, text in written.items():
-            (checkout.path / name).parent.mkdir(parents=True, exist_ok=True)
-            (checkout.path / name).write_text(text)
+        put(checkout.path, written)
         return glue.reaching_past(checkout, config.read_target_config(target, checkout.base_commit))
     return run
 
@@ -65,6 +72,48 @@ def test_glue_importing_the_codebases_own_code_past_its_drivers_is_named(reached
 ])
 def test_glue_through_the_drivers_or_held_to_none_is_not_named(reached, written, committed, layers):
     assert reached(written, committed, layers) == []
+
+
+def step(decorator):
+    """A vocabulary file of one function under this decorator."""
+    return "from pytest_bdd import given, parsers, then, when\n\n\n" + decorator + "\ndef _(n=1):\n    return n\n"
+
+
+A, STEPS = "tests/steps/a.py", ("tests/steps/",)
+
+
+@pytest.mark.fr("FR-206")
+@pytest.mark.parametrize("files, vocabulary, sentences", [
+    ({A: step("@given('a number')")}, STEPS, [f"Given a number ({A})"]),
+    ({A: step("@then(parsers.parse('it is {n:d}'))")}, STEPS, [f"Then it is {{n:d}} ({A})"]),
+    ({A: step("@when(SAID)")}, STEPS, []),                                  # no string: skipped
+    ({A: step("@pytest.fixture")}, STEPS, []),                              # no step word
+    ({"tests/steps/b.py": step("@given('b')"), "tests/steps/deeper/a.py": step("@when('a')"),
+      "tests/other.py": step("@given('other')")}, STEPS,                    # a folder: recursive, sorted, its own
+     ["Given b (tests/steps/b.py)", "When a (tests/steps/deeper/a.py)"]),
+    ({A: step("@given('a')"), "tests/steps/b.py": step("@given('b')")}, (A,), [f"Given a ({A})"]),   # a file named
+    ({A: step("@given('a')")}, (), []),                                     # none named
+])
+def test_the_vocabulary_offers_each_step_sentence_with_its_file(tmp_path, files, vocabulary, sentences):
+    root = put(tmp_path, files)
+    assert glue.step_sentences(root, config.TargetConfig(step_vocabulary=vocabulary)) == sentences
+
+
+COUNTING = ('import nums\n\n\ndef count_up():\n    """Counts up.\n\n    At length."""\n\n\n'
+            'def _hidden():\n    """Not offered."""\n\n\nclass Counter:\n    """Counts."""\n\n'
+            '    def tally(self):\n        """A method, not top-level."""\n')
+ADD_UP = "tests/drivers/numbers.py: add_up (Adds the numbers up, through nums.)"
+
+
+@pytest.mark.fr("FR-206")
+@pytest.mark.parametrize("drivers, offered", [
+    (("tests/drivers/",), ["tests/drivers/counting.py: count_up (Counts up.), Counter (Counts.)", ADD_UP]),
+    (("tests/drivers/numbers.py",), [ADD_UP]),                                           # a file named, not a folder
+    ((), []),                                                                            # none named
+])
+def test_the_drivers_offer_their_public_names_with_their_first_docstring_line(tmp_path, drivers, offered):
+    root = put(tmp_path, {**layered(), "tests/drivers/counting.py": COUNTING})
+    assert glue.driver_names(root, config.TargetConfig(drivers=drivers)) == offered
 
 
 def tidied(imports, call):
