@@ -16,6 +16,10 @@ asserts less than its sentence says. Make each test named below fail when what i
 
 {{failure}}
 
+## The step vocabulary and drivers
+
+{{glue_layers}}
+
 ## Where tests go
 
 You may create or change files only under: {{test_paths}}

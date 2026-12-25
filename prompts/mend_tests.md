@@ -26,6 +26,10 @@ names.
 
 {{failing_tests}}
 
+## The step vocabulary and drivers
+
+{{glue_layers}}
+
 ## Where tests go
 
 You may create or change files only under: {{test_paths}}
