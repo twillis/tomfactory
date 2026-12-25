@@ -1,9 +1,10 @@
 import pytest
-from page_in_browser import assert_hidden, assert_shown, open_page
-from page_in_browser import serve, served  # noqa: F401
 from playwright.sync_api import expect
-from pytest_bdd import given, parsers, scenarios, then, when
-from talking import piece, result
+from pytest_bdd import parsers, scenarios, then, when
+
+from tests.drivers.workbench.page_in_browser import assert_hidden, assert_shown, open_page
+from tests.drivers.workbench.talking import piece, result
+from tests.steps.workbench.in_browser import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("reading-the-coordinators-replies.feature")
 
@@ -24,16 +25,6 @@ def send_from_page(page, text):
 
 def reply_shown(page):
     return page.locator("#entries .entry.reply")
-
-
-@given('the workbench is started for a factory with the token "s3cret"')
-def _started(served):
-    """`served` starts it."""
-
-
-@given("the operator opens it in a browser")
-def _opens(page, served):
-    open_page(page, served)
 
 
 @when('the operator sends "what\'s next?" and the coordinator has not yet replied')

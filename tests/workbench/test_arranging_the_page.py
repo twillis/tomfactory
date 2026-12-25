@@ -1,33 +1,20 @@
 import pytest
-from page_in_browser import PANES, RAILS, assert_hidden, assert_normal, assert_shown, control, open_page, pane_box
-from page_in_browser import serve, served  # noqa: F401
 from playwright.sync_api import expect
 from pytest_bdd import given, parsers, scenarios, then, when
+
+from tests.drivers.workbench.page_in_browser import (PANES, RAILS, assert_hidden, assert_normal, assert_shown,
+                                                     control, open_page, pane_box)
+from tests.steps.workbench.in_browser import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("arranging-the-page.feature")
 
 RAIL_BEFORE = {"left": None, "centre": "left", "right": "centre"}  # the rail in the column before each pane's
 
 
-@pytest.fixture
-def ctx():
-    return {}
-
-
 def assert_rail(page, pane, name):
     assert_hidden(page.locator(PANES[pane]))
     assert_shown(page.locator(RAILS[pane]))
     assert page.locator(RAILS[pane]).inner_text().strip() == name
-
-
-@given('the workbench is started for a factory with the token "s3cret"')
-def _started(served):
-    """`served` starts it."""
-
-
-@given("the operator opens it in a browser")
-def _opens(ctx, page, served):
-    ctx["page"] = open_page(page, served)
 
 
 @when(parsers.parse("the operator maximises the {pane} pane"))

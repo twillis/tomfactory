@@ -1,9 +1,10 @@
 """The workbench page in a headless Chromium (pytest-playwright): the one module the browser tool sits behind.
 
-`serve` starts a server for any app on 127.0.0.1, and `served` one for the workbench with the token "s3cret";
-`open_page` opens it with a token, or at its bare address with `token=None`, with the page's libraries answered from
-the copies tests/set_up_page_tests.py keeps, offline. Monaco is not kept: its loader is refused, and the page runs
-without it. The three panes and their rails (WB-33) are named here once."""
+`serve` starts a server for any app on 127.0.0.1, `address` is a server's address, and `served` the address of one for
+the workbench with the token "s3cret"; `serve` and `served` need the `start` fixture from
+tests/drivers/workbench/app.py. `open_page` opens it with a token, or at its bare address with `token=None`, with the
+page's libraries answered from the copies tests/set_up_page_tests.py keeps, offline. Monaco is not kept: its loader is
+refused, and the page runs without it. The three panes and their rails (WB-33) are named here once."""
 
 import threading
 from urllib.parse import quote
@@ -36,10 +37,14 @@ def serve(start):
         server.server_close()
 
 
+def address(server):
+    return f"http://127.0.0.1:{server.server_address[1]}"
+
+
 @pytest.fixture
 def served(serve, start):
     """The address of a workbench from `start("s3cret")`."""
-    return f"http://127.0.0.1:{serve(start('s3cret')).server_address[1]}"
+    return address(serve(start('s3cret')))
 
 
 def _from_kept_copies(route):

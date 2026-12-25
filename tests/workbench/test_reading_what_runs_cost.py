@@ -1,7 +1,8 @@
-import pytest
-from cost_records import cost_record
-from pytest_bdd import given, parsers, scenarios, then, when
-from test_reading_a_runs_changes import answered, ask
+from pytest_bdd import given, scenarios, then, when
+
+from tests.drivers.workbench.asking import answered, ask
+from tests.drivers.workbench.cost_records import cost_record
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("reading-what-runs-cost.feature")
 
@@ -10,11 +11,6 @@ RUN_9 = ('the factory\'s costs hold run 9 on "/work/app", a change, accepted, $6
          'the operator answered')
 TWELVE_RUNS = ('the factory\'s costs hold instead only 12 accepted runs on "/work/app", costing $1 to $12, '
                'newest the cheapest')
-
-
-@pytest.fixture
-def ctx():
-    return {}
 
 
 def shown_run(ctx, run_id):
@@ -37,11 +33,6 @@ def _run_8(factory):
 @given('they hold run 7 on "/work/lib", a change, accepted, $2.00, with 40 lines of code changed')
 def _run_7(factory):
     factory.costs.append(cost_record(7, "/work/lib", 2.0, lines=((30, 10), (0, 0), (0, 0))))
-
-
-@given(parsers.parse('the workbench is started for that factory with the token "{token}"'))
-def _started(ctx, start, token):
-    ctx["app"] = start(token)
 
 
 @given(TWELVE_RUNS)

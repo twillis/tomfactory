@@ -1,17 +1,13 @@
-import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
-from story_records import check_record, run_record, stage_record, step_record
-from test_reading_a_runs_changes import answered, ask
+
+from tests.drivers.workbench.asking import answered, ask
+from tests.drivers.workbench.story_records import check_record, run_record, stage_record, step_record
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("reading-a-runs-steps.feature")
 
 STAGES = [stage_record("plan", "planner", "planning", "done", 2),
           stage_record("build", "code writer", "building", "done", 1)]
-
-
-@pytest.fixture
-def ctx():
-    return {}
 
 
 def story_step(story, step_id):
@@ -58,11 +54,6 @@ def _step_71(factory, output):
     factory.records[7]["steps"].append(step_record(
         "test", 1, True, "2026-12-17T10:00:31Z", "2026-12-17T10:00:35Z", None, step_id=71, persona=None,
         kind="code", asked="", produced={"output": output, "contained": True}))
-
-
-@given(parsers.parse('the workbench is started for that factory with the token "{token}"'))
-def _started(ctx, start, token):
-    ctx["app"] = start(token)
 
 
 @when(parsers.parse("the operator chooses run {n:d}'s story"))

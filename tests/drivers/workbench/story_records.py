@@ -11,6 +11,12 @@ def run_record(run_id, **run_fields):
     return {"run": run | run_fields, "plans": [], "questions": [], "steps": [], "waiting": None, "stages": []}
 
 
+def held_run(n, target):
+    return {"id": n, "target": target, "branch": f"factory/{n}-change", "base_commit": "0" * 40, "title": f"run {n}",
+            "state": "done", "outcome": "accepted", "request": f"Change {n}.\nIn more words.",
+            "created_at": f"2026-12-{n:02d}T09:00:00Z"}
+
+
 def step_record(name, attempt, passed, started_at, ended_at, cost_estimate, checks=(), *, step_id=1,
                 persona="code writer", kind="agent", asked=PROMPT, produced=None):
     return {"id": step_id, "name": name, "kind": kind, "persona": persona, "attempt": attempt, "passed": passed,

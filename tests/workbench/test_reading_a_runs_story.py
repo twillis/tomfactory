@@ -1,14 +1,10 @@
-import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
-from story_records import check_record, run_record, step_record
-from test_reading_a_runs_changes import answered, ask
+
+from tests.drivers.workbench.asking import answered, ask
+from tests.drivers.workbench.story_records import check_record, run_record, step_record
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("reading-a-runs-story.feature")
-
-
-@pytest.fixture
-def ctx():
-    return {}
 
 
 def step_named(ctx, name):
@@ -51,11 +47,6 @@ def _steps(factory):
 @given(parsers.parse('it ended accepted, "{reason}"'))
 def _ended(factory, reason):
     factory.records[7]["run"] |= {"outcome": "accepted", "reason": reason}
-
-
-@given(parsers.parse('the workbench is started for that factory with the token "{token}"'))
-def _started(ctx, start, token):
-    ctx["app"] = start(token)
 
 
 @given(parsers.parse('run 7\'s "test" step found the smell "{note}"'))

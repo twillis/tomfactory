@@ -1,43 +1,18 @@
-import json
 from urllib.parse import quote
 
-import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
+from tests.drivers.workbench.asking import answered, ask, shown_paths
+from tests.drivers.workbench.codebase import snapshot
+from tests.drivers.workbench.launching import launched
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
+
 scenarios("reading-a-runs-changes.feature")
-
-
-@pytest.fixture
-def ctx():
-    return {}
-
-
-def ask(ctx, target):
-    ctx["reply"] = ctx["app"].answer(target)
-    return ctx["reply"]
-
-
-def answered(ctx):
-    return json.loads(ctx["reply"].body)
-
-
-def snapshot(root):
-    return {path.relative_to(root): path.read_bytes() for path in root.rglob("*") if path.is_file()}
-
-
-def shown_paths(folder):
-    paths = [file["path"] for file in folder["files"]]
-    return paths + [path for inner in folder["folders"] for path in shown_paths(inner)]
 
 
 @given('a codebase whose factory run 7 changed "app/greet.py", added "app/farewell.py" and deleted "app/old.py"')
 def _a_codebase(codebase, factory):
     assert [run["id"] for run in factory.runs] == [7]
-
-
-@given(parsers.parse('the workbench is started for that factory with the token "{token}"'))
-def _started(ctx, start, token):
-    ctx["app"] = start(token)
 
 
 @given("the factory also has run 6, which ended accepted")
@@ -78,10 +53,7 @@ def _asked_without_the_token(ctx, what, how):
 
 @when("the workbench is started")
 def _launched(ctx, tmp_path):
-    from workbench.cli import prepare
-
-    argv = ["serve", "--factory", str(tmp_path / "factory"), "--token", "s3cret", "--home", str(tmp_path / "home")]
-    ctx["launch"] = prepare(argv)
+    ctx["launch"] = launched(tmp_path)
 
 
 @when("the operator opens the workbench, chooses run 7 and every file it changed")

@@ -2,7 +2,8 @@ import json
 from urllib.parse import quote
 
 import pytest
-from story_records import run_record, step_record
+
+from tests.drivers.workbench.story_records import run_record, step_record
 
 REFUSED = {"error": "refused"}
 NO_RUN_99 = {"error": "the factory holds no run 99"}

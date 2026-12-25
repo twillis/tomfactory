@@ -1,8 +1,9 @@
 import json
 
 import pytest
-from cost_records import cost_record
-from story_records import PROMPT
+
+from tests.drivers.workbench.cost_records import cost_record
+from tests.drivers.workbench.story_records import PROMPT
 
 
 def costs(start, factory, *records):

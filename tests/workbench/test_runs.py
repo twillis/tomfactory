@@ -2,10 +2,9 @@ import json
 from subprocess import CalledProcessError
 
 import pytest
-from conftest import FakeFactory
-from test_reading_a_codebases_runs import held_run
-from test_story import UV_SAYS
 
+from tests.drivers.workbench.app import UV_SAYS, FakeFactory
+from tests.drivers.workbench.story_records import held_run
 from workbench.factory import Factory
 
 NO_DATABASE = "factory: there is no factory database in /tmp/home to read\n"

@@ -3,8 +3,10 @@ import re
 
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
-from test_reading_a_codebases_runs import held_run
-from test_reading_a_runs_changes import ask
+
+from tests.drivers.workbench.asking import ask
+from tests.drivers.workbench.story_records import held_run
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("a-first-look.feature")
 
@@ -34,11 +36,6 @@ def runs_shown(ctx) -> dict[int, dict]:
     return {run["id"]: run for run in json.loads(ctx["runs"].body)["runs"]}
 
 
-@pytest.fixture
-def ctx():
-    return {}
-
-
 @given("a factory that has never run, so it holds no database yet")
 def _never_run(factory):
     factory.runs.clear()
@@ -60,11 +57,6 @@ def _run_4_waiting(factory, what):
 def _runs_5_and_6(factory):
     factory.runs[:] = [held_run(5, "/work/a") | {"state": "working", "outcome": None},
                        held_run(6, "/work/a") | {"state": "ended", "outcome": "accepted"}]
-
-
-@given(parsers.parse('the workbench is started for that factory with the token "{token}"'))
-def _started(ctx, start, token):
-    ctx["app"] = start(token)
 
 
 @given("the operator has opened the page")

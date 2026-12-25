@@ -9,9 +9,10 @@ import json
 from urllib.parse import quote
 
 import pytest
-from page_in_browser import open_page, serve  # noqa: F401
 from playwright.sync_api import expect
 from pytest_bdd import given, parsers, scenarios, then, when
+
+from tests.drivers.workbench.page_in_browser import address, open_page
 
 scenarios("reopening-the-page.feature")
 
@@ -24,15 +25,6 @@ FROM_ELSEWHERE = """async (port) => {
           {...sent, method: "POST", body: '{"text":"hello"}', headers: {"Content-Type": "text/plain"}}),
   ]);
 }"""
-
-
-@pytest.fixture
-def ctx():
-    return {}
-
-
-def address(server):
-    return f"http://127.0.0.1:{server.server_address[1]}"
 
 
 def kept(page, server):
