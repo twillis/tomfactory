@@ -1,4 +1,4 @@
-# Change record: a run builds its scenarios one at a time (proposed 2026-12-25)
+# Change record: a run builds its scenarios one at a time (built by run 293, merged 2026-12-25)
 
 Proposed by the orchestrator, the second part of the scenario-workflow changes (the backlog's 2026-12-23 entry on
 operator sign-off and one-scenario build steps; its sign-off half was built by run 291).
