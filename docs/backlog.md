@@ -390,7 +390,6 @@ needs to be able to adjust width or even maximize as well."
 ## From run 20261225-125242-one-scenario-at-a-time-2 (building one scenario at a time, Part B)
 
 - **Suggestion** — `factory/records.py` `Building`: give it `title` and `position` (i, n), so `inputs._scenario` and `run_record.step_message` stop each splitting `"<file>: <title>"` and counting `len(built) + 1` of `len(to_build)`. (S9: one home.)
-- **Warning** — `factory/records.py` `FAILING_FROM = "red"` names a step outside the engine, beside its siblings `engine.KNOWN_TESTS_FROM` and `GREEN_FROM`; move it there (hand-built: the orchestrator), so renaming a step stays one edit. (Coupling; one home.)
 - **Suggestion** — `factory/run_record.py` `_failing` reads checks' stored `tests_fail_first` row and its `failing["count"]`; have `records.Turn` carry the count, read in records beside `to_build`, so checks' stored format has one reader outside checks. Goes with the `to_build` tidy below. (Coupling to a stored format.)
 - **Suggestion** — `run_record.write` now takes `workflow`, and its four callers (`driver.end_run`, `operations.approve`, `_reopened`, `_answer_batch`) each pass `driver.workflow_of(...)`; move `workflow_of` below `run_record` (it uses only config, workflows and speckit; beside `workflows.workflow_for`, hand-built) and let `write` choose it. (S9; layers.)
 - **Suggestion** — `factory/driver.py` `Doing.building` and `factory/inputs.py` `Sources.scenario` are typed `object`; type them `records.Building | None`, which both modules already import. (Explicit interfaces.)

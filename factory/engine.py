@@ -29,6 +29,7 @@ ACCEPT = "accept"               # the verdict that passes a judging step; every 
 DEFECTIVE_TESTS = "defective_tests"     # where a builder's reply names the tests no build can pass (FR-150)
 KNOWN_TESTS_FROM = "baseline"   # the step whose check keeps which tests were there before the run (FR-176)
 GREEN_FROM = "test"     # the step whose passing report names the tests each scenario's build left passing (FR-205)
+FAILING_FROM = "red"    # the step whose passing run shows a scenario's new tests failing before its build (FR-176)
 ALREADY_TRUE_FROM = "write_tests"   # the step whose reply names, in `already_true`, new tests that pin what is there
 BREAKS_FROM = "propose_breaks"   # the step whose reply proposes, in `breaks`, an edit each new test should fail under
 WAIT = "WAIT"                   # as an on_pass: stop and wait for the operator
