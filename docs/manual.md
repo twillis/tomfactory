@@ -820,19 +820,21 @@ of its tests:
 
 ```toml
 red_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml {paths}"
-test_report = "test-report.xml"     # needed: red is settled by a test the report names as failing
+test_report = "test-report.xml"     # needed: red is settled by a test the report names, as failing or as a new test that held
 ```
 
 Red then first runs that command, contained as the tests are, with `{paths}` (a word of its own) replaced by the files
 under the test paths that the run added or changed and has not deleted: an edited file runs whole, its old cases beside
-the new. A test among them failing, as the test report names, settles red. Anything else is settled by the whole suite,
-as before: the files passing (a helper they changed may still break another test), the runner collecting nothing, or
-exiting failing with no failing test named (pytest given a fixture's JSON exits 4 having run nothing). So what red
-decides is what it decided before; it is quicker only when the new tests fail, which is the usual case. A
-`red_command` without `{paths}` or without a `test_report` is refused. Baseline always runs the whole suite. So does the test step after the build, except in a
+the new. A test among them failing, as the test report names, settles red. So does the run's tests holding with a new
+test among them: red passes when each new test is named in the test writer's `already_true` as a guard on existing
+behaviour, and sends back, naming each one, those that are not. Anything else is settled by the whole suite, as before:
+the runner collecting nothing, or exiting failing with no failing test named (pytest given a fixture's JSON exits 4
+having run nothing), or a run with no new test among them that held. A `red_command` without `{paths}` or without a
+`test_report` is refused. Baseline always runs the whole suite. So does the test step after the build, except in a
 run built one scenario at a time: there each scenario's test step but the last runs the run's own test files, as red
-does (FR-205), and the last runs the whole suite, with coverage and FR-192. Without the setting, red runs the whole
-suite too, and so does every test step.
+does (FR-205), and the last runs the whole suite, with coverage and FR-192. So a helper a run changes that breaks an
+older test is caught by that last whole-suite test, not by red. Without the setting, red runs the whole suite too, and
+so does every test step.
 
 A test runner given a file by name may run it whatever it is called, so a helper the run wrote beside its tests (a
 script a test starts, which fails on its own) can stop the run before any test has run. Red then sees a failure that is

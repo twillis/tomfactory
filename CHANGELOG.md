@@ -4,6 +4,14 @@
 
 ### Added
 
+- **Red settles on the run's own tests when they all hold as guards (FR-176, FR-152).** The change record is `specs/001-near-loop-factory/changes/2026-12-25-guard-scenarios-at-red.md`.
+  - **A scenario whose new tests all pass before the build no longer falls back to the whole suite.** Where the run's test files, run alone, exit passing and name a new test that held, red judges them there: it passes when each is named in the test writer's `already_true`, and otherwise sends back each one not named. The whole suite is still run at the last scenario's `test` (FR-205), which catches a helper that breaks an older test; red no longer does.
+  - **Unchanged:** a failing new test still settles red alone; a timeout, no `red_command`, no new test that held, and a non-zero exit with no failing test named still fall back to the whole suite.
+  - To see it: `pytest tests/test_guard_scenarios_at_red.py tests/test_narrow_red.py`.
+  - Measured by the run's tests, after the build (test, attempt 2): `1732 passed, 67 skipped, 5 deselected, 2 warnings in 489.46s (0:08:09)`. Coverage is not measured on this codebase.
+  - This run adds 164 lines of tests, within the codebase's budget of 300, and removes or rewrites 74; no test file is deleted. The build's first attempt recorded smells: three lines over the codebase's line length of 120, in `specs/001-near-loop-factory/contracts/workflow.md:137` and `specs/001-near-loop-factory/spec.md:334` and `:401`.
+  - Hand-built: the red check itself (`_run_alone`, `_tests_judged` and the docstring of `tests_fail_first` in `factory/checks.py`) was written by the orchestrator before approval, not by this run.
+
 - **A codebase's scenario glue speaks through a step vocabulary and drivers (FR-206).** The change record is `specs/001-near-loop-factory/changes/2026-12-25-steps-and-drivers.md`.
   - **Three settings in `.factory.toml`:** `step_vocabulary` (the shared scenario steps) and `drivers` (the code that reaches the system), each committed files or folders under `test_paths`, never a whole test path; and `glue_check`, `"warn"` (the default) or `"refuse"`. A codebase naming neither is not checked. Settings are refused when read if an entry lies outside `test_paths`, names a whole test path, is not committed, or `glue_check` is neither value.
   - **Glue that reaches past them is caught.** Scenario glue (a test file under `test_paths`, outside the vocabulary and drivers, that defines steps or binds scenarios) that imports the codebase's own code past them fails `glue_through_drivers` on `write_tests`, `mend_tests`, `strengthen_tests` and `tidy_tests` where `glue_check` is `refuse`, and is sent back to that step. Where it is `warn`, the smell `glue_past_drivers` records it and the run goes on. Only imports the run added are judged.
