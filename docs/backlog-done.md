@@ -369,3 +369,7 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
 ## Done by hand at run 293's merge, 2026-12-25
 
 - **Warning** — `factory/records.py` `FAILING_FROM = "red"` names a step outside the engine, beside its siblings `engine.KNOWN_TESTS_FROM` and `GREEN_FROM`; move it there (hand-built: the orchestrator), so renaming a step stays one edit. (Coupling; one home.) Done: `FAILING_FROM` is in `factory/engine.py` beside `GREEN_FROM`; records imports it.
+
+## Closed by run 20261225-155209-steps-and-drivers
+
+- The operator, 2026-12-23, with the two changes above (not later): a target's scenario glue as layers (scenarios in domain words; a shared step vocabulary; drivers that reach the system through the library or over HTTP), so a scenario survives a rewrite of what it tests and one scenario can run through more than one door. Factory side: the dialogue drafts scenarios in domain words, the test writer writes steps through the target's step vocabulary and drivers (adding to them, never around them), and the architect flags a step that reaches the system directly. (The test-writer and checking part answered by 20261225-155209-steps-and-drivers: FR-206, `step_vocabulary`, `drivers`, `glue_check`, the `glue_layers` input, the `glue_through_drivers` check and the `glue_past_drivers` smell. "The dialogue drafts scenarios in domain words" stays in `docs/backlog.md` as its own entry.)
