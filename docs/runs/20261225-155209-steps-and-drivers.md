@@ -1,6 +1,6 @@
-# Run 294
+# Run 294: accepted
 
-*A change run, started 2026-12-25 15:52 UTC.*
+*A change run, started 2026-12-25 15:52 UTC, took 142m 55s, an estimated $25.88 of agent time.*
 
 ## The request
 
@@ -78,6 +78,8 @@ The plan check:
 - A note for the planner: tests/test_overrides.py's docstring describes per-step overrides (FR-112). If the FR-206 settings cases go there, update the docstring. If the test writer checks the refusal messages with `pytest.raises(match=...)`, the expected strings contain `[`, `]` and `.`, so wrap them in `re.escape`.
 
 The planner proposed plan version 1; it was agreed with notes taken into the next version.
+
+Re-checked against the codebase at f602c191aa, which had moved: accept; found: nothing.
 
 ## The approved plan (version 2)
 
@@ -480,3 +482,430 @@ Notes never hold the dialogue open; the plan above is what is built. Take any in
 - Readable top to bottom: each reader is a short named function (is_glue, imports, own_path, reaching_past, step_sentences, driver_names), and the gate spells out its decision in plain statements, not a compressed expression.
 - Following Python's paradigms: the plan uses the standard ast module and the dataclass settings the codebase already has, and names nothing after another language's idioms.
 - Parametrised tests: each rule (reaching_past, step_sentences, driver_names, _glue_layers, the prompts given glue_layers, the settings refusals) is one table of cases, and the guard rows are named for already_true.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| write_tests | 2 | passed |
+| red | 2 | check: tests_fail_first (the new tests pass before anything was built, so they do not describe the change: See…) |
+| write_tests | 3 | passed |
+| red | 3 | check: tests_fail_first (the new tests pass before anything was built, so they do not describe the change: See…) |
+| write_tests | 4 | passed |
+| red | 4 | passed |
+| build | 2 | passed |
+| test | 2 | check: tests_pass (failed: tests.test_glue::test_the_vocabulary_offers_each_step_sentence_with_its_file[files0-vocabulary0-sentences0], tests.test_glue::test_the_vocabulary_offers_each_step_sentence_with_its_file[files1-vocabulary1-sentences1], tests.test_glue::test_the_vocabulary_offers_each_step_sentence_with_its_file[files2-vocabulary2-sentences2], tests.test_glue::test_the_vocabulary_offers_each_step_sentence_with_its_file[files3-vocabulary3-sentences3], tests.test_glue::test_the_vocabulary_offers_each_step_sentence_with_its_file[files4-vocabulary4-sentences4] and 5 more) |
+| build | 3 | passed |
+| test | 3 | passed |
+| write_tests | 5 | passed |
+| red | 5 | passed |
+| build | 4 | passed |
+| test | 4 | check: tests_pass (failed: tests.test_glue::test_the_test_writer_is_told_the_vocabulary_drivers_and_what_befalls_glue_past_them[naming neither], tests.test_glue::test_the_test_writer_is_told_the_vocabulary_drivers_and_what_befalls_glue_past_them[refusing], tests.test_glue::test_the_test_writer_is_told_the_vocabulary_drivers_and_what_befalls_glue_past_them[still moving over], tests.test_glue::test_the_test_writer_is_told_the_vocabulary_drivers_and_what_befalls_glue_past_them[drivers only], tests.test_glue::test_the_test_writer_is_told_the_vocabulary_drivers_and_what_befalls_glue_past_them[vocabulary only]) |
+| build | 5 | passed |
+| test | 5 | passed |
+| write_tests | 6 | passed |
+| red | 6 | passed |
+| build | 6 | passed |
+| test | 6 | passed |
+| write_tests | 7 | passed |
+| red | 7 | check: tests_fail_first (the new tests pass before anything was built, so they do not describe the change: See…) |
+| write_tests | 8 | passed |
+| red | 8 | passed |
+| build | 7 | passed |
+| test | 7 | check: tests_pass (failed: tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the three settings], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[warn until moved, then refuse], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[what counts as own code], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the test writer's input], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the check and the smell] and 1 more) |
+| build | 8 | passed |
+| test | 8 | check: tests_pass (failed: tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the three settings], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[warn until moved, then refuse], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[what counts as own code], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the test writer's input], tests.test_glue::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the check and the smell] and 1 more) |
+| build | 9 | passed |
+| test | 9 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | check: verdict (The Then step 'it is given the vocabulary's step sentences and the drivers, to reuse before it writes new ones' (tests/test_steps_and_drivers.py, _shown) only…) |
+| strengthen_tests | 1 | passed |
+| test | 10 | passed |
+| propose_breaks | 2 | passed |
+| try_breaks | 2 | passed |
+| check_survivors | 2 | passed |
+| check_scenario_breaks | 2 | passed |
+| architecture_review | 2 | passed |
+| document | 2 | passed |
+| converge | 2 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The scenarios, one at a time
+
+| Scenario | Failing (red) | Passing (test) | Commit |
+|----------|---------------|----------------|--------|
+| features/steps-and-drivers.feature: Glue that reaches past the drivers is refused | failed (18 failing) | passed | `f7bd740611` |
+| features/steps-and-drivers.feature: Glue that speaks only through the drivers is accepted | failed (10 failing) | passed | `1b8fa2e098` |
+| features/steps-and-drivers.feature: A codebase still moving over is only warned | failed (5 failing) | passed | `21be520866` |
+| features/steps-and-drivers.feature: The test writer is shown the vocabulary to reuse | failed (5 failing) | passed | `d30298a5d6` |
+| features/steps-and-drivers.feature: A codebase that keeps no drivers is not checked | failed (6 failing) | passed | `e42cf43634` |
+
+## The review: accept
+
+- Every item of the approved plan is in place. Part A is in checks.py, workflows.py, config.py, workspace.py, inputs.py and the manual. Part B is in glue.py, inputs._glue_layers, config._check_glue, the four prompt sections and FR-206 in spec.md, which matches the plan's wording.
+- All five of the operator's scenarios in features/steps-and-drivers.feature are bound, and each Then step asserts what its sentence says. Scenario 1: the first write_tests fails glue_through_drivers, naming tests/test_x.py: nums.add and tests/drivers/, and the run goes back to write_tests. Scenario 2: the check passes and red fails because double() is missing. Scenario 3: the run is accepted, and the record's smells name glue_past_drivers and the reach. Scenario 4: the prompt holds the sentence, the driver and add_up, after the instruction to reuse them. Scenario 5: the check passes on a refusing codebase that names neither setting, and red fails for its own reason.
+- S9 (one home): inputs._glue_layers repeats two pieces of the hand-built checks._glue_said and checks._glue_reached. The first is the `", ".join(settings.step_vocabulary) or "none named"` lines for both settings. The second is the warn-versus-refuse test. The plan asked for both halves, and the architect has logged the fix (a config.glue_refuses and glue.layers/where), half of which is hand-built. Until it is done, a change to the fail-safe or a third mode could leave the prompt promising what the gate does not do.
+- S9 in the tests: tests/test_glue.py's held_to_layers repeats the manual-reading and whitespace-flattening helpers that tests/test_coordinator.py and conftest.section already have. It also checks for `glue_layers` again, which tests/test_docs.py already checks for every input. Two more Workspace.create(...) spellings were added. The architect logged all of these as backlog suggestions.
+- Readability: in tests/test_steps_and_drivers.py, the When step 'a run's scenario glue uses the codebase's own code directly' picks between two whole scripts on a ctx['goes_on'] flag that two Given steps set. A reader has to know which Given ran to know what the When does. The architect logged this; it is a candidate for the first tests-tidy run.
+- Warn mode is shown end to end only on write_tests (scenario 3). The table test and the tidy-tests test cover the refuse path on the other steps' wiring. No test drives a warning smell through mend_tests, strengthen_tests or tidy_tests, though the same Step tuples make them identical.
+- No doc is made untrue. The manual's tidy section ('the tidy step, the tests again') is still accurate now that a refused tidy_tests goes back to itself. The CHANGELOG's 'Not yet covered' list matches what was built.
+- At merge: this codebase's own .factory.toml names no vocabulary or drivers, so FR-206 does not yet apply to the factory's own glue. This is the operator's decision, as the plan and the CHANGELOG say.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- S9, 'a plan MUST NOT add code that repeats what existing code already does; it MUST give the repeated thing one home': inputs._glue_layers repeats checks._glue_said's 'none named' joining of both settings, and checks._glue_reached's warn-versus-refuse test. tests/test_glue.py's held_to_layers repeats existing manual-reading helpers. Both are small, both follow the approved plan, and both are logged in docs/backlog.md for a tidy.
+
+### Implementation details
+
+- glue.own_path counts a root, src/ or test-path folder as own code only where it holds a .py file (factory/glue.py _found_in). This is plan note 12, which was taken into the plan.
+- glue.python_files is the one helper for 'the .py files under these file-or-folder entries, skipping __pycache__', used by step_sentences and driver_names (plan note 3, taken). pytest-bdd's binders are the constants BINDER and BINDER_ALL beside STEP_WORDS (plan note 4, taken).
+- glue.imports returns its (module, line) pairs sorted by line. The plan did not ask for an order, and nothing required depends on it.
+- The 'each test-writer step' test collects its steps from workflows.WORKFLOWS, not from workflows.STEPS and TIDY_TESTS. It also checks that glue_through_drivers is among each step's checks and glue_past_drivers among its smells (plan note 9, taken).
+- tests/test_glue.py adds a test the plan did not list: a parametrised check that the manual's FR-206 section names the settings, the input, the check, the smell and the four steps.
+- tests/test_overrides.py checks refusal messages with substring tests rather than pytest.raises(match=...), so the re.escape point in note 14 does not arise. Its docstring was updated as note 14 asks.
+- The 'not named' table for reaching_past puts the driver import and the vocabulary import in one row. The plan's own-code table adds a row for a conftest fixture import.
+- Part A's then_steps_check also changed its reading of the current file from _parsed to glue.parsed (checks.py:306). That is the substance of note 2, which was not taken. It is in the orchestrator's hand-built Part A, not the build.
+
+### Architect's warnings
+
+- none
+
+### Architect's suggestions
+
+- In factory/checks.py, have _test_functions call glue.python_files(ctx.checkout.path, ctx.target_config.test_paths) instead of its own rglob, which reads nothing for a file entry, so listing the Python files under these entries has one home (hand-built: the orchestrator).
+- In tests/test_glue.py, replace held_to_layers' own manual reading, section splitting and whitespace flattening with read and flat moved from tests/test_coordinator.py into tests/conftest.py, and drop the glue_layers row that tests/test_docs.py already checks.
+- Give tests/conftest.py one checkout_of(target, tmp_path) for the Workspace.create(target, tmp_path / 'ws', ..., git(target, 'rev-parse', 'HEAD')) call now written out in nine test files, two of them added by this run.
+
+## What changed
+
+A codebase can now keep a step vocabulary and drivers, and its scenario glue is held to them (FR-206). Three new `.factory.toml` settings name them: `step_vocabulary` and `drivers` (committed files or folders under `test_paths`, never a whole test path) and `glue_check` (`warn`, the default, or `refuse`). Where a codebase names either, an import of its own code that a run adds to its scenario glue, past the vocabulary and drivers, fails `glue_through_drivers` and is sent back to the same step on `write_tests`, `mend_tests`, `strengthen_tests` and `tidy_tests` under `refuse`. Under `warn` it is only recorded as the smell `glue_past_drivers`. Those four steps are also given a new `glue_layers` input listing the vocabulary's step sentences and the drivers' public names to reuse. A codebase that names neither is not checked. To see it, run `pytest tests/test_steps_and_drivers.py tests/test_glue.py tests/test_overrides.py`. The manual has a new section, "Scenario glue speaks through a step vocabulary and drivers", plus the `glue_layers` input and the `glue.py` map row. The changelog entry corrects the factory's measurements: after the build (test, attempt 10), 1729 passed, 67 skipped, 5 deselected; the run added 413 lines of tests, over the budget of 300. The build recorded one smell: the FR-206 line in `spec.md` is 1049 characters, over the line length of 120. Things the operator should know: fixtures imported from `conftest.py` count as own code, so a codebase moving to `refuse` should name that file as a driver. Only imports the run added are judged. Glue placed inside the vocabulary or drivers, and the vocabulary and drivers themselves, are not judged. Dynamic imports are not read. This codebase's own `.factory.toml` names no vocabulary, so it stays unchecked until its tests-tidy runs.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:440 (1049)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 10): passed. The test command's last line: `1729 passed, 67 skipped, 5 deselected, 2 warnings in 487.04s (0:08:07)`
+- Lines of tests this run added: 413; the codebase's budget for one run: 300, so over it.
+- Lines of tests this run removed or rewrote: 2; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:440 (1049)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+.......................................FFFFFF........................... [ 91%]
+.......                                                                  [100%]
+=================================== FAILURES ===================================
+_ test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the three settings] _
+
+stated = ('`step_vocabulary`', '`drivers`', '`glue_check`')
+
+    @pytest.mark.fr("FR-206")
+    @pytest.mark.parametrize("stated", [
+        ("`step_vocabulary`", "`drivers`", "`glue_check`"),
+        ("warn", "refuse", ".factory.toml"),                         # warn first, then refuse once the glue has moved
+        ("src/", "conftest.py"),                                     # own code, and shared fixtures counting as it
+        ("`glue_layers`",),
+        ("`glue_through_drivers`", "`glue_past_drivers`"),
+        ("`write_tests`", "`mend_tests`", "`strengthen_tests`", "`tidy_tests`"),
+    ], ids=["the three settings", "warn until moved, then refuse", "what counts as own code", "the test writer's input",
+            "the check and the smell", "on every test-writer step"])
+    def test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers(stated):
+        said = held_to_layers()
+>       assert said, "the manual has no section naming `step_vocabulary`"
+E       AssertionError: the manual has no section naming `step_vocabulary`
+E       assert ''
+
+tests/test_glue.py:196: AssertionError
+_ test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[warn until moved, then refuse] _
+
+stated = ('warn', 'refuse', '.factory.toml')
+
+    @pytest.mark.fr("FR-206")
+    @pytest.mark.parametrize("stated", [
+        ("`step_vocabulary`", "`drivers`", "`glue_check`"),
+        ("warn", "refuse", ".factory.toml"),                         # warn first, then refuse once the glue has moved
+        ("src/", "conftest.py"),                                     # own code, and shared fixtures counting as it
+        ("`glue_layers`",),
+        ("`glue_through_drivers`", "`glue_past_drivers`"),
+        ("`write_tests`", "`mend_tests`", "`strengthen_tests`", "`tidy_tests`"),
+    ], ids=["the three settings", "warn until moved, then refuse", "what counts as own code", "the test writer's input",
+            "the check and the smell", "on every test-writer step"])
+    def test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers(stated):
+        said = held_to_layers()
+>       assert said, "the manual has no section naming `step_vocabulary`"
+E       AssertionError: the manual has no section naming `step_vocabulary`
+E       assert ''
+
+tests/test_glue.py:196: AssertionError
+_ test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[what counts as own code] _
+
+stated = ('src/', 'conftest.py')
+
+    @pytest.mark.fr("FR-206")
+    @pytest.mark.parametrize("stated", [
+        ("`step_vocabulary`", "`drivers`", "`glue_check`"),
+        ("warn", "refuse", ".factory.toml"),                         # warn first, then refuse once the glue has moved
+        ("src/", "conftest.py"),                                     # own code, and shared fixtures counting as it
+        ("`glue_layers`",),
+        ("`glue_through_drivers`", "`glue_past_drivers`"),
+        ("`write_tests`", "`mend_tests`", "`strengthen_tests`", "`tidy_tests`"),
+    ], ids=["the three settings", "warn until moved, then refuse", "what counts as own code", "the test writer's input",
+            "the check and the smell", "on every test-writer step"])
+    def test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers(stated):
+        said = held_to_layers()
+>       assert said, "the manual has no section naming `step_vocabulary`"
+E       AssertionError: the manual has no section naming `step_vocabulary`
+E       assert ''
+
+tests/test_glue.py:196: AssertionError
+_ test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the test writer's input] _
+
+stated = ('`glue_layers`',)
+
+    @pytest.mark.fr("FR-206")
+    @pytest.mark.parametrize("stated", [
+        ("`step_vocabulary`", "`drivers`", "`glue_check`"),
+        ("warn", "refuse", ".factory.toml"),                         # warn first, then refuse once the glue has moved
+        ("src/", "conftest.py"),                                     # own code, and shared fixtures counting as it
+        ("`glue_layers`",),
+        ("`glue_through_drivers`", "`glue_past_drivers`"),
+        ("`write_tests`", "`mend_tests`", "`strengthen_tests`", "`tidy_tests`"),
+    ], ids=["the three settings", "warn until moved, then refuse", "what counts as own code", "the test writer's input",
+            "the check and the smell", "on every test-writer step"])
+    def test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers(stated):
+        said = held_to_layers()
+>       assert said, "the manual has no section naming `step_vocabulary`"
+E       AssertionError: the manual has no section naming `step_vocabulary`
+E       assert ''
+
+tests/test_glue.py:196: AssertionError
+_ test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the check and the smell] _
+
+stated = ('`glue_through_drivers`', '`glue_past_drivers`')
+
+    @pytest.mark.fr("FR-206")
+    @pytest.mark.parametrize("stated", [
+        ("`step_vocabulary`", "`drivers`", "`glue_check`"),
+        ("warn", "refuse", ".factory.toml"),                         # warn first, then refuse once the glue has moved
+        ("src/", "conftest.py"),                                     # own code, and shared fixtures counting as it
+        ("`glue_layers`",),
+        ("`glue_through_drivers`", "`glue_past_drivers`"),
+        ("`write_tests`", "`mend_tests`", "`strengthen_tests`", "`tidy_tests`"),
+    ], ids=["the three settings", "warn until moved, then refuse", "what counts as own code", "the test writer's input",
+            "the check and the smell", "on every test-writer step"])
+    def test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers(stated):
+        said = held_to_layers()
+>       assert said, "the manual has no section naming `step_vocabulary`"
+E       AssertionError: the manual has no section naming `step_vocabulary`
+E       assert ''
+
+tests/test_glue.py:196: AssertionError
+_ test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[on every test-writer step] _
+
+stated = ('`write_tests`', '`mend_tests`', '`strengthen_tests`', '`tidy_tests`')
+
+    @pytest.mark.fr("FR-206")
+    @pytest.mark.parametrize("stated", [
+        ("`step_vocabulary`", "`drivers`", "`glue_check`"),
+        ("warn", "refuse", ".factory.toml"),                         # warn first, then refuse once the glue has moved
+        ("src/", "conftest.py"),                                     # own code, and shared fixtures counting as it
+        ("`glue_layers`",),
+        ("`glue_through_drivers`", "`glue_past_drivers`"),
+        ("`write_tests`", "`mend_tests`", "`strengthen_tests`", "`tidy_tests`"),
+    ], ids=["the three settings", "warn until moved, then refuse", "what counts as own code", "the test writer's input",
+            "the check and the smell", "on every test-writer step"])
+    def test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers(stated):
+        said = held_to_layers()
+>       assert said, "the manual has no section naming `step_vocabulary`"
+E       AssertionError: the manual has no section naming `step_vocabulary`
+E       assert ''
+
+tests/test_glue.py:196: AssertionError
+- generated json file: /home/twillis/.tomfactory/workspaces/294/scenario-report.json -
+=========================== short test summary info ============================
+FAILED tests/test_glue.py::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the three settings]
+FAILED tests/test_glue.py::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[warn until moved, then refuse]
+FAILED tests/test_glue.py::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[what counts as own code]
+FAILED tests/test_glue.py::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the test writer's input]
+FAILED tests/test_glue.py::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[the check and the smell]
+FAILED tests/test_glue.py::test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers[on every test-writer step]
+6 failed, 73 passed in 15.67s
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+........................................................................ [ 16%]
+........................................................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 28%]
+........................................................................ [ 32%]
+........................................................................ [ 36%]
+........................................................................ [ 40%]
+........................................................................ [ 44%]
+........................................................................ [ 48%]
+...............................ssss....................................s [ 52%]
+ssssssssssssssssssssssssssssssssssssss.................................. [ 56%]
+......................ssssssssssssssssssssssss.......................... [ 60%]
+........................................................................ [ 64%]
+........................................................................ [ 68%]
+........................................................................ [ 72%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+........................................................................ [ 92%]
+........................................................................ [ 96%]
+....................................................................     [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/294/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 7801 non-blank lines; 10 of its 692 functions have a cognitive complexity over 15, the highest: factory/engine.py:next_step (42), factory/workflows.py:overridden (42), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:_written_by (17), factory/driver.py:validate (16)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/294/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/294/scenario-report.json -
+1729 passed, 67 skipped, 5 deselected, 2 warnings in 487.04s (0:08:07)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.4 | $0.23 |
+| dialogue_planner | 1 | standard | passed | 7.2 | $2.88 |
+| dialogue_architect | 1 | standard | passed | 1.8 | $0.69 |
+| dialogue_check | 1 | standard | passed | 2.2 | $1.01 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.12 |
+| dialogue_planner | 2 | standard | passed | 3.7 | $1.28 |
+| dialogue_architect | 2 | standard | passed | 1.4 | $0.64 |
+| dialogue_check | 2 | standard | passed | 4.3 | $1.77 |
+| recheck_plan | 1 | standard | passed | 0.5 | $0.40 |
+| baseline | 1 | - | passed | 8.0 | $0.00 |
+| write_tests | 1 | standard | passed | 4.9 | $1.77 |
+| red | 1 | - | passed | 0.2 | $0.00 |
+| build | 1 | standard | passed | 1.5 | $0.73 |
+| test | 1 | - | passed | 0.2 | $0.00 |
+| write_tests | 2 | standard | passed | 3.5 | $1.37 |
+| red | 2 | - | check | 8.2 | $0.00 |
+| write_tests | 3 | standard | passed | 0.7 | $0.38 |
+| red | 3 | - | check | 8.3 | $0.00 |
+| write_tests | 4 | standard | passed | 3.1 | $1.26 |
+| red | 4 | - | passed | 0.2 | $0.00 |
+| build | 2 | standard | passed | 0.5 | $0.36 |
+| test | 2 | - | check | 0.2 | $0.00 |
+| build | 3 | standard | passed | 0.5 | $0.42 |
+| test | 3 | - | passed | 0.2 | $0.00 |
+| write_tests | 5 | standard | passed | 3.4 | $1.31 |
+| red | 5 | - | passed | 0.2 | $0.00 |
+| build | 4 | standard | passed | 1.9 | $1.06 |
+| test | 4 | - | check | 0.2 | $0.00 |
+| build | 5 | standard | passed | 0.6 | $0.51 |
+| test | 5 | - | passed | 0.2 | $0.00 |
+| write_tests | 6 | standard | passed | 1.3 | $0.77 |
+| red | 6 | - | passed | 0.3 | $0.00 |
+| build | 6 | standard | passed | 0.4 | $0.43 |
+| test | 6 | - | passed | 0.3 | $0.00 |
+| write_tests | 7 | standard | passed | 0.4 | $0.26 |
+| red | 7 | - | check | 8.5 | $0.00 |
+| write_tests | 8 | standard | passed | 1.8 | $0.94 |
+| red | 8 | - | passed | 0.3 | $0.00 |
+| build | 7 | standard | passed | 0.2 | $0.32 |
+| test | 7 | - | check | 8.2 | $0.00 |
+| build | 8 | standard | passed | 0.4 | $0.31 |
+| test | 8 | - | check | 8.2 | $0.00 |
+| build | 9 | standard | passed | 0.2 | $0.28 |
+| test | 9 | - | passed | 8.2 | $0.00 |
+| propose_breaks | 1 | standard | passed | 1.0 | $0.50 |
+| try_breaks | 1 | - | passed | 2.8 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.0 | $0.72 |
+| document | 1 | light | passed | 0.5 | $0.02 |
+| converge | 1 | standard | check | 0.8 | $0.61 |
+| strengthen_tests | 1 | standard | passed | 0.2 | $0.19 |
+| test | 10 | - | passed | 8.2 | $0.00 |
+| propose_breaks | 2 | standard | passed | 1.1 | $0.59 |
+| try_breaks | 2 | - | passed | 2.8 | $0.00 |
+| check_survivors | 2 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 2 | - | passed | 0.0 | $0.00 |
+| architecture_review | 2 | standard | passed | 1.2 | $0.74 |
+| document | 2 | middle | passed | 0.3 | $0.24 |
+| converge | 2 | standard | passed | 1.4 | $0.78 |
+| retro | 1 | light | passed | 1.0 | $0.01 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 129.3 minutes of steps, $25.88.
+Waiting for the operator, and between steps: 13.6 minutes.
+The dialogue's speakers: $8.62 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `9471723 Plan: scenario glue speaks through the step vocabulary and drivers…`
+- `ad23122 Tests for scenario 1/5: Glue that reaches past the drivers is refused`
+- `f7bd740 Build for scenario 1/5: Glue that reaches past the drivers is refused`
+- `64e00cb Tests for scenario 2/5: Glue that speaks only through the drivers is…`
+- `1b8fa2e Build for scenario 2/5: Glue that speaks only through the drivers is…`
+- `d0449ac Tests for scenario 3/5: A codebase still moving over is only warned`
+- `21be520 Build for scenario 3/5: A codebase still moving over is only warned`
+- `bfedaf2 Tests for scenario 4/5: The test writer is shown the vocabulary to reuse`
+- `d30298a Build for scenario 4/5: The test writer is shown the vocabulary to reuse`
+- `18a9b92 Tests for scenario 5/5: A codebase that keeps no drivers is not checked`
+- `e42cf43 Build for scenario 5/5: A codebase that keeps no drivers is not checked`
+- `5421b48 Backlog: A clean layering: glue.py only reads, the warn/refuse…`
+- `683de84 Docs: This run lets a codebase keep a step vocabulary and drivers…`
+- `c0aa1d5 Tests strengthened…`
+- `d2334a4 Backlog: A clean split: glue.py reads and returns, checks.py and…`
+- `25777d4 Docs: A codebase can now keep a step vocabulary and drivers, and its…`
+- `30d03fa Retro: The shared step vocabulary and drivers were built and converged…`
