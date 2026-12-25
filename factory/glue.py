@@ -137,3 +137,77 @@ def reaching_past(checkout, settings) -> list[str]:
         if tree is not None:
             reached += _reaches(checkout, name, tree, settings, layers)
     return reached
+
+
+def python_files(root, entries) -> list[str]:
+    """The `.py` files these file-or-folder entries hold, from the root: a folder's read recursively and sorted,
+    skipping `__pycache__`."""
+    root = pathlib.Path(root)
+    found = []
+    for entry in entries:
+        path = root / entry.rstrip("/")
+        if path.is_dir():
+            files = [file for file in sorted(path.rglob("*.py")) if "__pycache__" not in file.parts]
+        else:
+            files = [path] if path.suffix == ".py" and path.is_file() else []
+        found += [file.relative_to(root).as_posix() for file in files]
+    return found
+
+
+def _read(root, name) -> ast.Module | None:
+    """One of the checkout's files, parsed: None where it does not parse."""
+    return parsed((pathlib.Path(root) / name).read_text("utf-8", "replace"))
+
+
+def _sentence(decorator) -> str | None:
+    """A step decorator's sentence: its first argument where that is a string, else the first argument of a call
+    there (`parsers.parse("...")`). None where it has neither."""
+    if not isinstance(decorator, ast.Call) or not decorator.args:
+        return None
+    first = decorator.args[0]
+    if isinstance(first, ast.Call) and first.args:
+        first = first.args[0]
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        return first.value
+    return None
+
+
+def _step_word(decorator) -> str | None:
+    """The step word a decorator names, bare or called, or None where it names none."""
+    called = decorator.func if isinstance(decorator, ast.Call) else decorator
+    word = getattr(called, "id", None) or getattr(called, "attr", None)
+    return word if word in STEP_WORDS else None
+
+
+def step_sentences(root, settings) -> list[str]:
+    """Each step the vocabulary offers: "<Word> <sentence> (<file>)", file by file."""
+    offered = []
+    for name in python_files(root, settings.step_vocabulary):
+        tree = _read(root, name)
+        functions = [node for node in ast.walk(tree) if decorated_by(node, STEP_WORDS)] if tree is not None else []
+        for function in functions:
+            for decorator in function.decorator_list:
+                word, sentence = _step_word(decorator), _sentence(decorator)
+                if word is not None and sentence is not None:
+                    offered.append(f"{word.capitalize()} {sentence} ({name})")
+    return offered
+
+
+def _first_line(node) -> str:
+    """A definition's name, with its docstring's first line where it has one."""
+    doc = ast.get_docstring(node)
+    return f"{node.name} ({doc.splitlines()[0]})" if doc else node.name
+
+
+def driver_names(root, settings) -> list[str]:
+    """What each driver file offers: "<file>: name (first docstring line), ..." for its top-level public functions
+    and classes."""
+    definitions = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+    offered = []
+    for name in python_files(root, settings.drivers):
+        tree = _read(root, name)
+        public = [node for node in (tree.body if tree is not None else [])
+                  if isinstance(node, definitions) and not node.name.startswith("_")]
+        if public:
+            offered.append(f"{name}: " + ", ".join(_first_line(node) for node in public))
+    return offered
