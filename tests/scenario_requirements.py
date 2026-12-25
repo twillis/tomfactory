@@ -154,6 +154,9 @@ SCENARIOS = {
     "A codebase still moving over is only warned": ("FR-206",),
     "The test writer is shown the vocabulary to reuse": ("FR-206",),
     "A codebase that keeps no drivers is not checked": ("FR-206",),
+    # guard-scenarios-at-red.feature
+    "A scenario whose new tests are all guards passes red": ("FR-176", "FR-152"),
+    "A passing test not named as a guard is sent back without the whole suite": ("FR-176", "FR-152"),
 }
 
 
