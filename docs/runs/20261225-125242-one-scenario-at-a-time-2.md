@@ -1,6 +1,6 @@
-# Run 293
+# Run 293: accepted
 
-*A change run, started 2026-12-25 12:52 UTC.*
+*A change run, started 2026-12-25 12:52 UTC, took 69m 42s, an estimated $18.69 of agent time.*
 
 ## The request
 
@@ -449,3 +449,500 @@ Notes never hold the dialogue open; the plan above is what is built. Take any in
 - Readable top to bottom: names say what they give (counting_starts, scenario_turns, workflow as distinct from steps), and _step names scenarios_left as a value with a comment saying why it is read before the step.
 - Python's paradigms: frozen dataclasses for Building and Turn, required keyword arguments in place of silent defaults, plain functions over the store.
 - Parametrised tests: each rule in records, inputs, run_record and Part A's refusals is one table of cases.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- Every function, input, prompt placeholder, spec amendment and test the approved plan lists is present. The orchestrator's three answers to Q867 are followed: _engine_inputs keeps its signature, the tidy glue has one passing test and two unbound scenarios, and the Failing cell reads 'failed', '(n failing)' or '—'.
+- The run 292 failure is addressed: the tidy glue asserts that the first test step's scenarios_pass check failed and names both unbound scenarios, so a break that removes records.building's next_scenario rule now fails it.
+- Each of the six Then steps of features/building-one-scenario-at-a-time.feature asserts what its sentence says: the step order, red failing only the current scenario's tests, the commit subjects and 'Scenario:' bodies, each commit being on the branch (git merge-base --is-ancestor), only the second build retried, the tests_pass note naming scenario 1, the record table's cells, and the tidy's one-pass build.
+- Note 10 is met: the glue's codebase uses tests/test_breaks.py's SCENARIOS settings, which set a red_command and a test_report, so every test step but the last runs only the run's own test files, and red keeps the failing count the record shows.
+- S9 is broken in a small way, inside code this run added: inputs._scenario and run_record.step_message each split "<file>: <title>" and each compute the scenario's place as len(built)+1 of len(to_build); records._scenario_start and records.building each work out the current scenario's index from min(len(greens), ...). The architect logged both as backlog suggestions. The fix is for Building to carry its title and its position (i, n), worked out once.
+- Smell, not a reason to reject: the run added 345 lines of tests, over the codebase's budget of 300.
+- No doc was made untrue. docs/manual.md (the step table, commit counts, attempt counting, grades, red_command, scenarios), CHANGELOG.md and the spec's FR-109 and FR-205 match the code as built.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- S9 (one home for a repeated thing): code added in this run works out a scenario's title and its position (i of n) twice, in inputs._scenario and run_record.step_message, and the current scenario's index twice, in records._scenario_start and records.building.
+
+### Implementation details
+
+- The glue binds scenarios("building-one-scenario-at-a-time.feature") instead of the plan's "../features/..." path; pyproject.toml sets bdd_features_base_dir = "features/", so it is the same file.
+- records.py adds FAILING_FROM = "red" for the step scenario_turns reads its failing run from, and a helper _scenario_start; the plan named the red step directly and gave no helper. engine.py, where its siblings KNOWN_TESTS_FROM and GREEN_FROM live, is hand-built, so it was put in records.py. The architect logged moving it.
+- run_record.step_message's old body was moved, unchanged, into a new _written_by, so the scenario's subject and body can be added on top; the plan did not ask for this split.
+- The Commit column shows 10 characters of the sha in a code span; the plan said 'the short sha'.
+- inputs._scenario says 'none, it is the last' where no scenarios come after; the plan's text left <later> unspecified for that case.
+- Note 4 (the plan check, not taken into the plan) was applied anyway: the glue's docstring says its fake build never mends a test, so each test step's commit is the build's. Its other half, asserting the body's 'Scenario:' line, was already in the plan's scenario 1.
+- The unit test of counting_starts's guard rows (new work, mend_tests per run, a tidy) checks the attempts through carrier._engine_inputs, not counting_starts directly; it covers the same rule one layer up.
+
+### Architect's warnings
+
+- factory/records.py FAILING_FROM = "red" names a step outside the engine, beside its siblings engine.KNOWN_TESTS_FROM and GREEN_FROM; move it there (hand-built: the orchestrator), so renaming a step stays one edit (coupling; one home).
+
+### Architect's suggestions
+
+- factory/records.py Building: give it title and position (i, n) so inputs._scenario and run_record.step_message stop each splitting "<file>: <title>" and counting len(built)+1 of len(to_build) (S9: one home).
+- factory/run_record.py _failing reads checks' stored tests_fail_first row and failing["count"]; have records.Turn carry the count, read beside to_build, so checks' stored format has one reader outside checks (coupling to a stored format).
+- run_record.write's four callers each pass driver.workflow_of(...); move workflow_of below run_record, beside workflows.workflow_for (hand-built), and let write choose it (S9; layers).
+- factory/driver.py Doing.building and factory/inputs.py Sources.scenario are typed object; type them records.Building | None (explicit interfaces).
+- factory/records.py _scenario_start and building each work out the scenario's index from min(len(greens), ...); derive both from one index function (S9).
+- factory/run_record.py _written_by (complexity 17, moved out of step_message unchanged): give the walk back to a sent-back writer's first attempt a function of its own (readability).
+- tests/test_building_scenarios.py imports store from tests.test_trying_breaks_quickly, and the glue imports BDD and SCENARIOS from tests.test_breaks; move them to tests/conftest.py (S9: one home).
+
+## What changed
+
+A change run that binds the operator's scenarios now builds them one at a time (FR-205): for each scenario in feature-file order its glue is written, red must see it fail, the build makes it pass, and `test` commits the build; a failing build is retried on its own, a build that breaks an earlier scenario is sent back naming it, and the record gains a table of each scenario's failing result, passing result and commit. FR-109 is amended so a step's grade and effort climb afresh when a route sends it new work, in every run. I updated docs/manual.md where the change made it untrue or incomplete: the step table's prose now describes the per-scenario loop, the commits paragraph no longer says a run leaves 'up to six commits' without the per-scenario case, the retry and climb rules cover the scenario start and the new-work reset, the `red_command` section says which test steps run the whole suite, the scenario section describes the one-at-a-time rules, and the record section names the new table. I added a CHANGELOG entry at the top of Unreleased. I did not touch docs/backlog.md or docs/backlog-done.md. Facts used are the run's measured test result (1670 passed, attempt 1; coverage not measured) and its recorded smells. The operator should know that the factory recorded two lines in specs/001-near-loop-factory/spec.md over 120 characters (lines 291 and 439, not docs I could edit here) and a test file line of 121 characters, and that `run_record._written_by` and `render` are over the complexity limit of 15.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- write_tests (attempt 1), tests_within_budget: the tests added 345 lines; this codebase's budget for one run is 300, so they may not be proportionate
+- write_tests (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: tests/test_building_one_scenario_at_a_time.py:17 (121)
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:291 (1611), specs/001-near-loop-factory/spec.md:439 (1781)
+- build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/run_record.py:_written_by (17), factory/run_record.py:render (21)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 1): passed. The test command's last line: `1670 passed, 67 skipped, 5 deselected, 2 warnings in 473.89s (0:07:53)`
+- Lines of tests this run added: 345; the codebase's budget for one run: 300, so over it.
+- Lines of tests this run removed or rewrote: 1; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: write_tests (attempt 1), tests_within_budget: the tests added 345 lines; this codebase's budget for one run is 300, so they may not be proportionate; write_tests (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: tests/test_building_one_scenario_at_a_time.py:17 (121); build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:291 (1611), specs/001-near-loop-factory/spec.md:439 (1781); build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/run_record.py:_written_by (17), factory/run_record.py:render (21)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+FFFF.FFFFFFFFFFFFF...FFFFFFFFFF...........................F              [100%]
+=================================== FAILURES ===================================
+_____ test_each_scenario_is_built_and_committed_before_the_next_is_started _____
+
+fixturefunc = <function _in_turn at 0x7773c56e75e0>
+request = <FixtureRequest for <Function test_each_scenario_is_built_and_committed_before_the_next_is_started>>
+kwargs = {'ctx': {'files': {'.factory.toml': '# How the factory works on this codebase. Read from the commit a run starts at,\n...'2026-12-25T13:40:37.814Z', 'run_kind': 'change'}, 'fake': <tests.fake_agent.FakeAgent object at 0x7773c4c917f0>, ...}}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ctx = {'files': {'.factory.toml': '# How the factory works on this codebase. Read from the commit a run starts at,\n# never ... '2026-12-25T13:40:37.814Z', 'run_kind': 'change'}, 'fake': <tests.fake_agent.FakeAgent object at 0x7773c4c917f0>, ...}
+
+    @then("each scenario in turn fails before its build and passes after it, in the order the feature gives them")
+    def _in_turn(ctx):
+>       assert ctx["run"].outcome == "accepted", ctx["run"].reason
+E       AssertionError: the write_tests step changed what it may not, and the change was undone: this step may change tests only; it changed: nums.py
+E       assert 'needs-me' == 'accepted'
+E         
+E         - accepted
+E         + needs-me
+
+tests/test_building_one_scenario_at_a_time.py:94: AssertionError
+__________ test_a_scenario_whose_build_fails_is_sent_back_on_its_own ___________
+
+fixturefunc = <function _retried at 0x7773c56e7ab0>
+request = <FixtureRequest for <Function test_a_scenario_whose_build_fails_is_sent_back_on_its_own>>
+kwargs = {'ctx': {'files': {'.factory.toml': '# How the factory works on this codebase. Read from the commit a run starts at,\n...'2026-12-25T13:40:39.107Z', 'run_kind': 'change'}, 'fake': <tests.fake_agent.FakeAgent object at 0x7773c4b7a850>, ...}}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ctx = {'files': {'.factory.toml': '# How the factory works on this codebase. Read from the commit a run starts at,\n# never ... '2026-12-25T13:40:39.107Z', 'run_kind': 'change'}, 'fake': <tests.fake_agent.FakeAgent object at 0x7773c4b7a850>, ...}
+
+    @then("only the second scenario's build is tried again")
+    def _retried(ctx):
+>       assert ctx["run"].outcome == "accepted", ctx["run"].reason
+E       AssertionError: the write_tests step changed what it may not, and the change was undone: this step may change tests only; it changed: nums.py
+E       assert 'needs-me' == 'accepted'
+E         
+E         - accepted
+E         + needs-me
+
+tests/test_building_one_scenario_at_a_time.py:113: AssertionError
+_____ test_a_scenarios_build_that_breaks_an_earlier_scenario_is_sent_back ______
+
+fixturefunc = <function _sent_back at 0x7773c56e7ed0>
+request = <FixtureRequest for <Function test_a_scenarios_build_that_breaks_an_earlier_scenario_is_sent_back>>
+kwargs = {'ctx': {'files': {'.factory.toml': '# How the factory works on this codebase. Read from the commit a run starts at,\n...'2026-12-25T13:40:40.340Z', 'run_kind': 'change'}, 'fake': <tests.fake_agent.FakeAgent object at 0x7773c49b87d0>, ...}}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ctx = {'files': {'.factory.toml': '# How the factory works on this codebase. Read from the commit a run starts at,\n# never ... '2026-12-25T13:40:40.340Z', 'run_kind': 'change'}, 'fake': <tests.fake_agent.FakeAgent object at 0x7773c49b87d0>, ...}
+
+    @then("the second scenario's build is sent back, naming the first scenario")
+    def _sent_back(ctx):
+>       assert names(ctx["store"], ctx["run"])[1:13] == RETRIED
+E       AssertionError: assert ['baseline', ...'write_tests'] == ['baseline', ...e_tests', ...]
+E         
+E         At index 3 diff: 'write_tests' != 'build'
+E         Right contains 8 more items, first extra item: 
+… 490 lines left out …
+nario=handed(now)))
+                                                                                      ^^^^^^^^^^^
+
+tests/test_building_scenarios.py:114: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+now = {'built': ('features/n.feature: One', 'features/n.feature: Two', 'features/n.feature: Three'), 'now': None, 'later': ()}
+
+    def handed(now):
+>       return records.Building(to_build=(A, B, C), **now) if now else None
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'factory.records' has no attribute 'Building'
+
+tests/test_building_scenarios.py:41: AttributeError
+__ test_a_scenarios_commit_names_it_and_one_without_is_as_before[a scenario] ___
+
+store = <factory.store.Gateway object at 0x7773c25600c0>
+run = {'id': 1, 'request': 'Count to three', 'target': '/tmp/target', 'base_commit': 'abc123', 'branch': 'factory/20261221-1...r_started': None, 'child_pgid': None, 'created_at': '2026-12-21T10:00:00.000Z', 'ended_at': None, 'run_kind': 'change'}
+now = {'built': ('features/n.feature: One',), 'now': 'features/n.feature: Two', 'later': ('features/n.feature: Three',)}
+subject = 'Build for scenario 2/3: '
+body = ['Build: build done', 'Scenario: features/n.feature: Two']
+
+    @pytest.mark.fr("FR-205")
+    @pytest.mark.fr("FR-103")
+    @pytest.mark.parametrize("now, subject, body", [
+        (SECOND, "Build for scenario 2/3: ", ["Build: build done", f"Scenario: {B}"]),
+        (None, "Build: build done", []),
+    ], ids=["a scenario", "none"])
+    def test_a_scenarios_commit_names_it_and_one_without_is_as_before(store, run, now, subject, body):
+        walked(store, run.id, "bu")
+>       message = run_record.step_message(store, run, engine.get("test", STEPS), None, handed(now))
+                                                                                       ^^^^^^^^^^^
+
+tests/test_building_scenarios.py:126: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+now = {'built': ('features/n.feature: One',), 'now': 'features/n.feature: Two', 'later': ('features/n.feature: Three',)}
+
+    def handed(now):
+>       return records.Building(to_build=(A, B, C), **now) if now else None
+               ^^^^^^^^^^^^^^^^
+E       AttributeError: module 'factory.records' has no attribute 'Building'
+
+tests/test_building_scenarios.py:41: AttributeError
+_____ test_a_scenarios_commit_names_it_and_one_without_is_as_before[none] ______
+
+store = <factory.store.Gateway object at 0x7773c2560590>
+run = {'id': 1, 'request': 'Count to three', 'target': '/tmp/target', 'base_commit': 'abc123', 'branch': 'factory/20261221-1...r_started': None, 'child_pgid': None, 'created_at': '2026-12-21T10:00:00.000Z', 'ended_at': None, 'run_kind': 'change'}
+now = None, subject = 'Build: build done', body = []
+
+    @pytest.mark.fr("FR-205")
+    @pytest.mark.fr("FR-103")
+    @pytest.mark.parametrize("now, subject, body", [
+        (SECOND, "Build for scenario 2/3: ", ["Build: build done", f"Scenario: {B}"]),
+        (None, "Build: build done", []),
+    ], ids=["a scenario", "none"])
+    def test_a_scenarios_commit_names_it_and_one_without_is_as_before(store, run, now, subject, body):
+        walked(store, run.id, "bu")
+>       message = run_record.step_message(store, run, engine.get("test", STEPS), None, handed(now))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: step_message() takes 4 positional arguments but 5 were given
+
+tests/test_building_scenarios.py:126: TypeError
+___ test_the_records_failing_cell_says_how_red_failed_its_scenario[a count] ____
+
+store = <factory.store.Gateway object at 0x7773c2560c90>
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_failing_cell_0')
+scenario = 'features/n.feature: One', cell = 'failed (3 failing)'
+
+    @pytest.mark.fr("FR-205")
+    @pytest.mark.fr("FR-080")
+    @pytest.mark.parametrize("scenario, cell", [(A, "failed (3 failing)"), (B, "failed"), (C, "—")],
+                             ids=["a count", "no count", "red never reached it"])
+    def test_the_records_failing_cell_says_how_red_failed_its_scenario(store, tmp_path, scenario, cell):
+        target = make_target(tmp_path / "target")
+        run = records.new_run(store, "Count to three", str(target), git(target, "rev-parse", "HEAD"))
+        checkout = Workspace.create(target, tmp_path / "ws", run.branch, run.base_commit)
+        walked(store, run.id, "bwrutwrut", reds=[{"name": "tests_fail_first", "passed": True,
+                                                  "failing": {"count": 3, "tests": []}}])
+>       text = run_record.render(store, records.end(store, run.id, "accepted", "done"), checkout, STEPS)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: render() takes 3 positional arguments but 4 were given
+
+tests/test_building_scenarios.py:141: TypeError
+___ test_the_records_failing_cell_says_how_red_failed_its_scenario[no count] ___
+
+store = <factory.store.Gateway object at 0x7773c25616a0>
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_failing_cell_1')
+scenario = 'features/n.feature: Two', cell = 'failed'
+
+    @pytest.mark.fr("FR-205")
+    @pytest.mark.fr("FR-080")
+    @pytest.mark.parametrize("scenario, cell", [(A, "failed (3 failing)"), (B, "failed"), (C, "—")],
+                             ids=["a count", "no count", "red never reached it"])
+    def test_the_records_failing_cell_says_how_red_failed_its_scenario(store, tmp_path, scenario, cell):
+        target = make_target(tmp_path / "target")
+        run = records.new_run(store, "Count to three", str(target), git(target, "rev-parse", "HEAD"))
+        checkout = Workspace.create(target, tmp_path / "ws", run.branch, run.base_commit)
+        walked(store, run.id, "bwrutwrut", reds=[{"name": "tests_fail_first", "passed": True,
+                                                  "failing": {"count": 3, "tests": []}}])
+>       text = run_record.render(store, records.end(store, run.id, "accepted", "done"), checkout, STEPS)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: render() takes 3 positional arguments but 4 were given
+
+tests/test_building_scenarios.py:141: TypeError
+_ test_the_records_failing_cell_says_how_red_failed_its_scenario[red never reached it] _
+
+store = <factory.store.Gateway object at 0x7773c2562350>
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_the_records_failing_cell_2')
+scenario = 'features/n.feature: Three', cell = '—'
+
+    @pytest.mark.fr("FR-205")
+    @pytest.mark.fr("FR-080")
+    @pytest.mark.parametrize("scenario, cell", [(A, "failed (3 failing)"), (B, "failed"), (C, "—")],
+                             ids=["a count", "no count", "red never reached it"])
+    def test_the_records_failing_cell_says_how_red_failed_its_scenario(store, tmp_path, scenario, cell):
+        target = make_target(tmp_path / "target")
+        run = records.new_run(store, "Count to three", str(target), git(target, "rev-parse", "HEAD"))
+        checkout = Workspace.create(target, tmp_path / "ws", run.branch, run.base_commit)
+        walked(store, run.id, "bwrutwrut", reds=[{"name": "tests_fail_first", "passed": True,
+                                                  "failing": {"count": 3, "tests": []}}])
+>       text = run_record.render(store, records.end(store, run.id, "accepted", "done"), checkout, STEPS)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: render() takes 3 positional arguments but 4 were given
+
+tests/test_building_scenarios.py:141: TypeError
+____ test_a_build_sent_new_work_starts_again_at_its_first_grade_and_effort _____
+
+home = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_build_sent_new_work_sta0/home')
+target = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_build_sent_new_work_sta0/target')
+fake_notify = [('Run 1: your agreement to plan version 1, proposed in round 1', 'Add a greeting'), ('Run 1: accepted', 'the tests pass and the review found the result matches the request, the plan and the ideals')]
+
+    @pytest.mark.fr("FR-109")
+    def test_a_build_sent_new_work_starts_again_at_its_first_grade_and_effort(home, target, fake_notify):
+        """Converge sends unbuilt work back to a build whose grade and effort had climbed: it is new work, so the build
+        climbs afresh, as its attempts are counted afresh (the operator's "b" to Q785)."""
+        commit_files(target, sprint_settings('\n[steps.build]\nmodel = "light"\n'))
+        rework = {"envelope": {**ACCEPT["envelope"], "verdict": "rework", "unbuilt": ["the farewell is not built"]}}
+        no_summary = {"envelope": {"files_changed": []}}            # found wanting: the next build climbs
+        fake = FakeAgent([*aligned_round(), WRITE_TESTS, no_summary, BUILD, BREAKS, SOUND, DOCUMENT, rework,
+                          BUILD, BREAKS, SOUND, DOCUMENT, ACCEPT, RETRO])
+        run, _ = to_the_end(target, fake)
+        assert run.outcome == "accepted", run.reason
+        builds = [(call["model"], call["effort"]) for call in (fake.calls[5], fake.calls[6], fake.calls[11])]
+>       assert builds == [("light", "medium"), ("middle", "high"), ("light", "medium")]
+E       AssertionError: assert [('light', 'm...ard', 'high')] == [('light', 'm...t', 'medium')]
+E         
+E         At index 2 diff: ('standard', 'high') != ('light', 'medium')
+E         Use -v to get more diff
+
+tests/test_model_grades.py:87: AssertionError
+- generated json file: /home/twillis/.tomfactory/workspaces/293/scenario-report.json -
+=========================== short test summary info ============================
+FAILED tests/test_building_one_scenario_at_a_time.py::test_each_scenario_is_built_and_committed_before_the_next_is_started
+FAILED tests/test_building_one_scenario_at_a_time.py::test_a_scenario_whose_build_fails_is_sent_back_on_its_own
+FAILED tests/test_building_one_scenario_at_a_time.py::test_a_scenarios_build_that_breaks_an_earlier_scenario_is_sent_back
+FAILED tests/test_building_one_scenario_at_a_time.py::test_the_runs_record_shows_each_scenarios_steps
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[before any green]
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[after one]
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[after all]
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[a test after the last]
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[a tidy]
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[none to build]
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[no baseline]
+FAILED tests/test_building_scenarios.py::test_a_run_is_on_the_scenario_after_those_its_passing_tests_built[a later baseline counts afresh]
+FAILED tests/test_building_scenarios.py::test_a_scenario_step_counts_from_the_later_of_its_scenarios_start_and_its_new_work[its scenario's start]
+FAILED tests/test_building_scenarios.py::test_a_scenario_step_counts_from_the_later_of_its_scenarios_start_and_its_new_work[the first from the baseline]
+FAILED tests/test_building_scenarios.py::test_a_scenario_step_counts_from_the_later_of_its_scenarios_start_and_its_new_work[after the last, the last's start]
+FAILED tests/test_building_scenarios.py::test_a_scenario_step_counts_from_the_later_of_its_scenarios_start_and_its_new_work[new work sent later]
+FAILED tests/test_building_scenarios.py::test_a_scenario_step_counts_from_the_later_of_its_scenarios_start_and_its_new_work[the scenario started later]
+FAILED tests/test_building_scenarios.py::test_each_turn_is_its_scenarios_last_passing_red_its_green_and_its_commit[a change]
+FAILED tests/test_building_scenarios.py::test_each_turn_is_its_scenarios_last_passing_red_its_green_and_its_commit[a tidy]
+FAILED tests/test_building_scenarios.py::test_the_scenario_input_is_the_scenario_the_step_is_handed_and_reads_no_records[the second of three]
+FAILED tests/test_building_scenarios.py::test_the_scenario_input_is_the_scenario_the_step_is_handed_and_reads_no_records[none handed]
+FAILED tests/test_building_scenarios.py::test_the_scenario_input_is_the_scenario_the_step_is_handed_and_reads_no_records[after the last]
+FAILED tests/test_building_scenarios.py::test_a_scenarios_commit_names_it_and_one_without_is_as_before[a scenario]
+FAILED tests/test_building_scenarios.py::test_a_scenarios_commit_names_it_and_one_without_is_as_before[none]
+FAILED tests/test_building_scenarios.py::test_the_records_failing_cell_says_how_red_failed_its_scenario[a count]
+FAILED tests/test_building_scenarios.py::test_the_records_failing_cell_says_how_red_failed_its_scenario[no count]
+FAILED tests/test_building_scenarios.py::test_the_records_failing_cell_says_how_red_failed_its_scenario[red never reached it]
+FAILED tests/test_model_grades.py::test_a_build_sent_new_work_starts_again_at_its_first_grade_and_effort
+28 failed, 31 passed in 11.86s
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+........................................................................ [ 16%]
+........................................................................ [ 20%]
+........................................................................ [ 24%]
+........................................................................ [ 29%]
+........................................................................ [ 33%]
+........................................................................ [ 37%]
+........................................................................ [ 41%]
+........................................................................ [ 45%]
+.................................................ssss................... [ 49%]
+.................sssssssssssssssssssssssssssssssssssssss................ [ 53%]
+........................................ssssssssssssssssssssssss........ [ 58%]
+........................................................................ [ 62%]
+........................................................................ [ 66%]
+........................................................................ [ 70%]
+........................................................................ [ 74%]
+........................................................................ [ 78%]
+........................................................................ [ 82%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 99%]
+.........                                                                [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/293/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 7552 non-blank lines; 10 of its 668 functions have a cognitive complexity over 15, the highest: factory/engine.py:next_step (42), factory/workflows.py:overridden (42), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:_written_by (17), factory/driver.py:validate (16)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/293/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/293/scenario-report.json -
+1670 passed, 67 skipped, 5 deselected, 2 warnings in 473.89s (0:07:53)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.3 | $0.18 |
+| dialogue_planner | 1 | standard | passed | 4.5 | $1.89 |
+| dialogue_architect | 1 | standard | passed | 1.5 | $0.77 |
+| dialogue_check | 1 | standard | passed | 1.9 | $0.86 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.13 |
+| dialogue_planner | 2 | standard | passed | 3.9 | $1.46 |
+| dialogue_architect | 2 | standard | passed | 1.8 | $0.84 |
+| dialogue_check | 2 | standard | passed | 3.0 | $1.40 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.13 |
+| dialogue_planner | 3 | standard | passed | 1.3 | $0.44 |
+| dialogue_architect | 3 | standard | passed | 0.8 | $0.42 |
+| dialogue_check | 3 | standard | passed | 1.7 | $0.96 |
+| baseline | 1 | - | passed | 7.5 | $0.00 |
+| write_tests | 1 | standard | passed | 11.0 | $4.75 |
+| red | 1 | - | passed | 0.2 | $0.00 |
+| build | 1 | standard | passed | 4.3 | $2.31 |
+| test | 1 | - | passed | 8.0 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.9 | $0.50 |
+| try_breaks | 1 | - | passed | 4.1 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.1 | $0.87 |
+| document | 1 | light | passed | 0.9 | $0.02 |
+| converge | 1 | standard | passed | 1.0 | $0.74 |
+| retro | 1 | light | passed | 1.4 | $0.02 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 61.5 minutes of steps, $18.69.
+Waiting for the operator, and between steps: 8.2 minutes.
+The dialogue's speakers: $9.48 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `a20fc42 Plan: building one scenario at a time, Part B (the wiring, the record…`
+- `0983595 Tests: The glue drives whole runs through the carrier on a scratch…`
+- `6664caf Build: Built Part B. records.py holds the one-scenario-at-a-time rule…`
+- `e5f1f3a Backlog: Part B wires Part A's rules in cleanly: the next_scenario…`
+- `369ccd7 Docs: A change run that binds the operator's scenarios now builds them…`
+- `4ba552d Retro: Run 20261225-125242 converged with every post-dialogue step…`
