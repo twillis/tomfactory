@@ -379,7 +379,7 @@ def approve(run_id=None) -> dict:
     records.decide(store, run.id, "approved")
     checkout = Workspace.of(run)
     if not step.speckit:     # spec kit commits its own documents
-        run_record.write(store, run, checkout, run_record.approved_message(store, run))
+        run_record.write(store, run, checkout, run_record.approved_message(store, run), driver.workflow_of(run))
     records.event(store, run.id, "approved", f"approved at {run.current_step}", {"commit": checkout.head()})
     return _carry_on(store, run, "approve", moved)
 
@@ -571,7 +571,8 @@ def _reopened(store, run) -> tuple:
     own_files.snapshot(config.factory_paths(), store.files.snapshot_dir(run.id))   # the factory as it is now
     run = store.get("runs", run.id)     # a restart moved its base, and so its workflow
     reopened = records.reopen(store, run.id, _state_at(run, at), at)
-    run_record.write(store, reopened, Workspace.of(reopened), run_record.resumed_message(reopened, at))    # FR-094
+    run_record.write(store, reopened, Workspace.of(reopened), run_record.resumed_message(reopened, at),    # FR-094
+                     driver.workflow_of(reopened))
     return reopened, at
 
 
@@ -630,7 +631,7 @@ def _answer_batch(store, run, waiting, text, by, ended) -> dict:
     if chosen and chosen[0] != "change":    # a tidy ends the run, never reopened, to be requested as one (Q856)
         return _end_unbuilt(store, run, "rejected", _send_again(run, *chosen))
     if False in more:
-        run_record.write(store, run, Workspace.of(run), run_record.paused_message(store, run))
+        run_record.write(store, run, Workspace.of(run), run_record.paused_message(store, run), driver.workflow_of(run))
         return store.get("runs", run.id)
     if ended:
         run, _ = _reopened(store, run)    # a needs-me run is reopened before it carries on (FR-180)

@@ -9,13 +9,17 @@ factory's own rules about its records live, each stated once:
   * plans are numbered in order, and a decision is made on the current one
   * every execution of a step is an attempt, numbered within its run
   * a step finishes once
+  * a run whose workflow has a `next_scenario` builds the scenarios its baseline kept in `to_build`, in that order, one
+    after each passing `test`; its scenario steps count their attempts and climb from their scenario's start (FR-205)
 
 Everything here is done through the gateway's five plain operations.
 """
 import datetime
+from dataclasses import dataclass
 
 from factory.store import gt, is_null, ne, not_null, now
-from factory.engine import ANSWERERS, DEFECTIVE_TESTS, GENERATOR
+from factory.engine import (ANSWERERS, DEFECTIVE_TESTS, GENERATOR, GREEN_FROM, KNOWN_TESTS_FROM, new_work_routes,
+                            scenario_steps)
 from factory.workspace import slug
 
 MOVING = ("current_step", "driver_pid", "driver_started", "child_pgid")    # what changes as a run is carried on
@@ -209,12 +213,13 @@ def sent_back_at(gw, run_id) -> str:
     return max([*revised, *answered], default="")
 
 
-def attempts_climbed(gw, run_id, name) -> int:
+def attempts_climbed(gw, run_id, name, after="") -> int:
     """How many grades this step's next attempt climbs (FR-109): its earlier attempts since the operator last sent
-    the work back whose work was found wanting, by its own check, its reply's shape, a guard, or a later step
-    sending it back. An attempt that ended in any of `NOT_THE_WORK` is left out: a stronger model would not have
+    the work back, or since `after`, whichever is later, whose work was found wanting, by its own check, its reply's
+    shape, a guard, or a later step sending it back. `after` is when the step's count starts afresh
+    (`counting_starts`). An attempt that ended in any of `NOT_THE_WORK` is left out: a stronger model would not have
     helped. The attempt now starting is left out too."""
-    since = sent_back_at(gw, run_id)
+    since = max(sent_back_at(gw, run_id), after)
     earlier = [s for s in gw.query("steps", {"run_id": run_id, "name": name}) if s.ended_at and s.started_at >= since]
     return sum(1 for s in earlier if s.failure not in NOT_THE_WORK)
 
@@ -319,6 +324,113 @@ def finish_step(gw, step_id, produced, checks, passed, failure=None, tokens=None
     return gw.update("steps", {"id": step_id}, {
         "produced": produced, "checks": checks, "passed": bool(passed), "failure": failure,
         "tokens": tokens, "cost_estimate": cost_estimate, "ended_at": now()})[0]
+
+
+# ---- building one scenario at a time (FR-205) ----
+
+FAILING_FROM = "red"    # the step whose passing run shows a scenario's new tests failing before its build (FR-176)
+
+
+@dataclass(frozen=True)
+class Building:
+    """Where a run built one scenario at a time stands, each scenario as "<feature file>: <title>": those to build, in
+    order; those built; the one being built now, None after the last; and those still to come."""
+    to_build: tuple
+    built: tuple = ()
+    now: str | None = None
+    later: tuple = ()
+
+
+@dataclass(frozen=True)
+class Turn:
+    """One scenario's turn, for the run's record: the passing red that failed its tests, the passing test that built
+    it, and that test's commit; None for what has not happened."""
+    scenario: str
+    red: object = None
+    test: object = None
+    commit: str | None = None
+
+
+def _scenario_greens(gw, run_id, workflow) -> tuple | None:
+    """The run's latest baseline, the passing tests since it in order, and the scenarios it kept to build. None for a
+    run that builds once, as before: its workflow ends no scenario's build with `next_scenario` (a tidy, a spike), or
+    it has no baseline, or the baseline kept no scenario to build."""
+    if not any(entry.next_scenario for entry in workflow):
+        return None
+    baselines = gw.query("steps", {"run_id": run_id, "name": KNOWN_TESTS_FROM}, order="-id", limit=1)
+    if not baselines:
+        return None
+    baseline = baselines[0]
+    to_build = next((check["to_build"] for check in baseline.checks or [] if check.get("to_build")), None)
+    if not to_build:
+        return None
+    greens = [step for step in gw.query("steps", {"run_id": run_id, "name": GREEN_FROM}, order="id")
+              if step.passed and step.id > baseline.id]
+    return baseline, greens, tuple(to_build)
+
+
+def building(gw, run_id, workflow) -> Building | None:
+    """Which scenario the run is building: the one after those its passing tests since the baseline built. None for
+    a run that builds once, as before."""
+    found = _scenario_greens(gw, run_id, workflow)
+    if found is None:
+        return None
+    _, greens, to_build = found
+    done = min(len(greens), len(to_build))
+    now_building = to_build[done] if done < len(to_build) else None
+    return Building(to_build, built=to_build[:done], now=now_building, later=to_build[done + 1:])
+
+
+def _scenario_start(gw, run_id, workflow) -> str:
+    """When the scenario being built started: the first at the baseline's start, each other at the end of the passing
+    test before it. After the last, the last's start, so a loop after it stays in the last turn. "" for none."""
+    found = _scenario_greens(gw, run_id, workflow)
+    if found is None:
+        return ""
+    baseline, greens, to_build = found
+    turn = min(len(greens), len(to_build) - 1)
+    return greens[turn - 1].ended_at if turn else baseline.started_at
+
+
+def counting_starts(gw, run_id, workflow) -> dict[str, str]:
+    """For each step whose count starts afresh, when its attempts are counted and its grade and effort climb from
+    (FR-105, FR-109): a step a route sent new work, from the latest time it did (the operator's "b" to Q785,
+    2026-12-21); a step of a scenario's build, from its scenario's start (FR-205); where both, the later."""
+    starts = {}
+    for sender, verdict, receiver in new_work_routes(workflow):
+        sent = [when for said, when in routed(gw, run_id, sender) if said == verdict]
+        starts[receiver] = max([starts.get(receiver, ""), *sent])
+    scenario_start = _scenario_start(gw, run_id, workflow)
+    if scenario_start:
+        for name in scenario_steps(workflow):
+            starts[name] = max(starts.get(name, ""), scenario_start)
+    return starts
+
+
+def scenario_turns(gw, run_id, workflow) -> list[Turn]:
+    """Each scenario's turn, in the order they are built; [] for a run that builds once, as before."""
+    found = _scenario_greens(gw, run_id, workflow)
+    if found is None:
+        return []
+    baseline, greens, to_build = found
+    reds = [step for step in gw.query("steps", {"run_id": run_id, "name": FAILING_FROM}, order="id")
+            if step.passed and step.id > baseline.id]
+    starts = [baseline, *greens]      # scenario k starts after starts[k], and is built by starts[k + 1]
+    return [_turn(gw, run_id, scenario, reds, starts, k) for k, scenario in enumerate(to_build)]
+
+
+def _turn(gw, run_id, scenario, reds, starts, k) -> Turn:
+    """Scenario k's turn: its last passing red since the scenario started, before its passing test, if it had one."""
+    if k >= len(starts):                # its turn has not come
+        return Turn(scenario)
+    started = starts[k]
+    test = starts[k + 1] if k + 1 < len(starts) else None
+    red = next((step for step in reversed(reds) if step.id > started.id and (test is None or step.id < test.id)),
+               None)
+    if test is None:
+        return Turn(scenario, red)
+    committed = gw.query("events", {"run_id": run_id, "step_id": test.id, "kind": "commit"})
+    return Turn(scenario, red, test, committed[0].payload["commit"] if committed else None)
 
 
 # ---- events ----

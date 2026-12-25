@@ -16,6 +16,12 @@ every table, file or row its setup relies on exists.
 
 {{plan}}
 
+## The scenario this step works on
+
+Where the run builds the operator's scenarios one at a time, the one this step works on; otherwise, the whole plan:
+
+{{scenario}}
+
 ## What this codebase is built on
 
 {{what_it_uses}}

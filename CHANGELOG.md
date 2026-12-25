@@ -4,6 +4,16 @@
 
 ### Added
 
+- **A run built one scenario at a time: each of the operator's scenarios is tested, built and committed before the next (FR-205, FR-109).** The change record is `specs/001-near-loop-factory/changes/2026-12-25-building-one-scenario-at-a-time.md`.
+  - **One plan a run, then one scenario at a time.** A change run builds the operator's scenarios its baseline did not run, in feature-file order. For each, its glue is written, red must see it fail, the build makes it pass, and `test` passes it and commits the build. Red's tests are committed too. Each commit names its scenario (`Tests for scenario 2/3: …`, `Build for scenario 2/3: …`). The breaks and the reviews still run once, after the last.
+  - **A failing build is tried again on its own,** keeping the earlier commits. A build that breaks an earlier scenario is sent back naming it.
+  - **The run's record has a table** of each scenario's failing result, passing result and commit.
+  - **FR-109 amended:** a step's grade and effort climb afresh when a route sends it new work, in every run (the operator's "b" to Q785, 2026-12-21).
+  - A run that binds no scenario, and a tidy, builds once, as before.
+  - To see it: `pytest tests/test_building_one_scenario_at_a_time.py tests/test_building_scenarios.py tests/test_model_grades.py`.
+  - Measured by the run's tests, after the build (test, attempt 1): `1670 passed, 67 skipped, 5 deselected, 2 warnings in 473.89s (0:07:53)`. Coverage is not measured on this codebase.
+  - This run adds 345 lines of tests, over the codebase's budget of 300, and removes or rewrites 1; no test file is deleted. The factory recorded that the tests may not be proportionate to the change.
+
 - **The operator signs off a codebase's scenarios before they are built (FR-202, FR-203, FR-204).** The change record is
   `specs/001-near-loop-factory/changes/2026-12-24-signing-off-scenarios.md`.
   - **`factory scenarios <feature>` shows a feature as Markdown, and `factory sign-off` records the answer.** The

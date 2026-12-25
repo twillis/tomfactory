@@ -2,7 +2,8 @@
 
 A step's entry lists the inputs its prompt uses (`inputs=` in workflows.py); the driver gathers exactly those from
 `INPUTS` and fills them into the prompt's {{placeholders}} with `fill`. Nothing here decides anything: each function
-reads the run's records, its checkout or its codebase's settings, and returns text.
+reads the run's records, its checkout, its codebase's settings, or what the driver handed it (the scenario), and
+returns text.
 """
 import functools
 import pathlib
@@ -26,6 +27,7 @@ class Sources:
     prompts_dir: pathlib.Path
     standing: tuple | None = None
     built_on: list | None = None
+    scenario: object = None         # in a run built one scenario at a time, where it stands (records.Building)
 
     @functools.cached_property
     def plans(self):
@@ -127,9 +129,22 @@ def _red_output(src):
 
 
 def _scenario(src):
-    """The scenario this step builds, in a run built one at a time (FR-205); filled in by its run. It assumes a
-    Gherkin runner that binds one scenario alone, as pytest-bdd's `@scenario` does."""
-    return ""
+    """The scenario this step works on, in a run built one at a time (FR-205), as the driver handed it; it reads no
+    records. "" where it was handed none, or after the last. Its runner's one-scenario binding is named, with
+    pytest-bdd's `@scenario` as the example."""
+    building = src.scenario
+    if building is None or building.now is None:
+        return ""
+    feature, _, title = building.now.partition(": ")
+    which = f"{len(building.built) + 1} of {len(building.to_build)}"
+    later = ", ".join(f"`{name}`" for name in building.later) or "none, it is the last"
+    return (f"This step works on scenario {which} of the operator's, `{building.now}`. Write or build only for it,"
+            " and for the plan's tests its build makes pass (a test that serves no scenario goes with the first)."
+            " Bind it alone, with your runner's one-scenario binding (with pytest-bdd, for example,"
+            f" `@scenario(\"{feature}\", \"{title}\")`, never `scenarios(...)` over the whole file). The feature path"
+            " above is from the codebase's root; the binding's path is usually relative to the test module (with"
+            " pytest-bdd, or to `bdd_features_base_dir`). The scenarios after it are not yet yours, and red refuses"
+            f" one bound before its turn: {later}.")
 
 
 def _test_output(src):

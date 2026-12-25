@@ -23,9 +23,22 @@ OUTCOMES = {"accepted": "Accepted", "rejected": "Rejected", "needs-me": "Needs m
             "answered": "Answered", "inconclusive": "Inconclusive"}
 
 
-def step_message(store, run, step, envelope) -> str:
+def step_message(store, run, step, envelope, building) -> str:
     """The message for the commit after `step`: what it holds, in the words of the agent that wrote it. A code
-    step commits what the last agent wrote (the test writer's tests at `red`, the builder's code at `test`)."""
+    step commits what the last agent wrote (the test writer's tests at `red`, the builder's code at `test`). In a run
+    built one scenario at a time (`building`, FR-205), its subject names the scenario, `Build for scenario 1/3:
+    <title>`, and its body holds what the agent said and `Scenario: <file>: <title>`."""
+    label, summary = _written_by(store, run, step, envelope)
+    said = f"{label}: {summary}" if summary else label
+    if building is None or building.now is None:
+        return _message(run, step.name, said)
+    place = f"{len(building.built) + 1}/{len(building.to_build)}"
+    title = building.now.partition(": ")[2] or building.now
+    return _message(run, step.name, f"{label} for scenario {place}: {title}", [said, f"Scenario: {building.now}"])
+
+
+def _written_by(store, run, step, envelope) -> tuple[str, str | None]:
+    """The label of what a commit after `step` holds, and its writer's summary (FR-103)."""
     writer, summary = step.name, (envelope or {}).get("summary") if isinstance(envelope, dict) else None
     if step.kind == "code":
         wrote = [s for s in store.query("steps", {"run_id": run.id}) if s.kind == "agent" and s.ended_at
@@ -38,9 +51,7 @@ def step_message(store, run, step, envelope) -> str:
                     break
                 first = earlier
             summary = (first.produced or {}).get("summary") if isinstance(first.produced, dict) else None
-    label = LABELS.get(writer, writer)
-    subject = f"{label}: {summary}" if summary else label
-    return _message(run, step.name, subject)
+    return LABELS.get(writer, writer), summary
 
 
 def approved_message(store, run) -> str:
@@ -139,15 +150,16 @@ def findings_note(run) -> str:
     return f"docs/spikes/{stem(run)}.md"
 
 
-def write(store, run, checkout, message) -> None:
-    """Write the record as it stands now, and commit that file alone."""
+def write(store, run, checkout, message, workflow) -> None:
+    """Write the record as it stands now, and commit that file alone. `workflow` is the run's steps, as
+    driver.workflow_of chose them."""
     file = checkout.path / name(run)
     file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(render(store, run, checkout))
+    file.write_text(render(store, run, checkout, workflow))
     checkout.commit_only(name(run), message)
 
 
-def render(store, run, checkout) -> str:
+def render(store, run, checkout, workflow) -> str:
     plans = store.query("plans", {"run_id": run.id})
     steps = [s for s in store.query("steps", {"run_id": run.id}) if s.ended_at]
     approved = [p for p in plans if p.decision == "approved"]
@@ -173,6 +185,7 @@ def render(store, run, checkout) -> str:
         lines += ["## How it went", "", "| Step | Attempt | Result |", "|------|---------|--------|"]
         lines += [f"| {s.name} | {s.attempt} | {_result(s)} |" for s in steps]
         lines += ["", f"**Outcome: {run.outcome}.** {run.reason}", ""]
+        lines += _scenarios(records.scenario_turns(store, run.id, workflow))
         judged = next((s.produced for s in reversed(steps) if s.persona == "reviewer"
                        and isinstance(s.produced, dict) and "verdict" in s.produced), None)
         if judged:
@@ -193,6 +206,32 @@ def render(store, run, checkout) -> str:
         lines += ["## Time and cost", "", *facts(store, run), ""]
         lines += _section("Commits on the run's branch", [f"`{c}`" for c in checkout.log_since_base()])
     return "\n".join(lines)
+
+
+NOT_REACHED = "—"       # a cell of the scenarios' table for what did not happen
+
+
+def _scenarios(turns) -> list:
+    """Each scenario of a run built one at a time, with how red failed it, how test passed it, and the build's
+    commit (FR-205, FR-080); nothing for a run that built once."""
+    if not turns:
+        return []
+    lines = ["## The scenarios, one at a time", "", "| Scenario | Failing (red) | Passing (test) | Commit |",
+             "|----------|---------------|----------------|--------|"]
+    for turn in turns:
+        passing = "passed" if turn.test else NOT_REACHED
+        commit = f"`{turn.commit[:10]}`" if turn.commit else NOT_REACHED
+        lines.append(f"| {turn.scenario} | {_failing(turn.red)} | {passing} | {commit} |")
+    return [*lines, ""]
+
+
+def _failing(red) -> str:
+    """How red failed a scenario's tests: with how many failed, where its report counted them."""
+    if red is None:
+        return NOT_REACHED
+    kept = next((check.get("failing") for check in red.checks or [] if check["name"] == "tests_fail_first"), None)
+    count = (kept or {}).get("count")
+    return "failed" if count is None else f"failed ({count} failing)"
 
 
 def _spike(run, steps) -> list:

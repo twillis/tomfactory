@@ -55,6 +55,8 @@ class Doing:
     effort: str | None = None      # the effort this attempt runs at (FR-158)
     standing: tuple | None = None  # a dialogue's speaker: the head of main now, and the files copied from it (FR-134)
     built_on: list | None = None   # an agent step's: the docs of the codebases this one is built on (FR-164)
+    building: object = None        # in a run built one scenario at a time, where it stands (records.Building, FR-205)
+    climbs_since: str = ""         # when this step's grade and effort climb from (records.counting_starts, FR-109)
     outcome: tuple | None = None   # (reply, done, result), set by went() for recorded() to finish with
 
     def emit(self, kind, summary, payload=None):
@@ -67,10 +69,12 @@ class Doing:
         records.move(self.store, self.run.id, child_pgid=group)
 
 
-def run_step(store, run, step, checkout, settings, adapter, personas_dir, prompts_dir):
-    """Run one step once. Returns (how it went, the agent's envelope if there was one)."""
+def run_step(store, run, step, checkout, settings, adapter, personas_dir, prompts_dir, *, building, climbs_since):
+    """Run one step once. Returns (how it went, the agent's envelope if there was one). `building` is the scenario
+    it works on, None in a run that builds once (FR-205); `climbs_since`, when its grade and effort climb from."""
     paths = config.factory_paths()
-    doing = Doing(store, run, step, checkout, settings, step.timeout or settings.step_timeout_seconds)
+    doing = Doing(store, run, step, checkout, settings, step.timeout or settings.step_timeout_seconds,
+                  building=building, climbs_since=climbs_since)
     set_up_before_planning(doing)
     mirror_documents(doing)
     # Counted after setup: what it installs is its work, as before each test check, not the step's change.
@@ -143,11 +147,13 @@ def mirror_documents(doing) -> None:
 
 
 def choose_model(doing) -> None:
-    """The grade (FR-109) and effort (FR-158) an agent step's attempt runs on, climbing with its attempts."""
+    """The grade (FR-109) and effort (FR-158) an agent step's attempt runs on, climbing with its attempts since its
+    count last started afresh (FR-109, FR-205)."""
     store, run, step, settings = doing.store, doing.run, doing.step, doing.settings
-    climbed = records.attempts_climbed(store, run.id, step.name) if step.kind == "agent" else 0
-    doing.grade = engine.grade_for(step, climbed, settings.climbs_to) if step.kind == "agent" else None
-    doing.effort = engine.effort_for(step, climbed, settings.effort_climbs_to) if step.kind == "agent" else None
+    agent = step.kind == "agent"
+    climbed = records.attempts_climbed(store, run.id, step.name, after=doing.climbs_since) if agent else 0
+    doing.grade = engine.grade_for(step, climbed, settings.climbs_to) if agent else None
+    doing.effort = engine.effort_for(step, climbed, settings.effort_climbs_to) if agent else None
 
 
 def keep_or_discard(doing, reply, result, changed) -> None:
@@ -156,7 +162,8 @@ def keep_or_discard(doing, reply, result, changed) -> None:
     if step.advisory and result.failure not in (None, "guard"):
         checkout.discard(changed)       # a failed advisory step leaves nothing behind for the next to commit
     if result.passed and step.commit_after:
-        commit = checkout.commit(run_record.step_message(store, run, step, reply.envelope if reply else None))
+        envelope = reply.envelope if reply else None
+        commit = checkout.commit(run_record.step_message(store, run, step, envelope, doing.building))
         if commit:
             doing.emit("commit", f"{step.name}: {commit[:10]}", {"commit": commit})
 
@@ -216,7 +223,8 @@ def merge_questions(store, run, checkout, settings, adapter, personas_dir, promp
     to the asker as they were asked."""
     waiting = dialogue.to_merge(store, run.id)
     if waiting:
-        result, said = run_step(store, run, workflows.MERGE, checkout, settings, adapter, personas_dir, prompts_dir)
+        result, said = run_step(store, run, workflows.MERGE, checkout, settings, adapter, personas_dir, prompts_dir,
+                                building=None, climbs_since="")
         dialogue.merge(store, run.id, said if result.passed else None, waiting)
 
 
@@ -264,7 +272,7 @@ def prompt(doing, prompts_dir) -> str:
     """
     step, run = doing.step, doing.run
     sources = inputs.Sources(doing.store, run, doing.checkout, doing.settings, prompts_dir, doing.standing,
-                      doing.built_on)
+                             doing.built_on, scenario=doing.building)
     given = {name: inputs.INPUTS[name](sources) for name in step.inputs}
     parts = [inputs.fill((prompts_dir / f"{step.name}.md").read_text(), given)]
     parts += [inputs.fill(_fragment(prompts_dir, name), given) for name in _declared_fragments(step, prompts_dir)]
@@ -340,12 +348,15 @@ def execute(doing, asked, adapter, personas_dir):
 def context_for(doing, reply, before, dirty_before, paths, refused) -> checks.CheckContext:
     """What the checks look at. Its `changed` is the step's own change, its deletions with it, taken before the
     codebase's generator runs. `refused`: the deletions the agent asked for that the factory would not make
-    (FR-135)."""
+    (FR-135). In a run built one scenario at a time, the scenarios built before this one and those still to come
+    (FR-205)."""
+    building = doing.building
     return checks.CheckContext(
         run=doing.run, step=doing.step, checkout=doing.checkout, target_config=doing.settings,
         changed=workspace.changed(dirty_before, doing.checkout.dirty()), envelope=reply.envelope if reply else None,
         before=before, factory_paths=paths, stderr_file=doing.errors, on_child=doing.on_child, timeout=doing.timeout,
-        store=doing.store, refused=list(refused))
+        store=doing.store, refused=list(refused), built=building.built if building else (),
+        later=building.later if building else ())
 
 
 def verify(doing, context, went):
@@ -561,7 +572,8 @@ def end_run(store, run_id, outcome, reason):
     tell(store, run_id, outcome, reason)
     if pathlib.Path(ended.workspace).is_dir():          # the record travels with the work, whatever the outcome
         try:
-            run_record.write(store, ended, Workspace.of(ended), run_record.ended_message(store, ended))
+            run_record.write(store, ended, Workspace.of(ended), run_record.ended_message(store, ended),
+                             workflow_of(ended))
         except Exception as problem:                    # the run has ended either way; say what went wrong
             records.event(store, run_id, "error", f"the run's record could not be written: {problem}")
     return ended

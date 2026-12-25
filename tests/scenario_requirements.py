@@ -142,6 +142,12 @@ SCENARIOS = {
     "A sign-off is recorded beside the scenarios": ("FR-203",),
     "A run whose scenarios are not signed off does not build": ("FR-204",),
     "A run whose scenarios are all signed off builds as before": ("FR-204",),
+    # building-one-scenario-at-a-time.feature
+    "Each scenario is built and committed before the next is started": ("FR-205",),
+    "A scenario whose build fails is sent back on its own": ("FR-205",),
+    "A scenario's build that breaks an earlier scenario is sent back": ("FR-205",),
+    "The run's record shows each scenario's steps": ("FR-205", "FR-080"),
+    "A run with no scenarios to build is built as before": ("FR-205",),
 }
 
 
