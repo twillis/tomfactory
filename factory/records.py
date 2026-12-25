@@ -18,8 +18,8 @@ import datetime
 from dataclasses import dataclass
 
 from factory.store import gt, is_null, ne, not_null, now
-from factory.engine import (ANSWERERS, DEFECTIVE_TESTS, GENERATOR, GREEN_FROM, KNOWN_TESTS_FROM, new_work_routes,
-                            scenario_steps)
+from factory.engine import (ANSWERERS, DEFECTIVE_TESTS, FAILING_FROM, GENERATOR, GREEN_FROM, KNOWN_TESTS_FROM,
+                            new_work_routes, scenario_steps)
 from factory.workspace import slug
 
 MOVING = ("current_step", "driver_pid", "driver_started", "child_pgid")    # what changes as a run is carried on
@@ -328,7 +328,6 @@ def finish_step(gw, step_id, produced, checks, passed, failure=None, tokens=None
 
 # ---- building one scenario at a time (FR-205) ----
 
-FAILING_FROM = "red"    # the step whose passing run shows a scenario's new tests failing before its build (FR-176)
 
 
 @dataclass(frozen=True)

@@ -14,7 +14,8 @@ scenarios("building-one-scenario-at-a-time.feature")
 F, PAIR = "features/numbers.feature", "features/pair.feature"
 TITLES, WORDS = ("One is one", "Two is two", "Three is three"), ("one", "two", "three")
 NUMBERS = "Feature: Numbers\n" + "".join(f"  Scenario: {t}\n    Then {w} is {w}\n" for t, w in zip(TITLES, WORDS))
-PAIRED = "Feature: Pair\n  Scenario: First of two\n    Then it is first\n  Scenario: Second of two\n    Then it is too\n"
+PAIRED = ("Feature: Pair\n  Scenario: First of two\n    Then it is first\n"
+          "  Scenario: Second of two\n    Then it is too\n")
 SETTINGS = config.factory_toml(**SCENARIOS, test_command="python -m pytest -q -p no:cacheprovider" + BDD)
 LOOP = ["write_tests", "red", "build", "test"]
 RETRIED = ["baseline", *LOOP, "write_tests", "red", "build", "test", "build", "test", "write_tests"]

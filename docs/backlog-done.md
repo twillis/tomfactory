@@ -365,3 +365,7 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
 ## Closed by run 20261225-125242-one-scenario-at-a-time-2
 
 - The operator, 2026-12-23: "one scenario per run. small steps that can be confirmed matching the executable spec", and "the operator needs to sign off on the scenario/feature". Today a run writes every test, runs one red, builds everything, then runs green. Left to design with the operator (the sign-off half, change (1), was answered by 20261225-013454-signing-off-scenarios-2): (2) the build works scenario by scenario: the plan stays one per feature (planning is the costly, aligning part), then for each scenario in order its tests, its red, its build, its green and a commit, so a step that goes wrong is found while it is small. The reviews (breaks, architect, review) may stay once per run. (Change (2) answered by 20261225-125242-one-scenario-at-a-time-2, on Part A's hand-built rules (merges ce46d32, dd9d03c): FR-205, `records.building`, `counting_starts` and `scenario_turns`, the `scenario` input, per-scenario commits and the record's table; FR-109 amended.)
+
+## Done by hand at run 293's merge, 2026-12-25
+
+- **Warning** — `factory/records.py` `FAILING_FROM = "red"` names a step outside the engine, beside its siblings `engine.KNOWN_TESTS_FROM` and `GREEN_FROM`; move it there (hand-built: the orchestrator), so renaming a step stays one edit. (Coupling; one home.) Done: `FAILING_FROM` is in `factory/engine.py` beside `GREEN_FROM`; records imports it.
