@@ -2,9 +2,9 @@ import json
 from subprocess import CalledProcessError
 
 import pytest
-from conftest import FakeFactory
-from story_records import PROMPT, check_record, run_record, step_record
 
+from tests.drivers.workbench.app import UV_SAYS, FakeFactory
+from tests.drivers.workbench.story_records import PROMPT, check_record, run_record, step_record
 from workbench.errors import NotFound
 from workbench.factory import Factory
 
@@ -143,9 +143,6 @@ def commands(tmp_path):
 def test_a_story_reads_only_the_show_command_once(start, factory, tmp_path):
     story(start, factory)
     assert factory.calls == commands(tmp_path)
-
-
-UV_SAYS = "warning: `VIRTUAL_ENV=/elsewhere` does not match the project environment path `.venv`\nBuilt factory\n"
 
 
 @pytest.mark.fr("WB-6")

@@ -2,20 +2,16 @@ import json
 from urllib.parse import quote
 
 import pytest
-from cost_records import cost_record
 from pytest_bdd import given, parsers, scenarios, then, when
-from story_records import run_record
-from test_reading_a_runs_changes import answered, ask, shown_paths
+
+from tests.drivers.workbench.asking import answered, ask, shown_paths
+from tests.drivers.workbench.cost_records import cost_record
+from tests.drivers.workbench.story_records import held_run, run_record
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("reading-a-codebases-runs.feature")
 
 RUN_KEYS = {"id", "codebase", "branch", "state", "outcome", "waiting", "stands", "asked", "date"}
-
-
-def held_run(n, target):
-    return {"id": n, "target": target, "branch": f"factory/{n}-change", "base_commit": "0" * 40, "title": f"run {n}",
-            "state": "done", "outcome": "accepted", "request": f"Change {n}.\nIn more words.",
-            "created_at": f"2026-12-{n:02d}T09:00:00Z"}
 
 
 def hold_runs(factory, codebase):  # "/work/app" is the codebase; run 1 is the fixture's run, with its whole record
@@ -31,19 +27,9 @@ def runs_of(ctx, codebase, path, token="&token=s3cret"):
     return ask(ctx, f"/api/codebases/runs?codebase={quote(where)}{token}")
 
 
-@pytest.fixture
-def ctx():
-    return {}
-
-
 @given('the factory holds 12 runs on "/work/app", runs 1 to 12, and run 13 on "/work/lib"')
 def _held(factory, codebase):
     hold_runs(factory, codebase)
-
-
-@given(parsers.parse('the workbench is started for that factory with the token "{token}"'))
-def _started(ctx, start, token):
-    ctx["app"] = start(token)
 
 
 @when("the operator opens the page")

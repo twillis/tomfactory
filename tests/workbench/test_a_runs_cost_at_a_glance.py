@@ -1,10 +1,12 @@
 import re
 
 import pytest
-from page_in_browser import open_page, serve, served  # noqa: F401
 from playwright.sync_api import expect
 from pytest_bdd import given, parsers, scenarios, then, when
-from story_records import run_record, step_record
+
+from tests.drivers.workbench.page_in_browser import open_page
+from tests.drivers.workbench.story_records import run_record, step_record
+from tests.steps.workbench.in_browser import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("a-runs-cost-at-a-glance.feature")
 
@@ -29,11 +31,6 @@ def assert_first_fact(page, label, shown):
     facts = page.locator("#story dl.facts")
     expect(facts.locator("dt").first).to_have_text(label)
     expect(facts.locator("dd").first).to_have_text(shown)
-
-
-@given('the workbench is started for a factory with the token "s3cret"')
-def _started(served):
-    """`served` starts it."""
 
 
 @given("the factory's run 7 ended, its steps having cost $1.20, $0.25 and $0.30")

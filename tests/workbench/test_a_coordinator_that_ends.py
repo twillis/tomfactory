@@ -1,19 +1,15 @@
 import json
 
-import pytest
 from pytest_bdd import given, scenarios, then, when
-from talking import COMMAND_ARGS, piece, send
+
+from tests.drivers.workbench.talking import COMMAND_ARGS, piece, send
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("a-coordinator-that-ends.feature")
 
 ENDS = {"fake": "exit"}  # the fake claude ends at once, as a coordinator that crashed or was killed
 OPERATOR = {"kind": "operator", "text": "what's next?"}
 ENDED = {"kind": "ended"}
-
-
-@pytest.fixture
-def ctx():
-    return {}
 
 
 def conversation(ctx):
@@ -23,11 +19,6 @@ def conversation(ctx):
 def sends_and_the_coordinator_ends(ctx, claude):
     claude.reply_with([piece("Run "), ENDS])
     ctx["posted"], ctx["events"] = send(ctx["app"], "what's next?")  # returns once the reply is answered or ended
-
-
-@given('the workbench is started for a factory with the token "s3cret"')
-def _started(ctx, start):
-    ctx["app"] = start("s3cret")
 
 
 @given('the operator has sent "what\'s next?"')

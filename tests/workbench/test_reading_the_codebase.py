@@ -2,10 +2,12 @@ import json
 from urllib.parse import quote
 
 import pytest
-from conftest import Repo
 from pytest_bdd import given, parsers, scenarios, then, when
-from talking import send
-from test_reading_a_runs_changes import answered, ask, shown_paths, snapshot
+
+from tests.drivers.workbench.asking import answered, ask, shown_paths
+from tests.drivers.workbench.codebase import Repo, snapshot
+from tests.drivers.workbench.talking import send
+from tests.steps.workbench.over_http import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("reading-the-codebase.feature")
 
@@ -14,18 +16,13 @@ COMMITTED = {"README.md": "# Greeter\n", "app/greet.py": GREET, "app/util/text.p
 
 
 @pytest.fixture
-def codebase(tmp_path):  # overrides conftest's: one commit, on the branch the codebase is on
+def codebase(tmp_path):  # overrides the codebase driver's: one commit, on the branch the codebase is on
     repo = Repo(tmp_path / "codebase")
     repo.path.mkdir()
     repo.git("init", "-q", "-b", "main")
     repo.commit(COMMITTED, "base")
     repo.base_commit = repo.git("rev-parse", "HEAD")
     return repo
-
-
-@pytest.fixture
-def ctx():
-    return {}
 
 
 def files_of(ctx, codebase):
@@ -44,11 +41,6 @@ def shown(path):
 @given("the factory's runs include run 7 on that codebase")
 def _run_7(factory, codebase):
     assert [(run["id"], run["target"]) for run in factory.runs] == [(7, str(codebase.path))]
-
-
-@given('the workbench is started for that factory with the token "s3cret"')
-def _started(ctx, start):
-    ctx["app"] = start("s3cret")
 
 
 @given("the factory's runs also include run 6 on another codebase, and run 5 on the first one again")
@@ -188,20 +180,3 @@ def test_a_codebase_whose_only_run_is_older_than_the_newest_10_is_listed_from_th
     assert (reply.status, json.loads(reply.body)) == (200, {"codebases": [str(codebase.path), "/work/old"]})
     uv_run = ["uv", "run", "--project", str(tmp_path / "factory"), "python", "-m", "factory"]
     assert factory.calls == [[*uv_run, "codebases", "--json", "--read-only"]]
-
-
-NOTHING = "nothing on screen"
-
-
-@pytest.mark.fr("WB-20")
-@pytest.mark.parametrize(("lines", "naming"), [
-    (NOTHING, ""),
-    ((3, 5), "I am reading lines 3 to 5 of app/greet.py, as last committed in the codebase /c.\n\n"),
-    ((4, 4), "I am reading line 4 of app/greet.py, as last committed in the codebase /c.\n\n"),
-    (None, "I am reading app/greet.py, as last committed in the codebase /c.\n\n"),
-])
-def test_the_coordinator_is_told_what_is_on_screen_in_plain_words(lines, naming):
-    from workbench.on_screen import Lines, OnScreen, told
-
-    on_screen = None if lines == NOTHING else OnScreen("/c", "app/greet.py", lines and Lines(*lines))
-    assert told("why?\n", on_screen) == naming + "why?\n"

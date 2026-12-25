@@ -1,6 +1,6 @@
 """The factory's `costs` entry of one run, in the shape measured on 2026-12-17, for tests to stand in for it."""
 
-from story_records import PROMPT
+from tests.drivers.workbench.story_records import PROMPT
 
 
 def _part(added_removed):

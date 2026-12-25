@@ -1,10 +1,11 @@
 import re
 
 import pytest
-from page_in_browser import assert_hidden, assert_shown, open_page
-from page_in_browser import serve, served  # noqa: F401
 from pytest_bdd import given, scenarios, then, when
-from story_records import run_record
+
+from tests.drivers.workbench.page_in_browser import assert_hidden, assert_shown, open_page
+from tests.drivers.workbench.story_records import run_record
+from tests.steps.workbench.in_browser import *  # noqa: F401,F403 (the shared steps, from tests/steps/workbench/)
 
 scenarios("folding-a-codebases-files.feature")
 
@@ -26,16 +27,6 @@ def _codebase(codebase):  # conftest's codebase, its main given a folder within 
 @given("the factory's runs include run 7 on that codebase")
 def _run_7(factory, codebase):
     assert [(run["id"], run["target"]) for run in factory.runs] == [(7, str(codebase.path))]
-
-
-@given('the workbench is started for that factory with the token "s3cret"')
-def _started(served):
-    """`served` starts it."""
-
-
-@given("the operator opens it in a browser")
-def _opens(page, served):
-    open_page(page, served)
 
 
 @when("the operator chooses the codebase")

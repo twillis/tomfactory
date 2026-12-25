@@ -6,6 +6,8 @@ import pytest
 
 COMMAND_ARGS = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
                 "--include-partial-messages", "--permission-mode", "auto", "--permission-prompts", "none"]
+TOOL_USE = {"type": "tool_use", "name": "Bash", "input": {"command": "git push"}}
+DENIED = "Permission to use Bash has been denied."
 
 
 def piece(text):
@@ -15,6 +17,11 @@ def piece(text):
 
 def result(text, cost):
     return {"type": "result", "subtype": "success", "result": text, "total_cost_usd": cost}
+
+
+def tool_result(is_error, content):
+    block = {"type": "tool_result", "is_error": is_error, "content": content}
+    return {"type": "user", "message": {"content": [block]}}
 
 
 def post(app, text, on_screen=None):
