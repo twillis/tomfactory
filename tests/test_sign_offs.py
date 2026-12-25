@@ -58,8 +58,10 @@ def written(target, files):
      ["Examples: Few _@edge_", "- x: 1"], []),
     ("Feature: F\n  Scenario: A\n    Then a\n  Rule: R\n    Scenario: B\n      Then b\n", ["**2. B**"], []),
     ("# secret\nFeature: F\n  # hidden\n  Scenario: S\n    Then t\n", ["# F", "**1. S**"], ["secret", "hidden"]),
+    ("Feature: F\n  Scenario Outline: S\n    Given a <state>\n    Examples:\n      | state |\n      | new |\n",
+     ["- Given a `<state>`", "- state: new"], [" <state>"]),
 ], ids=["background", "rule", "step table", "doc string", "tags on a scenario", "tags on examples",
-        "numbered across a rule", "comment"])
+        "numbered across a rule", "comment", "placeholders shown as code"])
 def test_a_feature_is_shown_as_markdown_made_from_its_lines(text, shown, hidden):
     from factory import feature_markdown
     lines = feature_markdown.markdown(text).splitlines()

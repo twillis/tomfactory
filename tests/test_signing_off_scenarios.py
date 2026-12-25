@@ -32,7 +32,7 @@ def _asks(ctx, capsys):
 def _numbered(ctx):
     shown = ctx["shown"]
     for line in ("**1. Hello**", "- Given a visitor", "- When they arrive", "- Then they are greeted",
-                 "**2. Named**", "- Given a visitor called <name>", "- Then they see <greeting>"):
+                 "**2. Named**", "- Given a visitor called `<name>`", "- Then they see `<greeting>`"):
         assert line in shown, shown
     assert shown.index("**1. Hello**") < shown.index("- Then they are greeted") < shown.index("**2. Named**")
 

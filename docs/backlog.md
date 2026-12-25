@@ -375,7 +375,6 @@ needs to be able to adjust width or even maximize as well."
 
 ## From run 20261225-013454-signing-off-scenarios-2 (the operator signs off scenarios before they are built)
 
-- **Warning** — `factory/feature_markdown.py`: an outline's `<name>` placeholders are passed into the Markdown raw, and a CommonMark viewer reads them as HTML tags and hides them, so the operator can sign off a step whose placeholders they never saw; escape `<`, `>` (and `*`, `_`) in step, row and description text, or set steps in code spans. (Constitution II: what was shown must be what was read.)
 - **Suggestion** — `factory/operations.py` `sign_off` and `sign_off_earlier` spell the record's entry keys and the `signed_off` time format, while `factory/sign_offs.py` holds the rest of FR-203's format; give `sign_offs` the two entry builders, so the format has one home inside the hand-built gate. (S9: one home; layers.)
 - **Suggestion** — `factory/operations.py` `as_shown` is a public operation that returns Markdown and makes control import presentation; let `cli` take the renderer as presentation may (or name why FR-038 forbids it), keeping only `sign_off`'s `shown` call in control. (S5; layers.)
 - **Suggestion** — `factory/operations.py` `start_next` (line 314) and `_restart_if_moved` (line 407) each spell "; abandon it and request again"; give the remedy one constant. (S9: one home.)

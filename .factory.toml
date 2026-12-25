@@ -22,6 +22,7 @@ hand_built = [
     "factory/engine.py",           # the rules: what a step is, and what happens after one
     "factory/workflows.py",        # the workflows: each kind of run's steps
     "factory/known_good.py",       # the known-good copy, the canary and the rollback (FR-168, FR-169)
+    "factory/sign_offs.py",        # the sign-off gate: nothing builds on scenarios not signed off (FR-204)
     ".factory.toml",
     "features/",                   # the workbench's Gherkin scenarios: the operator's specification of it
     "install.sh",                  # what runs on a newcomer's machine, asking first (FR-196)
