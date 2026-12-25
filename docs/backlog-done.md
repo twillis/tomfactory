@@ -373,3 +373,11 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
 ## Closed by run 20261225-155209-steps-and-drivers
 
 - The operator, 2026-12-23, with the two changes above (not later): a target's scenario glue as layers (scenarios in domain words; a shared step vocabulary; drivers that reach the system through the library or over HTTP), so a scenario survives a rewrite of what it tests and one scenario can run through more than one door. Factory side: the dialogue drafts scenarios in domain words, the test writer writes steps through the target's step vocabulary and drivers (adding to them, never around them), and the architect flags a step that reaches the system directly. (The test-writer and checking part answered by 20261225-155209-steps-and-drivers: FR-206, `step_vocabulary`, `drivers`, `glue_check`, the `glue_layers` input, the `glue_through_drivers` check and the `glue_past_drivers` smell. "The dialogue drafts scenarios in domain words" stays in `docs/backlog.md` as its own entry.)
+
+## Closed by hand after run 20261225-155209-steps-and-drivers (2026-12-25)
+
+One home each: `config.TargetConfig.glue_mode` decides warn or refuse for the gate and the test writer; `glue.layers` and `glue.layers_named` say whether and where; `glue._called_name` reads a decorator's or call's name.
+
+- **Warning** — warn-versus-refuse is decided twice: `checks._glue_reached` (anything but warn refuses) and `inputs._glue_layers` (`== GLUE_WARN` else "sent back"); give `config` one `glue_refuses(settings)` both call, so a third mode or a changed fail-safe cannot leave the prompt promising what the gate does not do (hand-built half: the orchestrator). (S9: one home; S7.)
+- **Suggestion** — `checks._glue_said` and `inputs._glue_layers` each spell `", ".join(settings.step_vocabulary) or "none named"` for both settings, and `glue.reaching_past` and `inputs._glue_layers` each work out "names either"; give `glue` `layers(settings)` and `where(settings)` and call them from all three. (S9: one home.)
+- **Suggestion** — `factory/glue.py` reads "the name a decorator or call names" three times (`decorated_by`, `_step_word`, `is_glue`'s call test); one `_called_name(node)` helper keeps pytest-bdd's decorator shapes in one place. (S9: one home; coupling to pytest-bdd.)

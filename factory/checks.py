@@ -353,19 +353,16 @@ def _checks_something(function, helpers, seen) -> bool:
 
 def _glue_reached(ctx, mode) -> list[str]:
     """What the run's scenario glue reached past the vocabulary and drivers, where the codebase's glue_check is `mode`,
-    else nothing: the one place warn and refuse are told apart. Anything but warn refuses (fail-safe)."""
-    chosen = config.GLUE_WARN if ctx.target_config.glue_check == config.GLUE_WARN else config.GLUE_REFUSE
-    if chosen != mode:
+    else nothing. Anything but warn refuses (config.TargetConfig.glue_mode)."""
+    if ctx.target_config.glue_mode != mode:
         return []
     return glue.reaching_past(ctx.checkout, ctx.target_config)
 
 
 def _glue_said(reached, settings) -> str:
     """What the glue reached, and where the codebase's step vocabulary and drivers are."""
-    vocabulary = ", ".join(settings.step_vocabulary) or "none named"
-    drivers = ", ".join(settings.drivers) or "none named"
-    return (f"this scenario glue uses the codebase's own code directly, past its step vocabulary ({vocabulary})"
-            f" and drivers ({drivers}): " + "; ".join(reached[:FAILING_KEPT]))
+    return (f"this scenario glue uses the codebase's own code directly, past its {glue.layers_named(settings)}: "
+            + "; ".join(reached[:FAILING_KEPT]))
 
 
 @register("glue_through_drivers")

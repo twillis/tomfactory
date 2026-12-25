@@ -19,15 +19,29 @@ def parsed(text) -> ast.Module | None:
         return None
 
 
+def _called_name(node) -> str | None:
+    """The name a decorator or call names, bare or dotted: `then`, `pytest_bdd.then`, `then(...)` all give `then`."""
+    called = node.func if isinstance(node, ast.Call) else node
+    return getattr(called, "id", None) or getattr(called, "attr", None)
+
+
+def layers(settings) -> tuple:
+    """The step vocabulary's and drivers' paths together: none where the codebase keeps neither, and is unchecked."""
+    return (*settings.step_vocabulary, *settings.drivers)
+
+
+def layers_named(settings) -> str:
+    """Where the codebase's step vocabulary and drivers are, in words, for the gate and the test writer alike."""
+    vocabulary = ", ".join(settings.step_vocabulary) or "none named"
+    drivers = ", ".join(settings.drivers) or "none named"
+    return f"step vocabulary ({vocabulary}) and drivers ({drivers})"
+
+
 def decorated_by(node, words) -> bool:
     """Whether a function is decorated by one of these names, bare or called: `@then(...)`, `@pytest_bdd.then(...)`."""
     if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
         return False
-    for decorator in node.decorator_list:
-        called = decorator.func if isinstance(decorator, ast.Call) else decorator
-        if getattr(called, "id", None) in words or getattr(called, "attr", None) in words:
-            return True
-    return False
+    return any(_called_name(decorator) in words for decorator in node.decorator_list)
 
 
 def is_glue(tree) -> bool:
@@ -35,10 +49,8 @@ def is_glue(tree) -> bool:
     for node in ast.walk(tree):
         if decorated_by(node, (*STEP_WORDS, BINDER)):
             return True
-        if isinstance(node, ast.Call):
-            called = (getattr(node.func, "id", None), getattr(node.func, "attr", None))
-            if BINDER_ALL in called:
-                return True
+        if isinstance(node, ast.Call) and _called_name(node) == BINDER_ALL:
+            return True
     return False
 
 
@@ -128,14 +140,14 @@ def _reaches(checkout, name, tree, settings, layers) -> list[str]:
 def reaching_past(checkout, settings) -> list[str]:
     """Each import of the codebase's own code the run added to its scenario glue, past its step vocabulary and
     drivers: "<glue file>: <module> (line <n>)". [] where it keeps neither."""
-    layers = (*settings.step_vocabulary, *settings.drivers)
-    if not layers:
+    exempt = layers(settings)
+    if not exempt:
         return []
     reached = []
     for name in sorted(checkout.touched_since_base()):
-        tree = _glue_tree(checkout.path, name, settings, layers)
+        tree = _glue_tree(checkout.path, name, settings, exempt)
         if tree is not None:
-            reached += _reaches(checkout, name, tree, settings, layers)
+            reached += _reaches(checkout, name, tree, settings, exempt)
     return reached
 
 
@@ -174,8 +186,7 @@ def _sentence(decorator) -> str | None:
 
 def _step_word(decorator) -> str | None:
     """The step word a decorator names, bare or called, or None where it names none."""
-    called = decorator.func if isinstance(decorator, ast.Call) else decorator
-    word = getattr(called, "id", None) or getattr(called, "attr", None)
+    word = _called_name(decorator)
     return word if word in STEP_WORDS else None
 
 
