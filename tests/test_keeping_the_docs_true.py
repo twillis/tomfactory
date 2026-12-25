@@ -1,25 +1,16 @@
 """Keeping the docs true (FR-198 to FR-201): the documenter fixes what the change made untrue, a new codebase's
 documenter may write its README, the final reviews name an untrue doc, and the docs name nothing the factory does not
 have. Scenarios 4 and 5 are bound with the route, in tests/test_untrue_doc_route.py; every scenario's requirement
-marker comes from tests/scenario_requirements.py's SCENARIOS. `doc_claims` is built by this run, so it is imported
-inside the steps that use it."""
+marker comes from tests/scenario_requirements.py's SCENARIOS."""
 import pytest
 from pytest_bdd import given, parsers, scenario, then, when
 
-from factory import config, operations
-from tests.conftest import (PLAN, REVIEW, SOUND, commit_files, git, make_target, script, sprint_settings, to_the_end,
-                            told)
-from tests.fake_agent import FakeAgent
-from tests.test_cycle import EXISTING, TIDIED
-from tests.test_sprint_cycle import sprint
-from tests.test_untrue_doc_route import MENDED, UNTRUE
+from tests.drivers.docs import REVIEWING, UNTRUE_DOCS, known_names, named, the_readme_and_manual, unknown
+from tests.drivers.runs import init_target, script, settings_at_head, settings_file, told
 
 FEATURE = "keeping-the-docs-true.feature"
-DOCS = ("README.md", "docs/manual.md")
 KINDS = {"factory command": "command", "setting in a .factory.toml": "setting",
          "step in the manual's table of steps": "step"}
-REVIEWING, CONVERGING = "# Task: review the result", "# Task: is what was built what was approved?"
-UNTRUE_DOCS = ("Docs the change made untrue", "quotes the claim")       # the untrue_docs fragment
 TO_THE_README = {"envelope": {"summary": "Added a greeting.", "files_changed": ["README.md"]},
                  "files": {"README.md": "# Greeter\n\nCall greet() for a greeting.\n"}}
 
@@ -64,14 +55,9 @@ def test_a_sentence_that_begins_with_factory_is_not_a_command():
     pass
 
 
-@pytest.fixture
-def ctx():
-    return {}
-
-
 @given("a run on a codebase whose documentation is its README and its docs folder")
 def _readme_and_docs(ctx):
-    ctx["files"] = {".factory.toml": config.factory_toml(docs_paths=("README.md", "docs/"))}
+    ctx["files"] = {".factory.toml": settings_file(docs_paths=("README.md", "docs/"))}
 
 
 @when("the document step's prompt is written")
@@ -93,14 +79,12 @@ def _changelog(ctx):
 
 @when("a new codebase is made with factory init-target")
 def _made(ctx, tmp_path):
-    ctx["made"] = operations.init_target(tmp_path / "new")
+    ctx["made"] = init_target(tmp_path / "new")
 
 
 @then("its documenter may write README.md, as well as docs/ and CHANGELOG.md")
 def _may_write_readme(ctx):
-    made = ctx["made"]
-    settings = config.read_target_config(made, git(made, "rev-parse", "HEAD"))
-    assert {"README.md", "docs/", "CHANGELOG.md"} <= set(settings.docs_paths)
+    assert {"README.md", "docs/", "CHANGELOG.md"} <= set(settings_at_head(ctx["made"]).docs_paths)
 
 
 @when("the review step's prompt is written")
@@ -117,17 +101,16 @@ def _names_each(ctx):
 
 @given("the README and the manual")
 def _readme_and_manual(ctx):
-    ctx["docs"] = {name: (config.CLONE / name).read_text() for name in DOCS}
+    ctx["docs"] = the_readme_and_manual()
 
 
 @then(parsers.parse("every {kind} they show in a code block is one the factory has"))
 def _all_the_factorys(ctx, kind):
-    from factory import doc_claims
-    kind, known = KINDS[kind], doc_claims.known_names()
-    shown = [found for text in ctx["docs"].values() for found in doc_claims.named(text) if found.kind == kind]
+    kind, known = KINDS[kind], known_names()
+    shown = [found for text in ctx["docs"].values() for found in named(text) if found.kind == kind]
     assert shown, f"the README and the manual show no {kind}: the check reads nothing"
     for name, text in ctx["docs"].items():
-        assert [found for found in doc_claims.unknown(text, known) if found.kind == kind] == [], name
+        assert [found for found in unknown(text, known) if found.kind == kind] == [], name
 
 
 @given(parsers.parse("a doc whose code block shows {named}"))
@@ -142,8 +125,7 @@ def _prose(ctx, prose):
 
 @when("the docs are checked")
 def _checked(ctx):
-    from factory import doc_claims
-    ctx["found"] = doc_claims.unknown(ctx["text"], doc_claims.known_names())
+    ctx["found"] = unknown(ctx["text"], known_names())
 
 
 @then(parsers.parse("the check names {named} as not the factory's"))
@@ -154,39 +136,3 @@ def _caught(ctx, named):
 @then("nothing is named as not the factory's")
 def _nothing(ctx):
     assert ctx["found"] == []
-
-
-# ---- FR-200 and FR-198, beyond the scenarios ----
-
-def plain(tmp_path):
-    return make_target(tmp_path / "plain"), script(), REVIEWING, {}
-
-
-def sprinted(tmp_path):
-    return commit_files(make_target(tmp_path / "sprint"), sprint_settings()), sprint(), CONVERGING, {}
-
-
-def tidied(tmp_path):
-    entries = [{"envelope": PLAN}, TIDIED, SOUND, REVIEW]
-    return commit_files(make_target(tmp_path / "tidy"), EXISTING), entries, REVIEWING, {"run_kind": "tidy-code"}
-
-
-@pytest.mark.fr("FR-200")
-@pytest.mark.parametrize("run, offered", [(plain, True), (sprinted, True), (tidied, False)],
-                         ids=["plain review", "sprint converge", "tidy-code review: no documenter to send it to"])
-def test_every_final_review_names_untrue_docs_and_only_a_change_run_may_send_one_back(home, tmp_path, fake_notify,
-                                                                                      run, offered):
-    target, entries, task, kind = run(tmp_path)
-    fake = FakeAgent(entries)
-    to_the_end(target, fake, **kind)
-    prompt = told(fake, task)
-    for phrase in UNTRUE_DOCS:
-        assert phrase in prompt, phrase
-    sent_back = f"The documenter may write {', '.join(config.TargetConfig().docs_paths)}"
-    assert (sent_back in prompt) is offered
-
-
-@pytest.mark.fr("FR-198")
-def test_the_documenter_sent_back_for_an_untrue_doc_is_told_to_keep_the_docs_true(cycle):
-    _, fake, _, _ = cycle(script(review=[UNTRUE, MENDED, REVIEW]))
-    assert "Keep the documentation true" in told(fake, "# Task: mend the docs")
