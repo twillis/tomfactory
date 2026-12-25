@@ -134,6 +134,10 @@ def _shown(ctx):
     prompt = told(ctx["fake"], "# Task: write the tests")
     for shown in ("Given a number (tests/steps/vocabulary.py)", "tests/drivers/numbers.py", "add_up"):
         assert shown in prompt, shown
+    # ...and told to reuse them before writing new ones, the instruction standing before what it lists.
+    reuse = "Reuse a step sentence below before writing a new one"
+    assert reuse in prompt, prompt
+    assert prompt.index(reuse) < prompt.index("Given a number (tests/steps/vocabulary.py)"), prompt
 
 
 # Naming neither, the codebase is refusing (glue_check), so only the empty layers keep its reaching glue unchecked.
