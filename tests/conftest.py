@@ -10,6 +10,7 @@ import pytest
 
 from factory import config, operations, own_files, records, sandbox, workspace
 from factory.store import open_store
+from tests import scenario_requirements
 from tests.fake_agent import FakeAgent
 
 _patch = None       # this test's monkeypatch, so helpers can swap the launcher without being handed it
@@ -66,8 +67,10 @@ def pytest_collection_modifyitems(config, items):
     """The gate for constitution S8, over the tests pytest actually collected.
 
     Every test names the requirement it covers; and, when the whole suite is collected,
-    every requirement is named by at least one test.
+    every requirement is named by at least one test. Each scenario's glue is marked first, from its table
+    (tests/scenario_requirements.py), so a glue file run alone is marked as in the whole suite.
     """
+    scenario_requirements.place(items)
     unmarked = [item.nodeid for item in items if item.get_closest_marker("fr") is None]
     if unmarked:
         raise pytest.UsageError(

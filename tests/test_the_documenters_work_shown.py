@@ -1,5 +1,5 @@
-"""Glue of features/the-documenters-work-shown.feature (2026-12-24). Markers here and in tests/workbench/conftest.py's
-SCENARIOS."""
+"""Glue of features/the-documenters-work-shown.feature (2026-12-24). Markers here and in
+tests/scenario_requirements.py's SCENARIOS."""
 import pathlib
 
 import pytest

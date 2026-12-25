@@ -1,5 +1,5 @@
 """Glue of features/a-run-ends-saying-what-it-left.feature (2026-12-24); scenario 1, built by hand at a2ed6e0, is a
-guard. Markers here and in tests/workbench/conftest.py's SCENARIOS."""
+guard. Markers here and in tests/scenario_requirements.py's SCENARIOS."""
 import pytest
 from pytest_bdd import given, scenario, then, when
 

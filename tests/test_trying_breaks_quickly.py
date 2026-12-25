@@ -1,7 +1,7 @@
 """A break runs only the tests that judge it, and converge's send-back is its own (FR-185, FR-059): the glue of
 scenarios 1, 2, 3 and 5 of features/trying-breaks-quickly.feature, made on main before run 270's approval (the
 operator's "Do both" to Q788), so the baseline runs them and the run binds scenario 4 alone. Each test carries its
-markers here as well as in tests/workbench/conftest.py's SCENARIOS, as tests/test_breaking_a_guard_scenario.py does.
+markers here as well as in tests/scenario_requirements.py's SCENARIOS, as tests/test_breaking_a_guard_scenario.py does.
 
 Scenarios 1 to 3 run the break check over a real checkout and a real pytest, as tests/test_breaks.py does, with the
 red command watched to see which test files each break ran. Scenario 5 writes step records to a store and asks the

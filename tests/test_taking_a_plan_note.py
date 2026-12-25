@@ -1,4 +1,4 @@
-"""Glue of features/taking-a-plan-note.feature (2026-12-24). Markers here and in tests/workbench/conftest.py's
+"""Glue of features/taking-a-plan-note.feature (2026-12-24). Markers here and in tests/scenario_requirements.py's
 SCENARIOS."""
 import pytest
 from pytest_bdd import given, scenario, then, when

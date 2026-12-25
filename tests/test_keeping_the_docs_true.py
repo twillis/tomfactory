@@ -1,8 +1,8 @@
 """Keeping the docs true (FR-198 to FR-201): the documenter fixes what the change made untrue, a new codebase's
 documenter may write its README, the final reviews name an untrue doc, and the docs name nothing the factory does not
 have. Scenarios 4 and 5 are bound with the route, in tests/test_untrue_doc_route.py; every scenario's requirement
-marker comes from tests/workbench/conftest.py's SCENARIOS. `doc_claims` is built by this run, so it is imported inside
-the steps that use it."""
+marker comes from tests/scenario_requirements.py's SCENARIOS. `doc_claims` is built by this run, so it is imported
+inside the steps that use it."""
 import pytest
 from pytest_bdd import given, parsers, scenario, then, when
 
