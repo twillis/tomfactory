@@ -158,6 +158,7 @@ def read_target_config(target, commit) -> TargetConfig:
             known[name] = tuple(known[name])
     _check_generate(target, known)
     _check_climbs(target, known)
+    _check_glue(target, commit, known)
     _check_readable_docs(target, known)
     _check_reference_paths(target, commit, known)
     if known.get("red_command"):
@@ -180,6 +181,23 @@ def _check_climbs(target, settings) -> None:
         raise ConfigError(f"{target}/.factory.toml: climbs_to must be light, middle, standard or strongest")
     if settings.get("effort_climbs_to", "high") not in ("low", "medium", "high", "xhigh", "max"):
         raise ConfigError(f"{target}/.factory.toml: effort_climbs_to must be low, medium, high, xhigh or max")
+
+
+def _check_glue(target, commit, settings) -> None:
+    """glue_check is warn or refuse; the step vocabulary and drivers are committed files or folders under test_paths,
+    never a whole test path, which would exempt every test file from the check (FR-206)."""
+    if settings.get("glue_check", GLUE_WARN) not in (GLUE_WARN, GLUE_REFUSE):
+        raise ConfigError(f"{target}/.factory.toml: glue_check must be {GLUE_WARN} or {GLUE_REFUSE}")
+    test_paths = settings.get("test_paths", TargetConfig.test_paths)
+    for setting in ("step_vocabulary", "drivers"):
+        for entry in settings.get(setting, ()):
+            said = f"{target}/.factory.toml: {setting} names {entry}"
+            if not under(entry, test_paths):
+                raise ConfigError(f"{said}, outside test_paths: the test writer adds to it, so it lives under them")
+            if any(under(test_path, (entry,)) for test_path in test_paths):
+                raise ConfigError(f"{said}, a whole test path: name the files or folder that hold it")
+            if workspace.committed(target, commit, entry.rstrip("/")) is None:
+                raise ConfigError(f"{said}, which is not committed: commit it, or take it out of {setting}")
 
 
 def _check_readable_docs(target, settings) -> None:
