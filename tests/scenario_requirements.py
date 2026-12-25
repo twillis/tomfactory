@@ -137,6 +137,11 @@ SCENARIOS = {
     "The operator agrees to a plan, taking a note, and no planning round is run": ("FR-130",),
     # choosing-a-run-kind.feature
     "A change request that says it alters no behaviour is asked about first": ("FR-066",),
+    # signing-off-scenarios.feature
+    "Scenarios are shown as Markdown made from their files": ("FR-202",),
+    "A sign-off is recorded beside the scenarios": ("FR-203",),
+    "A run whose scenarios are not signed off does not build": ("FR-204",),
+    "A run whose scenarios are all signed off builds as before": ("FR-204",),
 }
 
 

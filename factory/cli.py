@@ -133,6 +133,20 @@ def _parser_and_commands() -> tuple[argparse.ArgumentParser, list[str]]:
     sub.add_argument("--target", required=True, help="the codebase")
     sub.add_argument("--kind", choices=operations.run_kinds(), default="change")
 
+    sub = command("scenarios", print_scenarios, "Show a feature file as Markdown, to relay to the operator; the"
+                                                " command that records their sign-off follows on standard error.")
+    sub.add_argument("feature", help="the feature file, from the codebase's root")
+    sub.add_argument("--target", required=True, help="the codebase: its main checkout, not a run's")
+    sub = command("sign-off", sign_off, "Record the operator's sign-off of a feature, in their words, committed"
+                                        " beside it; a run is refused while a feature is not signed off as it stands.")
+    sub.add_argument("feature", help="the feature file, from the codebase's root")
+    sub.add_argument("words", nargs="?", default="", help="the operator's words, with --shown")
+    sub.add_argument("--target", required=True, help="the codebase: its main checkout, not a run's")
+    sub.add_argument("--shown", metavar="fingerprint", help="the fingerprint factory scenarios gave with the feature")
+    sub.add_argument("--before-records", metavar="YYYY-MM-DD",
+                     help="instead: the day the operator agreed to it, before sign-offs were recorded; once a feature")
+    sub.add_argument("--ruling", help="with --before-records: the operator's words then, quoted")
+
     sub = command("known-good", known_good_install, "Install the known-good copy of the factory, at this checkout's"
                                                     " commit, which only the canary moves (FR-168).")
     sub.add_argument("action", choices=["install"])
@@ -158,6 +172,29 @@ def print_workflow(args):
                   *[f"{verdict} -> {route.step} at most {route.at_most}" for verdict, route in step.routes.items()
                     if getattr(route, "at_most", None)]]
         print(f"{step.name:<22} {model:<16} " + "; ".join(e for e in extras if e))
+
+
+def print_scenarios(args):
+    shown = operations.scenarios(args.feature, args.target)
+    print(operations.as_shown(shown["text"]).rstrip())
+    print(f"To record the operator's sign-off:  {PROG} sign-off {shown['feature']} \"<their words>\""
+          f" --shown {shown['fingerprint']} --target {args.target}", file=sys.stderr)
+
+
+SIGN_OFF_FORMS = ("a sign-off is either the operator's words with --shown <fingerprint>, from factory scenarios, or"
+                  " --before-records YYYY-MM-DD [--ruling TEXT], for a feature agreed before records were kept")
+
+
+def sign_off(args):
+    earlier = args.before_records is not None
+    shown = args.shown is not None
+    if earlier == shown or (earlier and args.words) or (shown and args.ruling is not None):
+        raise operations.Refused(SIGN_OFF_FORMS + "; give one of them")
+    if earlier:
+        signed = operations.sign_off_earlier(args.feature, args.target, args.before_records, ruling=args.ruling)
+    else:
+        signed = operations.sign_off(args.feature, args.target, args.words, args.shown)
+    print(f"Signed off: {signed['feature']}, recorded in {signed['record']}, commit {signed['commit']}")
 
 
 def init_target(args):

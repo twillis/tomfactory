@@ -4,6 +4,23 @@
 
 ### Added
 
+- **The operator signs off a codebase's scenarios before they are built (FR-202, FR-203, FR-204).** The change record is
+  `specs/001-near-loop-factory/changes/2026-12-24-signing-off-scenarios.md`.
+  - **`factory scenarios <feature>` shows a feature as Markdown, and `factory sign-off` records the answer.** The
+    Markdown is made from the feature file, for the operator to read on a phone. The sign-off is kept beside the feature
+    as `x.sign-offs.json`, with what was shown, the operator's words and the time, and committed with it, as tomfactory.
+    Run both from the codebase's main checkout.
+  - **A run is refused while a feature is not signed off as it stands.** It is refused at a request, at a queued
+    request's start (which ends needing you; abandon it and request again), and when an approval or a resume starts it
+    again from a moved head. A codebase with no feature files under its `hand_built` is not gated.
+  - **Features agreed before records were kept are recorded once**, with `factory sign-off <feature> --before-records
+    YYYY-MM-DD [--ruling TEXT]`. Neither command moves the queue.
+  - To see it: `pytest tests/test_signing_off_scenarios.py tests/test_sign_offs.py`.
+  - Measured by the run's tests, after the build (test, attempt 2): `1633 passed, 67 skipped, 5 deselected, 2 warnings
+    in 452.50s (0:07:32)`. Coverage is not measured on this codebase.
+  - This run adds 386 lines of tests, over the codebase's budget of 300, and removes or rewrites 3; no test file is
+    deleted. The factory recorded that the tests may not be proportionate to the change.
+
 - **Four small fixes from use: what a run left is named, the documenter's searches and account, notes taken at
   agreement, and a change that alters no behaviour is asked about (FR-018, FR-026, FR-066, FR-130, FR-198).** The
   change record is `specs/001-near-loop-factory/changes/2026-12-24-small-fixes-from-use.md`.

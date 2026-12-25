@@ -219,11 +219,7 @@ class Workspace:
 
     def commit_only(self, name, message) -> str | None:
         """Commit this one file, whatever else is changed. Returns the commit id, or None if it is unchanged."""
-        _git(self.path, "add", "--", name)
-        if _git(self.path, "diff", "--cached", "--quiet", "--", name, ok=(0, 1))[0] == 0:
-            return None
-        _git(self.path, *AUTHOR, "commit", "-q", "-m", message, "--", name)
-        return _git(self.path, "rev-parse", "HEAD")[1].strip()
+        return commit_only(self.path, [name], message)
 
     def log_since_base(self) -> list[str]:
         """The run's commits so far, oldest first, each as its short id and subject."""
@@ -334,6 +330,39 @@ def committed(target, commit, name) -> str | None:
     """A file's text, or a folder's listing, as committed at `commit`, or None if it was not there."""
     code, out = _git(target, "show", f"{commit}:{name}", ok=(0, 128))
     return out if code == 0 else None
+
+
+def committed_files(target, commit, paths) -> list[str]:
+    """The names of the files under these paths as committed at `commit`; none for no paths."""
+    if not paths:
+        return []
+    listed = _git(target, "ls-tree", "-r", "-z", "--name-only", commit, "--", *paths)[1].split("\0")
+    return [name for name in listed if name]
+
+
+def blob_id(target, commit, name) -> str | None:
+    """The repository's object id for a file's exact bytes as committed at `commit`, or None if it was not there."""
+    code, out = _git(target, "rev-parse", "--verify", "-q", f"{commit}:{name}", ok=(0, 1, 128))
+    return out.strip() if code == 0 else None
+
+
+def working_blob_id(target, name) -> str:
+    """The object id `git add` would store for a file in the working tree: the id of its exact bytes."""
+    return git(target, "hash-object", "--", name)
+
+
+def commit_only(path, names, message, writing=None) -> str | None:
+    """Write each of `writing` ({name: text}), then commit just these files, as tomfactory; anything else staged is
+    left alone. Returns the commit id, or None if they are unchanged."""
+    for name, text in (writing or {}).items():
+        file = pathlib.Path(path) / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text)
+    _git(path, "add", "--", *names)
+    if _git(path, "diff", "--cached", "--quiet", "--", *names, ok=(0, 1))[0] == 0:
+        return None
+    _git(path, *AUTHOR, "commit", "-q", "-m", message, "--", *names)
+    return _git(path, "rev-parse", "HEAD")[1].strip()
 
 
 def slug(text, words=5) -> str:

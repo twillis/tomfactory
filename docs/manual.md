@@ -301,6 +301,21 @@ A run is named by its ref, which names its branch, its record and its retro: `--
 (a short slug of lower-case letters, digits and hyphens). Without one, the request's first line names it, so a
 request that opens with a title ("Run 10a, sign-in: ...") is named `<stamp>-run-10a-sign-in`.
 
+A run is refused while one of the codebase's features (a `.feature` file under its `hand_built`) is not signed off
+as it stands (FR-204): when it is requested, when a queued request starts (it ends needing you; abandon it and
+request again), and when an approval or a resume starts it again from a moved head. Sign the features off from the
+codebase's main checkout, not from a run's, so the record is committed on the line the gate reads:
+
+```bash
+factory scenarios features/greeting.feature --target ../my-app    # the Markdown to relay; the sign-off command on stderr
+factory sign-off features/greeting.feature "Yes" --shown <fingerprint> --target ../my-app
+factory sign-off features/older.feature --before-records 2026-12-20 --ruling "Yes" --target ../my-app   # once
+```
+
+The sign-off is kept beside the feature, `features/greeting.sign-offs.json`, with what was shown, the words and the
+time, and committed with it (FR-203). A feature agreed before records were kept is recorded once with
+`--before-records`. Neither command moves the queue.
+
 On a sprint codebase this starts a dialogue, not a plan: the agents ask before they plan, and you answer, agree to
 the plan they propose, and then approve it, as "Planning is a dialogue" below describes:
 
@@ -349,7 +364,9 @@ A passed step that gives an account of what it did (the documenter's, for one) p
 in `factory show --step` and `factory watch` as soon as the step ends, while the run goes on.
 
 An approved run that stopped before it built anything starts again from the codebase's head when you resume it, if
-the head has moved, and its plan is re-checked against it first, as at approval (FR-125, FR-173).
+the head has moved, and its plan is re-checked against it first, as at approval (FR-125, FR-173). Where the head has
+moved and one of the codebase's features there is not signed off as it stands, the resume is refused and the run still
+needs you (FR-204).
 
 Resuming puts back whatever a stopped agent left half-done. Where the step that stopped is the factory's
 own (the tests failing after the build used its attempts), the build's work is kept: mend what was
@@ -938,7 +955,8 @@ passes (FR-192). The factory reads which ran from the Cucumber JSON report the c
 names. Red sends the tests back while a scenario has no test that runs it; the test step after the build sends the
 build back until every one passed, each step of it. A scenario tagged `@wip`, or in a feature tagged `@wip`, is
 written ahead of its run and is left out until that run takes the tag off. A codebase that names no
-`scenario_report` is not checked, and its record says so.
+`scenario_report` is not checked, and its record says so. Each feature is also signed off by you before a run builds on
+it, and a run is refused while one is not (see "A run, start to finish").
 
 ```toml
 test_command = ".venv/bin/python -m pytest -q -p no:cacheprovider --junitxml=test-report.xml --cucumberjson=scenarios.json"
@@ -1074,7 +1092,8 @@ what failed. Only the known-good copy may run it, and only on a clean checkout w
 - **One run at a time, and a queue.** A `factory request` made while another run holds the line waits its turn,
   and says its place. It starts by itself once the run before it has ended and, if accepted, been merged into its
   codebase (or its branch deleted); a run that ended needs-me holds the line until you resume or abandon it.
-  `factory abandon <run>` takes a queued request out of the line.
+  `factory abandon <run>` takes a queued request out of the line. A queued request that cannot start, because a feature
+  at the head is not signed off as it stands, ends needing you; abandon it and request again (FR-204).
 - **Do not edit the factory while a run is in progress.** The factory checks after every
   step that its own code, personas, prompts and your ideals have not changed, and puts them
   back if they have. If you were the one who changed them, the run stops as needs-me and
@@ -1217,6 +1236,7 @@ The rest of the code carries those decisions out and decides nothing:
 | File | Layer | What it is for |
 |------|-------|----------------|
 | `cli.py` | presentation | Parses commands and prints results. No rules. |
+| `feature_markdown.py` | presentation | A feature file as Markdown, for the operator to read and sign off (FR-202) |
 | `coordinator.py` | presentation | The `tomfactory` command: opens Claude Code as the coordinator, or the workbench (`--web`). No rules. |
 | `operations.py` | control | What you can do to a run, and when it is refused |
 | `engine.py` | control | **The rules** |
@@ -1229,6 +1249,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `run_record.py` | control | A run's record as a document in the codebase: `docs/runs/`, from approval to its end |
 | `dialogue.py` | control | A planning dialogue's rounds, the batch you answer, what it waits for, and its transcript |
 | `outline.py` | control | A Markdown outline: an embedded document's headings set below its section in a prompt |
+| `sign_offs.py` | control | The sign-off gate: which features are the operator's, the record's format, and what is not signed off at a commit (FR-203, FR-204) |
 | `doc_claims.py` | control | What a doc names in its code blocks and its table of steps, and which of it the factory does not have (FR-201) |
 | `agent.py` | effect | The only code that knows which agent program is used |
 | `workspace.py` | effect | Git, and only this module runs it: the run's checkout, commits, undo |
@@ -1272,7 +1293,8 @@ Be clear-eyed about these before pointing it at anything you care about.
   first, but nothing proves the tests are the right ones.
 - **One machine, one run at a time.** A run that ends as needs-me can be carried on with
   `factory resume`, which redoes only the step it stopped at; an approved run that has built nothing starts again
-  from the codebase's head if it has moved, its plan re-checked first.
+  from the codebase's head if it has moved, its plan re-checked first, and refused while a feature there is not signed
+  off as it stands (FR-204).
 - **The agent program's cost figures are estimates**, reported by the program itself.
 
 ## Testing the factory
