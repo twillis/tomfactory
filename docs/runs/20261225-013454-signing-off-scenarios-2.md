@@ -1,6 +1,6 @@
-# Run 291
+# Run 291: accepted
 
-*A change run, started 2026-12-25 01:34 UTC.*
+*A change run, started 2026-12-25 01:34 UTC, took 102m 34s, an estimated $19.97 of agent time.*
 
 ## The request
 
@@ -431,3 +431,485 @@ Notes never hold the dialogue open; the plan above is what is built. Take any in
 - Readable code: each new module holds one public idea with plain named steps, and refusals are spelled out case by case rather than compressed.
 - Language paradigms: plain Python functions, json and subprocess through the existing proc layer, with no ported idioms.
 - Parametrised tests: every rule with variations (renderer cases, refusals, the gate's paths, the queue's two operations, exact fingerprints) is one test with a table of cases.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| dialogue_analyst | 4 | passed |
+| dialogue_planner | 4 | passed |
+| dialogue_architect | 4 | passed |
+| dialogue_check | 4 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | check: scenarios_bound (these scenarios of the operator's have no test that runs them: features/signing-off-scenarios.feature: Scenarios are shown as Markdown made from their files…) |
+| write_tests | 2 | passed |
+| red | 2 | passed |
+| build | 1 | passed |
+| test | 1 | check: tests_pass (failed: tests.test_cli::test_the_command_line_reaches_nothing_but_operations) |
+| build | 2 | passed |
+| test | 2 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The review: accept
+
+- Every part of the request and the approved plan is built: the two commands, the record beside each feature, the fingerprint from git's object ids, the earlier sign-off recorded once, the gate at a request, at a queued start and at every restart onto a moved head, the queue left alone by the sign-off commands (as the orchestrator answered for Q864), FR-202 to FR-204, the CLI contract, the manual, the changelog and the backlog bookkeeping.
+- Every Then step of features/signing-off-scenarios.feature asserts what its sentence claims. The record step checks the object id, the Markdown shown, the words and an ISO time. The commit step checks both files, the tomfactory author and a clean tree. The refusal step checks the feature and its reason, and for approval that the run still waits on its base and checkout. 'It builds' checks the run was accepted.
+- factory/operations.py now has a public as_shown that returns Markdown. This breaks constitution S5 ('An operation MUST NOT return output tied to one medium') and makes untrue the operations module's own docstring, 'Every operation returns plain data'. That file is outside the documenter's paths, so it is for the orchestrator. The plan caused it: it had cli.py import the renderer, which the existing FR-038 test forbids. Decide at merge whether cli.py may import presentation modules (a change to that test) or whether as_shown becomes private and is called only by sign_off.
+- An outline's <name> placeholders are passed into the Markdown as they are, and many Markdown viewers hide them as HTML tags, so the operator could sign off steps whose placeholders they never saw. The plan did not ask for escaping; the architect logged it as a backlog warning. Worth taking up soon, because it touches what 'shown' means in the record.
+- Left for the orchestrator at merge, as the plan says: add factory/sign_offs.py to .factory.toml's hand_built; record every older feature once with --before-records before any other factory command; abandon and re-request any needs-me run that had already built something; mark the change record as built.
+- No doc under docs/, CHANGELOG.md or README.md was made untrue that I could find.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- Constitution S5 (Presentation Is Described, Not Bound to a Medium): operations.as_shown is a public function in the operations module that returns Markdown. It was forced by the plan's conflict with the existing FR-038 test that cli.py imports only operations.
+
+### Implementation details
+
+- The command line does not import factory/feature_markdown.py as the plan said. It calls a new public function in operations, as_shown, which calls the renderer. The plan's design would have failed the existing test tests/test_cli.py:104, which allows cli.py to import only operations.
+- factory sign-off refuses more mixtures of its two forms than the plan listed: words given with --before-records, and --ruling given with --shown. The plan named only giving both forms or neither.
+- sign_off_earlier refuses an existing record found either in the working tree or at HEAD; the plan said only 'a record already exists'.
+- docs/backlog-done.md names the run by its ref, 20261225-013454-signing-off-scenarios-2, not as 'run 291'.
+
+### Architect's warnings
+
+- factory/feature_markdown.py copies an outline's <name> placeholders into the Markdown unescaped, so a CommonMark viewer hides them as HTML tags and the operator can sign off steps whose placeholders they never saw; escape <, >, * and _ or show steps as code.
+
+### Architect's suggestions
+
+- factory/operations.py sign_off and sign_off_earlier spell the record's entry keys and time format while factory/sign_offs.py holds the rest of FR-203's format; give sign_offs the two entry builders so the format has one home inside the hand-built gate.
+- factory/operations.py as_shown is a public operation returning Markdown, which makes control import presentation; let cli call the renderer directly as presentation may, or say why FR-038 forbids that.
+- factory/operations.py start_next and _restart_if_moved each spell '; abandon it and request again'; give the remedy one constant.
+- tests/conftest.py signed_off and tests/test_sign_offs.py respell sign_offs.record_path; call it instead.
+- tests/test_signing_off_scenarios.py imports codebase, written, signed and the texts from tests.test_sign_offs; move them to tests/conftest.py alongside the backlogged start move.
+
+## What changed
+
+The operator now signs off a codebase's feature files before a run builds on them. `factory scenarios <feature>` prints a feature as Markdown for relaying, and `factory sign-off` records the operator's words and what was shown in `x.sign-offs.json` beside the feature, committed with it as tomfactory. A run is refused while a feature under the codebase's `hand_built` is not signed off as it stands. That covers a request, a queued request's start (which ends needing you, so you abandon it and request again), and an approval or resume that restarts from a moved head. Features agreed before records existed are recorded once with `--before-records`. Neither command moves the queue. This entry records what changed in the manual and changelog: the new sign-off section and the refusal wording in the resume, queue and operator-scenario passages, plus the changelog entry. The test figures are the factory's measurements: 1633 passed, 67 skipped, 5 deselected, 2 warnings; 386 lines of tests added against a budget of 300, 3 lines removed or rewritten, no test file deleted; coverage not measured. The architect's backlog files and the specs were left as the diff has them.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- write_tests (attempt 1), tests_within_budget: the tests added 375 lines; this codebase's budget for one run is 300, so they may not be proportionate
+- write_tests (attempt 2), tests_within_budget: the tests added 378 lines; this codebase's budget for one run is 300, so they may not be proportionate
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/cli.md:12 (628), specs/001-near-loop-factory/contracts/cli.md:15 (327), specs/001-near-loop-factory/contracts/cli.md:19 (432), specs/001-near-loop-factory/contracts/cli.md:21 (291), specs/001-near-loop-factory/contracts/cli.md:22 (459), specs/001-near-loop-factory/contracts/cli.md:26 (274), specs/001-near-loop-factory/spec.md:436 (1052), specs/001-near-loop-factory/spec.md:437 (1633), specs/001-near-loop-factory/spec.md:438 (1120)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 2): passed. The test command's last line: `1633 passed, 67 skipped, 5 deselected, 2 warnings in 452.50s (0:07:32)`
+- Lines of tests this run added: 386; the codebase's budget for one run: 300, so over it.
+- Lines of tests this run removed or rewrote: 3; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: write_tests (attempt 1), tests_within_budget: the tests added 375 lines; this codebase's budget for one run is 300, so they may not be proportionate; write_tests (attempt 2), tests_within_budget: the tests added 378 lines; this codebase's budget for one run is 300, so they may not be proportionate; build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/contracts/cli.md:12 (628), specs/001-near-loop-factory/contracts/cli.md:15 (327), specs/001-near-loop-factory/contracts/cli.md:19 (432), specs/001-near-loop-factory/contracts/cli.md:21 (291), specs/001-near-loop-factory/contracts/cli.md:22 (459), specs/001-near-loop-factory/contracts/cli.md:26 (274), specs/001-near-loop-factory/spec.md:436 (1052), specs/001-near-loop-factory/spec.md:437 (1633), specs/001-near-loop-factory/spec.md:438 (1120)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+...............................................FFFFFFFFFFFFFFFFFFFFFFFFF [ 78%]
+FFFFFFFFFFF..FFFFFFF                                                     [100%]
+=================================== FAILURES ===================================
+_____ test_a_feature_is_shown_as_markdown_made_from_its_lines[background] ______
+
+text = 'Feature: F\n  Background:\n    Given a base\n'
+shown = ['# F', '**Background**', '- Given a base'], hidden = []
+
+    @pytest.mark.fr("FR-202")
+    @pytest.mark.parametrize("text, shown, hidden", [
+        ("Feature: F\n  Background:\n    Given a base\n", ["# F", "**Background**", "- Given a base"], []),
+        ("Feature: F\n  Rule: R\n    Scenario: S\n      Then t\n", ["## R", "**1. S**", "- Then t"], []),
+        ("Feature: F\n  Scenario: S\n    Given these\n      | a | b |\n", ["- Given these", "  - a | b"], []),
+        ('Feature: F\n  Scenario: S\n    Given a text\n      """\n      hello\n      """\n', ["  > hello"], []),
+        ("Feature: F\n  @slow @web\n  Scenario: S\n    Then t\n", ["**1. S** _@slow @web_"], []),
+        ("Feature: F\n  Scenario Outline: S\n    Then <x>\n    @edge\n    Examples: Few\n      | x |\n      | 1 |\n",
+         ["Examples: Few _@edge_", "- x: 1"], []),
+        ("Feature: F\n  Scenario: A\n    Then a\n  Rule: R\n    Scenario: B\n      Then b\n", ["**2. B**"], []),
+        ("# secret\nFeature: F\n  # hidden\n  Scenario: S\n    Then t\n", ["# F", "**1. S**"], ["secret", "hidden"]),
+    ], ids=["background", "rule", "step table", "doc string", "tags on a scenario", "tags on examples",
+            "numbered across a rule", "comment"])
+    def test_a_feature_is_shown_as_markdown_made_from_its_lines(text, shown, hidden):
+>       from factory import feature_markdown
+E       ImportError: cannot import name 'feature_markdown' from 'factory' (/home/twillis/.tomfactory/workspaces/291/factory/__init__.py)
+
+tests/test_sign_offs.py:64: ImportError
+________ test_a_feature_is_shown_as_markdown_made_from_its_lines[rule] _________
+
+text = 'Feature: F\n  Rule: R\n    Scenario: S\n      Then t\n'
+shown = ['## R', '**1. S**', '- Then t'], hidden = []
+
+    @pytest.mark.fr("FR-202")
+    @pytest.mark.parametrize("text, shown, hidden", [
+        ("Feature: F\n  Background:\n    Given a base\n", ["# F", "**Background**", "- Given a base"], []),
+        ("Feature: F\n  Rule: R\n    Scenario: S\n      Then t\n", ["## R", "**1. S**", "- Then t"], []),
+        ("Feature: F\n  Scenario: S\n    Given these\n      | a | b |\n", ["- Given these", "  - a | b"], []),
+        ('Feature: F\n  Scenario: S\n    Given a text\n      """\n      hello\n      """\n', ["  > hello"], []),
+        ("Feature: F\n  @slow @web\n  Scenario: S\n    Then t\n", ["**1. S** _@slow @web_"], []),
+        ("Feature: F\n  Scenario Outline: S\n    Then <x>\n    @edge\n    Examples: Few\n      | x |\n      | 1 |\n",
+         ["Examples: Few _@edge_", "- x: 1"], []),
+        ("Feature: F\n  Scenario: A\n    Then a\n  Rule: R\n    Scenario: B\n      Then b\n", ["**2. B**"], []),
+        ("# secret\nFeature: F\n  # hidden\n  Scenario: S\n    Then t\n", ["# F", "**1. S**"], ["secret", "hidden"]),
+    ], ids=["background", "rule", "step table", "doc string", "tags on a scenario", "tags on examples",
+            "numbered across a rule", "comment"])
+    def test_a_feature_is_shown_as_markdown_made_from_its_lines(text, shown, hidden):
+>       from factory import feature_markdown
+E       ImportError: cannot import name 'feature_markdown' from 'factory' (/home/twillis/.tomfactory/workspaces/291/factory/__init__.py)
+
+tests/test_sign_offs.py:64: ImportError
+_____ test_a_feature_is_shown_as_markdown_made_from_its_lines[step table] ______
+
+text = 'Feature: F\n  Scenario: S\n    Given these\n      | a | b |\n'
+shown = ['- Given these', '  - a | b'], hidden = []
+
+    @pytest.mark.fr("FR-202")
+    @pytest.mark.parametrize("text, shown, hidden", [
+        ("Feature: F\n  Background:\n    Given a base\n", ["# F", "**Background**", "- Given a base"], []),
+        ("Feature: F\n  Rule: R\n    Scenario: S\n      Then t\n", ["## R", "**1. S**", "- Then t"], []),
+        ("Feature: F\n  Scenario: S\n    Given these\n      | a | b |\n", ["- Given these", "  - a | b"], []),
+        ('Feature: F\n  Scenario: S\n    Given a text\n      """\n      hello\n      """\n', ["  > hello"], []),
+        ("Feature: F\n  @slow @web\n  Scenario: S\n    Then t\n", ["**1. S** _@slow @web_"], []),
+        ("Feature: F\n  Scenario Outline: S\n    Then <x>\n    @edge\n    Examples: Few\n      | x |\n      | 1 |\n",
+         ["Examples: Few _@edge_", "- x: 1"], []),
+        ("Feature: F\n  Scenario: A\n    Then a\n  Rule: R\n    Scenario: B\n      Then b\n", ["**2. B**"], []),
+        ("# secret\nFeature: F\n  # hidden\n  Scenario: S\n    Then t\n", ["# F", "**1. S**"], ["secret", "hidden"]),
+    ], ids=["background", "rule", "step table", "doc string", "tags on a scenario", "tags on examples",
+            "numbered across a rule", "comment"])
+    def test_a_feature_is_shown_as_markdown_made_from_its_lines(text, shown, hidden):
+>       from factory import feature_markdown
+E       ImportError: cannot import name 'feature_markdown' from 'factory' (/home/twillis/.tomfactory/workspaces/291/factory/__init__.py)
+
+tests/test_sign_offs.py:64: ImportError
+_____ test_a_feature_is_shown_as_markdown_made_from_its_lines[doc string] ______
+
+text = 'Feature: F\n  Scenario: S\n    Given a text\n      """\n      hello\n      """\n'
+shown = ['  > hello'], hidden = []
+
+    @pytest.mark.fr("FR-202")
+    @pytest.mark.parametrize("text, shown, hidden", [
+        ("Feature: F\n  Background:\n    Given a base\n", ["# F", "**Background**", "- Given a base"], []),
+        ("Feature: F\n  Rule: R\n    Scenario: S\n      Then t\n", ["## R", "**1. S**", "- Then t"], []),
+        ("Feature: F\n  Scenario: S\n    Given these\n      | a | b |\n", ["- Given these", "  - a | b"], []),
+        ('Feature: F\n  Scenario: S\n    Given a text\n      """\n      hello\n      """\n', ["  > hello"], []),
+        ("Feature: F\n  @slow @web\n  Scenario: S\n    Then t\n", ["**1. S** _@slow @web_"], []),
+        ("Feature: F\n  Scenario Outline: S\n    Then <x>\n    @edge\n    Examples: Few\n      | x |\n      | 1 |\n",
+         ["Examples: Few _@edge_", "- x: 1"], []),
+        ("Feature: F\n  Scenario: A\n    Then a\n  Rule: R\n    Scenario: B\n      Then b\n", ["**2. B**"], []),
+        ("# secret\nFeature: F\n  # hidden\n  Scenario: S\n    Then t\n", ["# F", "**1. S**"], ["secret", "hidden"]),
+    ], ids=["background", "rule", "step table", "doc string", "tags on a scenario", "tags on examples",
+            "numbered across a rul
+… 950 lines left out …
+     with pytest.raises(Refused) as refused:     # the refusal itself, not only that the run still waits (run 290)
+             ^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE Refused
+
+tests/test_signing_off_scenarios.py:92: Failed
+_ test_a_run_whose_scenarios_are_not_signed_off_does_not_build[changed since it was signed off-approved] _
+
+fixturefunc = <function _a_run at 0x711972cd8f60>
+request = <FixtureRequest for <Function test_a_run_whose_scenarios_are_not_signed_off_does_not_build[changed since it was signed off-approved]>>
+kwargs = {'moment': 'approved', 'ctx': {'state': 'changed since it was signed off', 'run': {'id': 1, 'request': 'Add a greeting...d more times than scripted: # Task: re-check an agreed plan against the codebase as it is now\n\nThe plan belo')], ...}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/test_signing_off_scenarios.py:93: in _a_run
+    operations.approve(ctx["run"].id) if moment == "approved" else operations.request("Add a greeting", target)
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/operations.py:378: in approve
+    return _carry_on(store, run, "approve", moved)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/operations.py:355: in _carry_on
+    return _launch_at(store, run, then.step)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/operations.py:144: in _launch_at
+    launch(store, run, _state_at(run, step), step)
+tests/conftest.py:210: in launcher
+    carrier.advance(store, run.id, adapter=fake)
+factory/carrier.py:83: in advance
+    carry(store, run_id, adapter, personas_dir, prompts_dir)
+factory/carrier.py:107: in carry
+    graph.invoke(_entering(graph, thread, at), thread)
+.venv/lib/python3.14/site-packages/langgraph/pregel/main.py:4023: in invoke
+    for chunk in self.stream(
+.venv/lib/python3.14/site-packages/langgraph/pregel/main.py:3080: in stream
+    for _ in runner.tick(
+.venv/lib/python3.14/site-packages/langgraph/pregel/_runner.py:215: in tick
+    run_with_retry(
+.venv/lib/python3.14/site-packages/langgraph/pregel/_retry.py:626: in run_with_retry
+    return task.proc.invoke(task.input, config)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py:788: in invoke
+    input = context.run(step.invoke, input, config, **kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv/lib/python3.14/site-packages/langgraph/_internal/_runnable.py:476: in invoke
+    ret = self.func(*args, **kwargs)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/carrier.py:189: in _step
+    result, envelope = carried.run_step(run, step)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/carrier.py:53: in run_step
+    return driver.run_step(self.store, run, step, self.checkout, self.settings, self.adapter,
+factory/driver.py:82: in run_step
+    reply = execute(doing, asked, adapter, personas_dir) if step.kind == "agent" else None
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+factory/driver.py:330: in execute
+    reply = adapter(persona=(personas_dir / f"{doing.step.persona}.md").read_text(), prompt=asked,
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <tests.fake_agent.FakeAgent object at 0x7119635d9070>
+persona = '# Reviewer: Hesper Nakagawa, Assayer\n\n## Expertise\n\nYou are Hesper Nakagawa. You learned from every audit, inspec... the break and however good the rest.\n- Reject for taste. A reason must point at the request, the plan or an ideal.\n'
+prompt = "# Task: re-check an agreed plan against the codebase as it is now\n\nThe plan below was agreed with the asker in a di...unclear, contradictory or slow in what\nyou were given). It goes to the sprint's retro. Leave it out if nothing did.\n"
+cwd = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_whose_scenarios_are3/home/workspaces/1')
+capabilities = 'read', timeout = 900
+on_event = <bound method Doing.emit of Doing(store=<factory.store.Gateway object at 0x71197024a890>, run={'id': 1, 'request': 'Ad...s/5.stderr' mode='a' encoding='UTF-8'>, grade='standard', effort='medium', standing=None, built_on=None, outcome=None)>
+raw_sink = <function Files.raw_sink.<locals>.sink at 0x711972d7d850>
+stderr_file = <_io.TextIOWrapper name='/tmp/pytest-of-twillis/pytest-0/test_a_run_whose_scenarios_are3/home/runs/1/steps/5.stderr' mode='a' encoding='UTF-8'>
+on_child = <bound method Doing.on_child of Doing(store=<factory.store.Gateway object at 0x71197024a890>, run={'id': 1, 'request':...s/5.stderr' mode='a' encoding='UTF-8'>, grade='standard', effort='medium', standing=None, built_on=None, outcome=None)>
+model = 'standard', effort = 'medium'
+
+    def __call__(self, persona, prompt, cwd, capabilities, timeout, on_event, raw_sink,
+                 stderr_file, on_child=None, model=None, effort=None):
+        call = {"persona": persona, "prompt": prompt, "cwd": str(cwd), "capabilities": capabilities,
+                "timeout": timeout, "model": model, "effort": effort}
+        self.calls.append(call)
+>       assert self.script, f"the fake agent was called more times than scripted: {call['prompt'][:80]}"
+               ^^^^^^^^^^^
+E       AssertionError: the fake agent was called more times than scripted: # Task: re-check an agreed plan against the codebase as it is now
+E       
+E       The plan belo
+E       During task with name 'recheck_plan' and id 'ef575095-2efa-ba70-2bca-e1c60e38a6b8'
+
+tests/fake_agent.py:45: AssertionError
+________ test_a_run_whose_scenarios_are_all_signed_off_builds_as_before ________
+
+fixturefunc = <function _all_signed at 0x711972cd9380>
+request = <FixtureRequest for <Function test_a_run_whose_scenarios_are_all_signed_off_builds_as_before>>
+kwargs = {'ctx': {'target': PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_whose_scenarios_are4/target')}, 'tmp_path': PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_whose_scenarios_are4')}
+
+    def call_fixture_func(
+        fixturefunc: _FixtureFunc[FixtureValue], request: FixtureRequest, kwargs
+    ) -> FixtureValue:
+        if inspect.isgeneratorfunction(fixturefunc):
+            fixturefunc = cast(Callable[..., Generator[FixtureValue]], fixturefunc)
+            generator = fixturefunc(**kwargs)
+            try:
+                fixture_result = next(generator)
+            except StopIteration:
+                raise ValueError(f"{request.fixturename} did not yield a value") from None
+            finalizer = functools.partial(_teardown_yield_fixture, fixturefunc, generator)
+            request.addfinalizer(finalizer)
+        else:
+            fixturefunc = cast(Callable[..., FixtureValue], fixturefunc)
+>           fixture_result = fixturefunc(**kwargs)
+                             ^^^^^^^^^^^^^^^^^^^^^
+
+.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1074: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+ctx = {'target': PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_whose_scenarios_are4/target')}
+tmp_path = PosixPath('/tmp/pytest-of-twillis/pytest-0/test_a_run_whose_scenarios_are4')
+
+    @given("a codebase whose every feature is signed off as it stands")
+    def _all_signed(ctx, tmp_path):
+        target = ctx["target"] = written(codebase(tmp_path), {F: GREET, "features/part.feature": CHANGED})
+        for name in (F, "features/part.feature"):
+>           operations.sign_off(name, target, "Yes", operations.scenarios(name, target)["fingerprint"])
+            ^^^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'factory.operations' has no attribute 'sign_off'
+
+tests/test_signing_off_scenarios.py:114: AttributeError
+- generated json file: /home/twillis/.tomfactory/workspaces/291/scenario-report.json -
+=========================== short test summary info ============================
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[background]
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[rule]
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[step table]
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[doc string]
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[tags on a scenario]
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[tags on examples]
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[numbered across a rule]
+FAILED tests/test_sign_offs.py::test_a_feature_is_shown_as_markdown_made_from_its_lines[comment]
+FAILED tests/test_sign_offs.py::test_a_feature_is_given_as_its_text_and_fingerprint_and_anything_else_is_refused[data, not markdown]
+FAILED tests/test_sign_offs.py::test_a_feature_is_given_as_its_text_and_fingerprint_and_anything_else_is_refused[missing]
+FAILED tests/test_sign_offs.py::test_a_feature_is_given_as_its_text_and_fingerprint_and_anything_else_is_refused[not a feature]
+FAILED tests/test_sign_offs.py::test_a_sign_off_is_refused_committing_nothing[missing]
+FAILED tests/test_sign_offs.py::test_a_sign_off_is_refused_committing_nothing[outside hand_built]
+FAILED tests/test_sign_offs.py::test_a_sign_off_is_refused_committing_nothing[no words]
+FAILED tests/test_sign_offs.py::test_a_sign_off_is_refused_committing_nothing[changed since shown]
+FAILED tests/test_sign_offs.py::test_a_sign_off_is_refused_committing_nothing[unreadable record]
+FAILED tests/test_sign_offs.py::test_the_fingerprint_is_of_the_files_exact_bytes_so_the_gate_reads_it_signed_off[no last newline]
+FAILED tests/test_sign_offs.py::test_the_fingerprint_is_of_the_files_exact_bytes_so_the_gate_reads_it_signed_off[crlf]
+FAILED tests/test_sign_offs.py::test_a_feature_agreed_before_records_were_kept_is_recorded_claiming_nothing_shown[Yes]
+FAILED tests/test_sign_offs.py::test_a_feature_agreed_before_records_were_kept_is_recorded_claiming_nothing_shown[None]
+FAILED tests/test_sign_offs.py::test_an_earlier_sign_off_is_refused_recording_nothing[already recorded]
+FAILED tests/test_sign_offs.py::test_an_earlier_sign_off_is_refused_recording_nothing[bad date]
+FAILED tests/test_sign_offs.py::test_an_earlier_sign_off_is_refused_recording_nothing[not committed]
+FAILED tests/test_sign_offs.py::test_an_earlier_sign_off_is_refused_recording_nothing[differs from head]
+FAILED tests/test_sign_offs.py::test_an_earlier_sign_off_is_refused_recording_nothing[outside hand_built]
+FAILED tests/test_sign_offs.py::test_the_sign_off_operations_never_move_the_queue[sign_off]
+FAILED tests/test_sign_offs.py::test_the_sign_off_operations_never_move_the_queue[sign_off_earlier]
+FAILED tests/test_sign_offs.py::test_the_commands_show_a_feature_and_record_its_sign_off
+FAILED tests/test_sign_offs.py::test_what_is_not_signed_off_at_a_commit[never]
+FAILED tests/test_sign_offs.py::test_what_is_not_signed_off_at_a_commit[changed]
+FAILED tests/test_sign_offs.py::test_what_is_not_signed_off_at_a_commit[unreadable record]
+FAILED tests/test_sign_offs.py::test_what_is_not_signed_off_at_a_commit[earlier, matching]
+FAILED tests/test_sign_offs.py::test_what_is_not_signed_off_at_a_commit[outside hand_built]
+FAILED tests/test_sign_offs.py::test_what_is_not_signed_off_at_a_commit[no hand_built]
+FAILED tests/test_sign_offs.py::test_a_run_given_a_base_whose_feature_is_not_signed_off_ends_needing_the_operator[queued start]
+FAILED tests/test_sign_offs.py::test_a_run_given_a_base_whose_feature_is_not_signed_off_ends_needing_the_operator[resume]
+FAILED tests/test_signing_off_scenarios.py::test_scenarios_are_shown_as_markdown_made_from_their_files
+FAILED tests/test_signing_off_scenarios.py::test_a_signoff_is_recorded_beside_the_scenarios
+FAILED tests/test_signing_off_scenarios.py::test_a_run_whose_scenarios_are_not_signed_off_does_not_build[that was never signed off-requested]
+FAILED tests/test_signing_off_scenarios.py::test_a_run_whose_scenarios_are_not_signed_off_does_not_build[that was never signed off-approved]
+FAILED tests/test_signing_off_scenarios.py::test_a_run_whose_scenarios_are_not_signed_off_does_not_build[changed since it was signed off-requested]
+FAILED tests/test_signing_off_scenarios.py::test_a_run_whose_scenarios_are_not_signed_off_does_not_build[changed since it was signed off-approved]
+FAILED tests/test_signing_off_scenarios.py::test_a_run_whose_scenarios_are_all_signed_off_builds_as_before
+43 failed, 49 passed in 65.08s (0:01:05)
+```
+
+### After the build
+
+```text
+........................................................................ [  4%]
+........................................................................ [  8%]
+........................................................................ [ 12%]
+........................................................................ [ 16%]
+........................................................................ [ 21%]
+........................................................................ [ 25%]
+........................................................................ [ 29%]
+........................................................................ [ 33%]
+........................................................................ [ 38%]
+........................................................................ [ 42%]
+........................................................................ [ 46%]
+.............ssss....................................sssssssssssssssssss [ 50%]
+ssssssssssssssssssss.................................................... [ 55%]
+...ssssssssssssssssssssssss............................................. [ 59%]
+........................................................................ [ 63%]
+........................................................................ [ 67%]
+........................................................................ [ 72%]
+........................................................................ [ 76%]
+........................................................................ [ 80%]
+........................................................................ [ 84%]
+........................................................................ [ 88%]
+........................................................................ [ 93%]
+........................................................................ [ 97%]
+............................................                             [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/291/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 7305 non-blank lines; 10 of its 654 functions have a cognitive complexity over 15, the highest: factory/workflows.py:overridden (42), factory/engine.py:next_step (40), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:step_message (18), factory/driver.py:validate (16)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/291/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/291/scenario-report.json -
+1633 passed, 67 skipped, 5 deselected, 2 warnings in 452.50s (0:07:32)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.7 | $0.31 |
+| dialogue_planner | 1 | standard | passed | 6.2 | $1.94 |
+| dialogue_architect | 1 | standard | passed | 1.6 | $0.65 |
+| dialogue_check | 1 | standard | passed | 2.1 | $0.83 |
+| dialogue_analyst | 2 | standard | passed | 0.2 | $0.12 |
+| dialogue_planner | 2 | standard | passed | 2.3 | $0.69 |
+| dialogue_architect | 2 | standard | passed | 0.9 | $0.41 |
+| dialogue_check | 2 | standard | passed | 3.5 | $1.12 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.13 |
+| dialogue_planner | 3 | standard | passed | 1.8 | $0.52 |
+| dialogue_architect | 3 | standard | passed | 0.3 | $0.29 |
+| dialogue_check | 3 | standard | passed | 0.7 | $0.39 |
+| dialogue_analyst | 4 | standard | passed | 0.1 | $0.14 |
+| dialogue_planner | 4 | standard | passed | 1.5 | $0.52 |
+| dialogue_architect | 4 | standard | passed | 0.5 | $0.29 |
+| dialogue_check | 4 | standard | passed | 0.9 | $0.46 |
+| baseline | 1 | - | passed | 7.5 | $0.00 |
+| write_tests | 1 | standard | passed | 8.1 | $3.03 |
+| red | 1 | - | check | 0.0 | $0.00 |
+| write_tests | 2 | standard | passed | 6.7 | $2.77 |
+| red | 2 | - | passed | 1.1 | $0.00 |
+| build | 1 | standard | passed | 5.1 | $2.61 |
+| test | 1 | - | check | 7.6 | $0.00 |
+| build | 2 | standard | passed | 0.6 | $0.37 |
+| test | 2 | - | passed | 7.6 | $0.00 |
+| propose_breaks | 1 | standard | passed | 1.6 | $0.79 |
+| try_breaks | 1 | - | passed | 2.6 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 1.1 | $0.81 |
+| document | 1 | light | passed | 0.5 | $0.02 |
+| converge | 1 | standard | passed | 1.0 | $0.74 |
+| retro | 1 | light | passed | 1.3 | $0.02 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 75.9 minutes of steps, $19.97.
+Waiting for the operator, and between steps: 26.7 minutes.
+The dialogue's speakers: $8.81 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `47727f1 Plan: the operator signs off a codebase's scenarios before they are…`
+- `2e54676 Tests: Tests for run 291's sign-off of scenarios. The glue binds all…`
+- `5f5bf77 Build: Built the sign-off of scenarios: factory/feature_markdown.py…`
+- `a907221 Backlog: A well-layered change: git's object id as the fingerprint, a…`
+- `1922886 Docs: The operator now signs off a codebase's feature files before a…`
+- `fe3e4fc Retro: The sign-off of scenarios built and converged at $19.95 over…`
