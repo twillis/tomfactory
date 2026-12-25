@@ -8,7 +8,7 @@ from factory import carrier, cli, engine, inputs, records, workflows
 from factory.engine import CheckResult, Run, StepResult
 from tests.conftest import (ARCHITECT, BREAKS, BUILD, DOCUMENT, SOUND, WRITE_TESTS, aligned_round, commit_files,
                             sprint_settings)
-from tests.test_dialogue import RETRO
+from tests.drivers.dialogue import RETRO
 from tests.test_survivors import STRENGTHENED
 
 FEATURE = "a-run-ends-saying-what-it-left.feature"

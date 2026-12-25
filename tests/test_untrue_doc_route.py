@@ -7,12 +7,9 @@ from pytest_bdd import given, scenario, then, when
 from factory import workflows
 from factory.engine import End, Rework
 from tests.conftest import DOCUMENT, REVIEW, names, script
+from tests.drivers.docs import CLAIM, MENDED, UNTRUE
 
 FEATURE = "keeping-the-docs-true.feature"
-CLAIM = "CHANGELOG.md says `factory frobnicate` exists; the change removed it"
-UNTRUE = {"envelope": {"verdict": "untrue_doc", "reasons": [CLAIM], "ideals_broken": []}}
-MENDED = {"envelope": {"summary": "CHANGELOG.md no longer names factory frobnicate", "files_changed": ["CHANGELOG.md"]},
-          "files": {"CHANGELOG.md": "- Added a greeting; factory frobnicate is gone.\n"}}
 
 
 def step(workflow, name):

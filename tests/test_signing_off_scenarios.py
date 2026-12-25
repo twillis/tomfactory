@@ -2,16 +2,13 @@
 import datetime
 import json
 
-import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from factory import cli, operations, records
-from factory.operations import Refused
-from factory.store import open_store
-from factory.workspace import Workspace
-from tests.conftest import aligned_round, blob_of, commit_files, git, script
-from tests.test_dialogue import not_driven, start
-from tests.test_sign_offs import CHANGED, F, GREET, RECORD, codebase, signed, written
+from tests.drivers.runs import (agree, aligned_round, approve, blob_of, checkout_head, command, commit_files,
+                                current_decision, git, hand_to_no_driver, refusal, request, run_standing,
+                                runs_recorded, script, start)
+from tests.drivers.sign_offs import (CHANGED, F, GREET, RECORD, codebase, fingerprint, markdown, sign_off, signed,
+                                     written)
 
 FEATURE = "signing-off-scenarios.feature"
 scenarios(FEATURE)
@@ -24,8 +21,9 @@ def _two_scenarios(ctx, tmp_path):
 
 @when("the orchestrator asks the factory for the feature as Markdown")
 def _asks(ctx, capsys):
-    assert cli.main(["scenarios", F, "--target", str(ctx["target"])]) == 0
-    ctx["shown"] = capsys.readouterr().out.splitlines()
+    code, out = command(["scenarios", F, "--target", str(ctx["target"])], capsys)
+    assert code == 0
+    ctx["shown"] = out.splitlines()
 
 
 @then("each scenario is a numbered bold title with its Given, When and Then lines as bullets")
@@ -44,15 +42,14 @@ def _examples(ctx):
 
 @given("a feature shown to the operator as Markdown")
 def _shown(ctx, tmp_path):
-    from factory import feature_markdown
     ctx["target"] = written(codebase(tmp_path), {F: GREET})        # written, not yet committed
-    ctx["fingerprint"] = operations.scenarios(F, ctx["target"])["fingerprint"]
-    ctx["markdown"] = feature_markdown.markdown(GREET)
+    ctx["fingerprint"] = fingerprint(F, ctx["target"])
+    ctx["markdown"] = markdown(GREET)
 
 
 @when("the orchestrator records the operator's sign-off, in the operator's words")
 def _records(ctx):
-    ctx["signed"] = operations.sign_off(F, ctx["target"], "Yes, build it", ctx["fingerprint"])
+    ctx["signed"] = sign_off(F, ctx["target"], "Yes, build it", ctx["fingerprint"])
 
 
 @then("the codebase holds a record of the feature's exact text, the Markdown shown, the operator's words and when")
@@ -84,34 +81,34 @@ def _a_run(ctx, home, fake_notify, tmp_path, monkeypatch, moment):     # home fi
                       **({"cycle": "sprint"} if moment == "approved" else {}))
     if moment == "approved":            # a dialogue's plan agreed, then main moves before approval
         run, _ = start(target, aligned_round())
-        operations.agree(run.id)
-        ctx["run"], ctx["checkout"] = run, Workspace.of(run).head()
+        agree(run.id)
+        ctx["run"], ctx["checkout"] = run, checkout_head(home, run.id)
     else:
-        monkeypatch.setattr(operations, "launch", not_driven)
+        hand_to_no_driver(monkeypatch)
     commit_files(target, {F: CHANGED if changed else GREET})
-    with pytest.raises(Refused) as refused:     # the refusal itself, not only that the run still waits (run 290)
-        operations.approve(ctx["run"].id) if moment == "approved" else operations.request("Add a greeting", target)
-    ctx["refused"], ctx["moment"] = str(refused.value), moment
+    # the refusal itself, not only that the run still waits (run 290)
+    ctx["refused"] = refusal(lambda: approve(ctx["run"].id) if moment == "approved"
+                             else request("Add a greeting", target))
+    ctx["moment"] = moment
 
 
 @then("it is refused, naming the feature and why")
 def _refused(ctx, home):
     assert f"{F}: {ctx['state'].removeprefix('that was ')}" in ctx["refused"], ctx["refused"]
-    store = open_store(home)
     if ctx["moment"] == "requested":
-        assert store.query("runs") == []                # a refused request records nothing
+        assert runs_recorded(home) == 0                 # a refused request records nothing
         return
-    run = store.get("runs", ctx["run"].id)              # still waiting, undecided, on its base and checkout
-    assert (run.state, run.base_commit) == ("awaiting_approval", ctx["run"].base_commit)
-    assert records.current_plan(store, run.id).decision == "agreed"
-    assert Workspace.of(run).head() == ctx["checkout"]
+    run_id = ctx["run"].id                              # still waiting, undecided, on its base and checkout
+    assert run_standing(home, run_id) == ("awaiting_approval", ctx["run"].base_commit)
+    assert current_decision(home, run_id) == "agreed"
+    assert checkout_head(home, run_id) == ctx["checkout"]
 
 
 @given("a codebase whose every feature is signed off as it stands")
 def _all_signed(ctx, tmp_path):
     target = ctx["target"] = written(codebase(tmp_path), {F: GREET, "features/part.feature": CHANGED})
     for name in (F, "features/part.feature"):
-        operations.sign_off(name, target, "Yes", operations.scenarios(name, target)["fingerprint"])
+        sign_off(name, target, "Yes", fingerprint(name, target))
 
 
 @when("a run is requested and approved")

@@ -8,18 +8,14 @@ import pytest
 
 from factory import checks, config, operations, workflows, engine
 from factory.store import open_store
-from tests.conftest import aligned_round, commit_files, drive_with, planner_says, speaks, sprint_settings
+from tests.conftest import aligned_round, commit_files, drive_with, planner_says, speaks
+from tests.drivers.dialogue import sprint     # noqa: F401 (sprint is a fixture)
 from tests.fake_agent import FakeAgent
 
 SPEAKERS = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialogue_check"]
 WHO = "Who is greeted first? a) you  b) a visitor"
 HOW_LOUD = "Should it shout? a) yes  b) no"
 WHY_WHO = "requirements/rulings.md has no ruling on who is greeted; the run order is silent on it"
-
-
-@pytest.fixture
-def sprint(target):
-    return commit_files(target, sprint_settings())
 
 
 def start(target, entries, request="Add a greeting"):

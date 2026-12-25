@@ -11,11 +11,9 @@ from factory.operations import Refused
 from factory.store import open_store
 from factory.engine import Ask, StepResult, next_step
 from tests.conftest import BREAKS, ARCHITECT, BUILD, DOCUMENT, drive_with, in_process, PLAN, REVIEW, WRITE_TESTS
+from tests.drivers.runs import LEAD_KNOWS, LEAD_UNSURE, QUESTION
 from tests.fake_agent import FakeAgent
 
-QUESTION = {"envelope": {"question": "Should the greeting end with an exclamation mark?"}}
-LEAD_KNOWS = {"envelope": {"answer": "No. The plan says to return exactly 'hello'.", "confident": "yes"}}
-LEAD_UNSURE = {"envelope": {"answer": "The documents do not say.", "confident": "no"}}
 AFTER_BUILD = [BREAKS, ARCHITECT, DOCUMENT, REVIEW]
 
 

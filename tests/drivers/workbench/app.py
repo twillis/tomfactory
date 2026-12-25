@@ -52,6 +52,12 @@ class FakeFactory:  # the factory's status, show, codebases and costs commands: 
         return [run for run in runs if run["id"] in kept]
 
 
+def step_details(record, run_id):
+    """The workbench reading a run's steps from `factory show --json` output (`record`)."""
+    from workbench.factory import Factory
+    return Factory(Path("."), run_command=lambda args: record).step_details(run_id)
+
+
 @pytest.fixture
 def factory(codebase):
     return FakeFactory([{"id": 7, "target": str(codebase.path), "branch": codebase.branch, "title": "greet",

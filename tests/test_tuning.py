@@ -15,15 +15,12 @@ from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import (BUILD, CODE, DOCUMENT, REVIEW, TEST, WRITE_TESTS, aligned_round, commit_files,
                             drive_with, git, merges, planner_says, script, speaks, sprint_settings)
+from tests.drivers.dialogue import BUILD_TO_THE_END, sprint     # noqa: F401 (sprint is a fixture)
+from tests.drivers.runs import start
 from tests.fake_agent import FakeAgent
-from tests.test_dialogue import BUILD_TO_THE_END, HOW_LOUD, SPEAKERS, WHO, filled, names, prompts_of, start
+from tests.test_dialogue import HOW_LOUD, SPEAKERS, WHO, filled, names, prompts_of
 
 SAME = "Who should be greeted first? a) the operator  b) a guest"
-
-
-@pytest.fixture
-def sprint(target):
-    return commit_files(target, sprint_settings())
 
 
 def ids_in(prompt) -> list[str]:

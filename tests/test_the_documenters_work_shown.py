@@ -1,16 +1,12 @@
 """Glue of features/the-documenters-work-shown.feature (2026-12-24). Markers here and in
 tests/scenario_requirements.py's SCENARIOS."""
-import pathlib
-
 import pytest
 from pytest_bdd import given, scenario, then, when
 
-from factory import cli, config, operations
-from tests.conftest import REVIEW, script, to_the_end
-from tests.fake_agent import FakeAgent
-from tests.test_questions import LEAD_UNSURE, QUESTION
-from tests.test_untrue_doc_route import MENDED, UNTRUE
-from workbench.factory import Factory
+from tests.drivers.docs import MENDED, UNTRUE
+from tests.drivers.runs import (LEAD_UNSURE, QUESTION, REVIEW, FakeAgent, command, default_settings, script,
+                                steps_shown, to_the_end)
+from tests.drivers.workbench.app import step_details
 
 FEATURE = "the-documenters-work-shown.feature"
 ACCOUNT = "The manual's outcome list now names the findings a run left."
@@ -43,7 +39,7 @@ def _history_left_out(ctx):
     for prompt in ctx["prompts"]:
         assert "### Searching" in prompt, prompt[:40]
         searching = prompt.split("### Searching", 1)[1].split("\n#", 1)[0]    # up to the next heading
-        for named in ("docs/runs/", "docs/retros/", config.TargetConfig().backlog_done_file,
+        for named in ("docs/runs/", "docs/retros/", default_settings().backlog_done_file,
                       "read only the top of the changelog"):
             assert named in searching, (prompt[:40], named)
 
@@ -52,18 +48,17 @@ def _history_left_out(ctx):
 def _documented(ctx, home, target, fake_notify):
     ctx["run"], _ = to_the_end(target, FakeAgent(script(document=DOCUMENTED, review=[QUESTION, LEAD_UNSURE])))
     assert ctx["run"].state == "awaiting_approval"      # the review, the next step, asked: the run goes on
-    ctx["step"] = next(step for step in operations.show(ctx["run"].id).steps if step.name == "document")
+    ctx["step"] = next(step for step in steps_shown(ctx["run"].id) if step.name == "document")
 
 
 @when("the operator looks at that step, while the run is still going")
 def _looks(ctx, capsys):
     run_id, step_id = str(ctx["run"].id), str(ctx["step"].id)
-    capsys.readouterr()
-    assert cli.main(["show", run_id, "--step", step_id]) == 0
-    ctx["shown"] = capsys.readouterr().out
-    assert cli.main(["show", run_id, "--json", "--read-only"]) == 0
-    record = capsys.readouterr().out
-    details = Factory(pathlib.Path("."), run_command=lambda args: record).step_details(ctx["run"].id)
+    code, ctx["shown"] = command(["show", run_id, "--step", step_id], capsys)
+    assert code == 0
+    code, record = command(["show", run_id, "--json", "--read-only"], capsys)
+    assert code == 0
+    details = step_details(record, ctx["run"].id)
     ctx["workbench"] = next(detail for detail in details if detail.step.id == ctx["step"].id)
 
 

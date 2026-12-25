@@ -3,10 +3,8 @@ tests/scenario_requirements.py's SCENARIOS."""
 import pytest
 from pytest_bdd import given, scenario, then, when
 
-from factory import operations
-from factory.store import open_store
-from tests.conftest import planner_says, speaks
-from tests.test_dialogue import sprint, start     # noqa: F401 (sprint is a fixture)
+from tests.drivers.dialogue import sprint     # noqa: F401 (a fixture)
+from tests.drivers.runs import plan_decisions, planner_says, questions_asked, speaks, start, waiting_for
 
 
 @pytest.mark.fr("FR-066")
@@ -23,15 +21,14 @@ def _no_behaviour_changed(ctx):
 @when("planning starts")
 def _planning(ctx, home, sprint, fake_notify):
     ctx["run"], _ = start(sprint, ctx["said"], request="Rename greet to welcome; it changes no behaviour")
-    ctx["store"] = open_store(home)
 
 
 @then("before any plan the operator is asked whether it should be a tidy of the code or of the tests")
-def _asked(ctx):
+def _asked(ctx, home):
     run_id = ctx["run"].id
-    assert ctx["store"].query("plans", {"run_id": run_id}) == []        # the planner said aligned: no plan yet
-    asked = operations.questions(run_id).questions
+    assert plan_decisions(home, run_id) == []  # the planner said aligned: no plan yet
+    asked = questions_asked(run_id)
     assert [(q.step, q.asked_by) for q in asked] == [("run_kind", "factory")], asked
     for offered in ("a)", "b)", "c)", "tidy of the code", "tidy of the tests"):
         assert offered in asked[0].question, offered
-    assert operations.waiting(run_id)["for"] == "answers"
+    assert waiting_for(run_id) == "answers"

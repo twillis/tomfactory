@@ -12,30 +12,17 @@ import pytest
 from factory import cli, config, dialogue, driver, operations, records, run_record, workflows, engine
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import (BREAKS, ARCHITECT, SOUND, merged, BUILD, CODE, DOCUMENT, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round,
-                            commit_files, drive_with, git, in_process, merges, planner_says, section, speaks,
-                            sprint_settings, to_the_end)
+from tests.conftest import (SOUND, merged, CODE, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round, commit_files, git,
+                            in_process, merges, planner_says, section, speaks, sprint_settings, to_the_end)
+from tests.drivers.dialogue import BUILD_TO_THE_END, sprint     # noqa: F401 (sprint is a fixture)
+from tests.drivers.runs import not_driven, start
 from tests.fake_agent import FakeAgent
 
 SPEAKERS = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialogue_check"]
-CONVERGE = {"envelope": {"verdict": "accept", "unbuilt": [], "details": [], "requirement_changes": [],
-                         "reasons": ["it matches the plan"], "ideals_broken": []}}
-RETRO = {"envelope": {"summary": "fine", "worked": [], "did_not": [], "refinement": [], "opportunities": [], "threats": []}}
-BUILD_TO_THE_END = [WRITE_TESTS, BUILD, BREAKS, ARCHITECT, DOCUMENT, CONVERGE, RETRO]
 
 WHO = "Who is greeted first? a) you  b) a visitor"
 HOW_LOUD = "Should it shout? a) yes  b) no"
 MEASURE = "What does `python --version` print in the test environment?"
-
-
-@pytest.fixture
-def sprint(target):
-    return commit_files(target, sprint_settings())
-
-
-def start(target, entries, request="Add a greeting", **kw):
-    fake = drive_with(FakeAgent(entries))
-    return operations.request(request, target, **kw), fake
 
 
 def names(home, run):
@@ -289,11 +276,6 @@ def start_again(home, target, entries):
 
 
 # ---- FR-173: an answer after `--`, and one waiting question's answer from a file as plain text ----
-
-def not_driven(store, run, state, step):
-    """A launcher that hands the run to no driver: it only records where the run carries on from."""
-    records.set_state(store, run.id, state, current_step=step)
-
 
 def one_question_waits(target):
     run, _ = start(commit_files(target, sprint_settings()),

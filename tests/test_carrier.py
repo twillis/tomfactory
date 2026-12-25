@@ -14,9 +14,11 @@ from factory.agent import AgentResult
 from factory.store import open_store
 from tests.conftest import (BUILD, PLAN, WRONG, aligned_round, commit_files, drive_with, names, script,
                             sprint_settings, to_the_end)
+from tests.drivers.dialogue import BUILD_TO_THE_END
+from tests.drivers.runs import LEAD_KNOWS, QUESTION
 from tests.fake_agent import FakeAgent
-from tests.test_dialogue import BUILD_TO_THE_END, STILL
-from tests.test_questions import LEAD_KNOWS, MEASURE, QUESTION
+from tests.test_dialogue import STILL
+from tests.test_questions import MEASURE
 
 CHECKPOINT_FILES = ("checkpoints.db", "checkpoints.db-wal", "checkpoints.db-shm")
 UNREADABLE = {"another version's format": "update checkpoints set type = 'from-a-newer-langgraph'",

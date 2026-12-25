@@ -11,10 +11,10 @@ from factory.operations import Refused
 from factory.store import open_store
 from tests.conftest import (drive_with, git, merged, PLAN, commit_files, planner_says, script, speaks, sprint_settings,
                             tree)
+from tests.drivers.dialogue import NOTES, TAKEN, noted
+from tests.drivers.runs import LEAD_UNSURE, QUESTION, start
 from tests.fake_agent import FakeAgent
-from tests.test_dialogue import HOW_LOUD, WHO, filled, one_question_waits, over_budget, start
-from tests.test_taking_a_plan_note import NOTES, TAKEN, noted
-from tests.test_questions import LEAD_UNSURE, QUESTION
+from tests.test_dialogue import HOW_LOUD, WHO, filled, one_question_waits, over_budget
 
 
 def planned(target, fake_notify, script=None, **kw):
