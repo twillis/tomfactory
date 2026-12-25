@@ -246,6 +246,10 @@ class Workspace:
         """Every file the run has committed, changed or newly added since its base, untracked files included."""
         return self.touched_since(self.base_commit)
 
+    def at_base(self, name) -> str | None:
+        """A file's text as committed at the run's base, or None where it was not there."""
+        return committed(self.path, self.base_commit, name)
+
     def remove(self) -> None:
         """Delete the checkout. The branch goes too, but only if it holds no work."""
         _git(self.target, "worktree", "remove", "--force", str(self.path), ok=(0, 128))

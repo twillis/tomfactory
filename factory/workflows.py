@@ -34,10 +34,11 @@ STEPS: list[Step] = [
     Step("baseline", "code", on_pass="write_tests", checks=("baseline",)),
 
     Step("write_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
-         on_pass="red", checks=("tests_added", "edge_cases_stated", "no_runner_hooks", "then_steps_check"),
-         smells=("tests_within_budget", "lines_within_length"),
+         on_pass="red", checks=("tests_added", "edge_cases_stated", "no_runner_hooks", "then_steps_check",
+                                "glue_through_drivers"),
+         smells=("tests_within_budget", "lines_within_length", "glue_past_drivers"),
          on_fail=Rework("write_tests"),
-         inputs=("request", "plan", "what_it_uses", "test_paths", "limits", "failure", "scenario"),
+         inputs=("request", "plan", "what_it_uses", "test_paths", "limits", "failure", "scenario", "glue_layers"),
          envelope={"summary": "text", "test_files": "list", "edge_cases": "list"}),
 
     Step("red", "code", on_pass="build", checks=("tests_fail_first", "scenarios_bound"),
@@ -58,10 +59,11 @@ STEPS: list[Step] = [
     # Not on the usual path: reached only from the build. It goes on to `test`, not `red`: the build is there,
     # so a mended test is expected to pass.
     Step("mend_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
-         on_pass="test", checks=("no_runner_hooks", "then_steps_check"),
-         smells=("tests_within_budget", "lines_within_length"),
+         on_pass="test", checks=("no_runner_hooks", "then_steps_check", "glue_through_drivers"),
+         smells=("tests_within_budget", "lines_within_length", "glue_past_drivers"),
          on_fail=Rework("mend_tests"),
-         inputs=("request", "plan", "test_paths", "limits", "failure", "defective_tests", "failing_tests"),
+         inputs=("request", "plan", "test_paths", "limits", "failure", "defective_tests", "failing_tests",
+                 "glue_layers"),
          envelope={"summary": "text", "mended": "list"}),
 
     # A run binding the operator's scenarios builds them one at a time (FR-205): a passing `test` goes back to
@@ -92,10 +94,10 @@ STEPS: list[Step] = [
     # Not on the usual path: reached only from a test that survived its break, or, in converge, from a Then step
     # whose glue asserts less than its sentence (FR-175). Once a run; it goes on to `test`, then the breaks again.
     Step("strengthen_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
-         on_pass="test", checks=("no_runner_hooks", "then_steps_check"),
-         smells=("tests_within_budget", "lines_within_length"),
+         on_pass="test", checks=("no_runner_hooks", "then_steps_check", "glue_through_drivers"),
+         smells=("tests_within_budget", "lines_within_length", "glue_past_drivers"),
          on_fail=Rework("strengthen_tests"),
-         inputs=("request", "plan", "test_paths", "limits", "failure"),
+         inputs=("request", "plan", "test_paths", "limits", "failure", "glue_layers"),
          envelope={"summary": "text", "strengthened": "list"}),
 
     # Advice, not a gate: what the architect finds goes to a backlog, and the run carries on. It judges the functions
@@ -279,8 +281,10 @@ def _tidy(step: Step, planning=(_plain["plan"],)) -> list[Step]:
 
 
 _tidy_tests = Step("tidy_tests", "agent", persona="test_writer", capabilities="read+edit", may_change="tests",
-                   on_pass="test", smells=("lines_within_length",),
-                   inputs=("request", "plan", "test_paths", "limits", "failure"),
+                   on_pass="test", checks=("glue_through_drivers",),
+                   smells=("lines_within_length", "glue_past_drivers"),
+                   on_fail=Rework("tidy_tests"),     # refused glue goes back to the tidy, not the operator (FR-206)
+                   inputs=("request", "plan", "test_paths", "limits", "failure", "glue_layers"),
                    envelope={"summary": "text", "removed": "list", "kept": "list"})
 _tidy_code = Step("tidy_code", "agent", persona="code_writer", capabilities="read+edit", may_change="not_tests",
                   on_pass="test", smells=("lines_within_length", "readable", "shapes"),

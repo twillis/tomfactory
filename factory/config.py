@@ -19,6 +19,7 @@ ORCHESTRATOR_DIR = PACKAGE_DIR.parent / "orchestrator"
 
 DEFAULT_GITIGNORE = "__pycache__/\n.pytest_cache/\n*.pyc\n.venv/\n"
 PATHS = "{paths}"          # in a red command, where the run's test files go (FR-152)
+GLUE_WARN, GLUE_REFUSE = "warn", "refuse"     # glue_check's two values (FR-206)
 
 
 def under(name, paths) -> bool:
@@ -95,6 +96,12 @@ class TargetConfig:
                                               " this much; 0 for never")
     climbs_to: str = _setting("standard", "the highest grade a retried step climbs to (FR-109)")
     effort_climbs_to: str = _setting("high", "the highest effort a retried step climbs to (FR-158)")
+    step_vocabulary: tuple = _setting((), "its shared scenario steps: committed files or folders under test_paths"
+                                      " (FR-206)")
+    drivers: tuple = _setting((), "its code that reaches the system for its scenarios: committed files or folders"
+                              " under test_paths (FR-206)")
+    glue_check: str = _setting("warn", "scenario glue using its own code past the two above: warn records it,"
+                               " refuse sends it back; unchecked where neither is named (FR-206)")
     # [steps.<name>] tables: per-step overrides (FR-112). Not written into a new codebase's file: none are needed.
     steps: dict = field(default_factory=dict, metadata={"says": "", "unlisted": True})
 
