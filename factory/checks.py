@@ -777,9 +777,10 @@ def _feature_file(ctx, uri, files) -> str:
 
 def _broken_earlier(ctx) -> list[str]:
     """Each scenario built before this one that the scenario report shows not passing or does not show at all
-    (FR-205)."""
-    ran = _scenarios_run(ctx) or {}
-    return [name for name in ctx.built if not ran.get(name)]
+    (FR-205); none where the report cannot be read, which `scenarios_pass` says, so a missing report is not blamed
+    on the build."""
+    ran = _scenarios_run(ctx)
+    return [name for name in ctx.built if not ran.get(name)] if ran is not None else []
 
 
 def _scenarios_before(ctx) -> list[str]:
@@ -833,10 +834,11 @@ def _judged_red(none, code) -> tuple[bool, str]:
 def _run_alone(ctx, judge) -> CheckResult | None:
     """The run's own test files, run alone with the codebase's red command (FR-152): what they did, where it settles
     red (a test among them failing, as the test report names, or a timeout); else None, for the whole suite."""
-    paths = run_test_files(ctx.checkout, ctx.target_config)
-    if not paths:
+    argv = _focused_argv(ctx)
+    if argv is None:
         return None
-    alone = _tests_judged(ctx, judge, config.red_argv(ctx.target_config, paths))
+    paths = run_test_files(ctx.checkout, ctx.target_config)
+    alone = _tests_judged(ctx, judge, argv)
     if alone.timed_out:
         return alone
     if alone.passed and (alone.failing or {}).get("count"):
@@ -848,6 +850,14 @@ def _run_alone(ctx, judge) -> CheckResult | None:
                 "it as a guard on existing behaviour, list it in already_true with why"))
         return replace(alone, note="the run's test files, run alone, fail: " + ", ".join(paths))
     return None
+
+
+def _focused_argv(ctx) -> list[str] | None:
+    """The focused tests (FR-152, FR-205): the codebase's red command over the run's own test files; None where it
+    names no red command or the run has no test files of its own."""
+    settings = ctx.target_config
+    paths = run_test_files(ctx.checkout, settings) if settings.red_command else []
+    return config.red_argv(settings, paths) if paths else None
 
 
 def _cases(ctx) -> list[tuple[str, bool]] | None:
@@ -1021,17 +1031,17 @@ def tests_pass(ctx) -> CheckResult:
     for each scenario for quickness and the whole suite at review time"); the whole suite runs after the last, and on
     a codebase with no red_command. A pass keeps the tests it named, for red to read (FR-176); a failure names each
     scenario built before this one that the scenario report shows not passing or does not show at all."""
-    settings = ctx.target_config
-    focused = run_test_files(ctx.checkout, settings) if ctx.later and settings.red_command else []
-    argv = config.red_argv(settings, focused) if focused else None
-    judged = _tests_judged(ctx, lambda code: (code == 0, "" if code == 0 else "the tests fail"), argv)
-    if judged.passed:
-        return _keeping_known(ctx, judged)
-    broken = _broken_earlier(ctx)
-    if broken:
-        return replace(judged, note=judged.note + "; this build broke scenarios built before it: "
-                       + "; ".join(broken[:FAILING_KEPT]))
-    return judged
+    def judge(code):
+        if code == 0:
+            return True, ""
+        broken = _broken_earlier(ctx)
+        return False, "the tests fail" + ("; this build broke scenarios built before it: "
+                                          + "; ".join(broken[:FAILING_KEPT]) if broken else "")
+    argv = _focused_argv(ctx) if ctx.later else None
+    judged = _tests_judged(ctx, judge, argv)
+    if argv:        # part of the suite: its coverage is not the run's (FR-110)
+        judged = replace(judged, measured=None)
+    return _keeping_known(ctx, judged) if judged.passed else judged
 
 
 # ---- breaks: would each new test fail if what it claims were broken? (FR-185) ----
