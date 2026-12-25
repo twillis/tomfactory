@@ -16,6 +16,10 @@ test must still pass when you finish; the factory runs them.
 
 {{test_paths}}
 
+## The step vocabulary and drivers
+
+{{glue_layers}}
+
 ## If the tests failed after your last attempt
 
 {{failure}}

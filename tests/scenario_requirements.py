@@ -148,6 +148,12 @@ SCENARIOS = {
     "A scenario's build that breaks an earlier scenario is sent back": ("FR-205",),
     "The run's record shows each scenario's steps": ("FR-205", "FR-080"),
     "A run with no scenarios to build is built as before": ("FR-205",),
+    # steps-and-drivers.feature
+    "Glue that reaches past the drivers is refused": ("FR-206",),
+    "Glue that speaks only through the drivers is accepted": ("FR-206",),
+    "A codebase still moving over is only warned": ("FR-206",),
+    "The test writer is shown the vocabulary to reuse": ("FR-206",),
+    "A codebase that keeps no drivers is not checked": ("FR-206",),
 }
 
 
