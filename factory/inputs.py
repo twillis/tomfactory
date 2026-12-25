@@ -151,17 +151,15 @@ def _glue_layers(src):
     """The codebase's step vocabulary and drivers, for the test writer to reuse before writing new ones, and what
     befalls glue that reaches past them (FR-206). It reads only the settings and the checkout."""
     settings = src.settings
-    if not settings.step_vocabulary and not settings.drivers:
+    if not glue.layers(settings):
         return "This codebase keeps no step vocabulary or drivers, so its scenario glue is not held to them."
-    if settings.glue_check == config.GLUE_WARN:
+    if settings.glue_mode == config.GLUE_WARN:
         befalls = "is recorded for the operator while this codebase moves its glue over"
     else:
         befalls = "is sent back at this step"
-    vocabulary = ", ".join(settings.step_vocabulary) or "none named"
-    drivers = ", ".join(settings.drivers) or "none named"
     sentences = glue.step_sentences(src.checkout.path, settings)
     offered = glue.driver_names(src.checkout.path, settings)
-    return (f"This codebase's scenarios speak through its step vocabulary ({vocabulary}) and drivers ({drivers})."
+    return (f"This codebase's scenarios speak through its {glue.layers_named(settings)}."
             " Reuse a step sentence below before writing a new one. A new step goes in the vocabulary, and code that"
             " reaches the system goes in a driver, never in the glue. Scenario glue that imports the codebase's own"
             f" code past them {befalls}.\n\n"

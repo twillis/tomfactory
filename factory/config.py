@@ -106,6 +106,11 @@ class TargetConfig:
     steps: dict = field(default_factory=dict, metadata={"says": "", "unlisted": True})
 
     @property
+    def glue_mode(self) -> str:
+        """How glue reaching past the vocabulary and drivers is met: warn, else refuse (fail-safe, FR-206)."""
+        return GLUE_WARN if self.glue_check == GLUE_WARN else GLUE_REFUSE
+
+    @property
     def readability_measured(self) -> bool:
         """Is cognitive complexity measured here: a command to run, and the report it writes (FR-148)?"""
         return bool(self.readability_command and self.readability_report)
