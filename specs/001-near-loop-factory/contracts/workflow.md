@@ -134,7 +134,7 @@ A check is a named function in `factory/checks.py`, registered by name, with the
 | `tests_added` | the step changed at least one file under the target's `test_paths` |
 | `tests_within_budget` | the lines the step added under the test paths are no more than the target's `test_budget_lines`; 0 means no limit (FR-065) |
 | `edge_cases_stated` | the envelope's `edge_cases` list has at least one entry (FR-045) |
-| `tests_fail_first` | the test command exits non-zero **and** not with `no_tests_exit_code` (FR-007). "No tests found" is not a failing test. Where the target names a `red_command`, it is run first on the run's own test files, and settles the check when it exits so **and** its test report names a failing test; anything else but a timeout is settled by the whole suite (FR-152). |
+| `tests_fail_first` | the test command exits non-zero **and** not with `no_tests_exit_code` (FR-007). "No tests found" is not a failing test. Where the target names a `red_command`, it is run first on the run's own test files, and settles the check when it exits so **and** its test report names a failing test, or when it exits passing and the report names a new test that held, each then judged against `already_true` (FR-176); anything else but a timeout is settled by the whole suite (FR-152). |
 | `tests_pass` | the test command exits 0 (FR-008) |
 | `verdict` | given to every judging step (one with `routes`): the verdict is `accept`, and the reply does not name broken ideals while accepting (SC-009). A failed verdict leads where the step's route for it says; a reply that contradicts itself leads to `on_fail`. |
 
