@@ -11,8 +11,8 @@
   - **Moving to refuse:** every codebase starts at `warn`. Move its glue over in tests-tidy runs, then set `glue_check = "refuse"` in its `.factory.toml`. Shared fixtures imported from `conftest.py` count as own code, so name their file as a driver.
   - **Not yet covered:** the vocabulary and drivers are not judged themselves; glue placed inside the vocabulary or drivers is not judged; only Python glue; only code under the root, `src/` and the test paths; dynamic imports are not read.
   - To see it: `pytest tests/test_steps_and_drivers.py tests/test_glue.py tests/test_overrides.py`.
-  - Measured by the run's tests, after the build (test, attempt 9): `1729 passed, 67 skipped, 5 deselected, 2 warnings in 486.40s (0:08:06)`. Coverage is not measured on this codebase.
-  - This run adds 409 lines of tests, over the codebase's budget of 300, and removes or rewrites 2; no test file is deleted. The build's first attempt recorded a smell: `specs/001-near-loop-factory/spec.md:440` (FR-206) is 1049 characters, over the codebase's line length of 120.
+  - Measured by the run's tests, after the build (test, attempt 10): `1729 passed, 67 skipped, 5 deselected, 2 warnings in 487.04s (0:08:07)`. Coverage is not measured on this codebase.
+  - This run adds 413 lines of tests, over the codebase's budget of 300, and removes or rewrites 2; no test file is deleted. The build's first attempt recorded a smell: `specs/001-near-loop-factory/spec.md:440` (FR-206) is 1049 characters, over the codebase's line length of 120.
   - Left for the operator: this codebase's own `.factory.toml` names no vocabulary or drivers, so it stays unchecked until its tests-tidy runs.
 
 - **A run built one scenario at a time: each of the operator's scenarios is tested, built and committed before the next (FR-205, FR-109).** The change record is `specs/001-near-loop-factory/changes/2026-12-25-building-one-scenario-at-a-time.md`.
