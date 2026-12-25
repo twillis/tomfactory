@@ -5,6 +5,7 @@ bottom the same way: find the run, check its state, do the work through the stor
 Every operation returns plain data — rows as mappings; turning that into text is the command line's job.
 When an operation cannot go ahead it raises `Refused` with a reason the operator can read.
 """
+import datetime
 import os
 import pathlib
 import re
@@ -14,8 +15,8 @@ import sys
 from collections import Counter
 from dataclasses import dataclass, field, replace
 
-from factory import (agent, config, dialogue, driver, known_good, own_files, proc, records, run_record,
-                     sandbox, speckit, workflows, engine, workspace)
+from factory import (agent, config, dialogue, driver, feature_markdown, known_good, own_files, proc, records,
+                     run_record, sandbox, sign_offs, speckit, workflows, engine, workspace)
 from factory.store import not_null, open_store
 from factory.workspace import Workspace
 
@@ -216,7 +217,8 @@ REF = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")     # what a run's ref may be (FR-1
 
 def request(text, target, attempts=3, run_kind="change", ref=None) -> dict:
     """Hand the factory a request. A plan is written in the background; then the run waits. `ref` names the run
-    (FR-160): its branch, its record and its retro; a card's id, say. Without one, the request's first line names it."""
+    (FR-160): its branch, its record and its retro; a card's id, say. Without one, the request's first line names it.
+    Refused, recording nothing, while a feature of the codebase is not signed off as it stands (FR-204)."""
     store = _open()
     _catch_up(store)
     if not text.strip():
@@ -237,6 +239,7 @@ def request(text, target, attempts=3, run_kind="change", ref=None) -> dict:
     if run_kind == workflows.SPIKE:
         _can_spike(settings)
     resolved_workflow(target, base, run_kind)          # a project's overrides are checked before anything is paid for
+    _signed_off(target, base, settings.hand_built)
 
     waits = held_by(store) or records.queued(store)     # one run at a time; the rest wait their turn (FR-033, FR-161)
     run = records.new_run(store, text.strip(), target, base, ideals=config.ideals_for(target, base),
@@ -298,15 +301,17 @@ def place_in_queue(run_id) -> tuple[int, str]:
 def start_next(store) -> dict | None:
     """Start the first queued request, if nothing holds the line (FR-161). Called at the start of every operation and
     when a driver finishes, so the next starts by itself once the one before is merged or ended. A queued request
-    that can no longer start (its codebase's settings changed, say) ends needing the operator, and holds the line."""
+    that can no longer start (its codebase's settings changed, say, or a feature there is not signed off as it stands,
+    FR-204) ends needing the operator, and holds the line."""
     waiting = records.queued(store)
     if not waiting or held_by(store):
         return None
     run = waiting[0]
     try:
         base = workspace.head_of(run.target)
-        config.read_target_config(run.target, base)
+        settings = config.read_target_config(run.target, base)
         resolved_workflow(run.target, base, run.run_kind)
+        _signed_off(run.target, base, settings.hand_built, then="; abandon it and request again")
     except (workspace.WorkspaceError, config.ConfigError, Refused) as problem:
         driver.end_run(store, run.id, "needs-me", f"the queued request could not start: {problem}")
         return None
@@ -357,7 +362,8 @@ def _carry_on(store, run, decision, moved=False) -> dict:
 
 def approve(run_id=None) -> dict:
     """Approve what is waiting. The run carries on to its next wait, or to its end, unattended. A dialogue's plan is
-    approved only once agreed; approved after the codebase moved, it is re-checked against it first (FR-122, FR-125)."""
+    approved only once agreed; approved after the codebase moved, it is re-checked against it first (FR-122, FR-125),
+    and refused, the run still waiting, while a feature at the new head is not signed off as it stands (FR-204)."""
     store = _open()
     _catch_up(store)
     run = _run_awaiting_decision(store, run_id)
@@ -386,7 +392,8 @@ def _built(run) -> set[str]:
 def _restart_if_moved(store, run, needed) -> bool:
     """Where the codebase has moved since the dialogue read it, start the run's checkout again from its head, so the
     plan is re-checked against it and built on it (FR-125). Refused if anything was built, or the new head's
-    settings would give a run of this kind a workflow without every step `needed`."""
+    settings would give a run of this kind a workflow without every step `needed`, or a feature there is not signed
+    off as it stands (FR-204); refused, the checkout and the base stay as they were."""
     head = workspace.head_of(run.target)
     if head == run.base_commit:
         return False
@@ -398,6 +405,7 @@ def _restart_if_moved(store, run, needed) -> bool:
                       " from its head" + (f": {', '.join(sorted(built))} were built" if built else
                                           ": its settings there give this kind of run another workflow")
                       + "; abandon it and request again")
+    _signed_off(run.target, head, config.read_target_config(run.target, head).hand_built)
     checkout.move_to(head)
     records.restart_from(store, run.id, head)
     return True
@@ -527,7 +535,8 @@ def stop(run_id=None) -> dict:
 def resume(run_id=None) -> dict:
     """Carry on a run that stopped as needs-me, from the step it stopped at. Earlier work is kept. An approved run that
     has built nothing starts again from the codebase's head if the head has moved, and its plan is re-checked first
-    (FR-125, FR-173)."""
+    (FR-125, FR-173); refused, still needs-me on its base, while a feature at that head is not signed off as it
+    stands (FR-204). A stopped agent's half-done work is discarded either way."""
     store = _open()
     _catch_up(store)
     run = _find_run(store, run_id)
@@ -983,6 +992,109 @@ def drive(run_id) -> None:
     store = open_store(config.home())
     carrier.drive(store, run_id)
     start_next(store)       # the next queued request, if this run's end lets it start (FR-161)
+
+
+# ---- the operator signs off a codebase's scenarios before they are built (FR-202 to FR-204) ----
+# The sign-off operations touch only the codebase: they open no store, call no _catch_up and start no queued run
+# (the orchestrator, Q864, 2026-12-24).
+
+SIGN_OFF_REMEDY = ("show each with factory scenarios and record the operator's answer with factory sign-off (or, for"
+                   " a feature agreed before records were kept, factory sign-off --before-records)")
+DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _signed_off(target, commit, hand_built, then="") -> None:
+    """Refused while a feature at `commit` has no sign-off matching its text there, naming each (FR-204)."""
+    left = sign_offs.unsigned(target, commit, hand_built)
+    if left:
+        raise Refused("; ".join(left) + "; " + SIGN_OFF_REMEDY + then)
+
+
+def scenarios(feature, target) -> dict:
+    """A feature file, for the operator to read: its text and its fingerprint, the object id of its exact bytes in
+    the working tree (FR-202). Data, not a medium. Touches only the codebase."""
+    target = config.target_key(target)
+    path = target / feature
+    if not feature.endswith(".feature") or not path.is_file():
+        raise Refused(f"{feature} is not a feature file in {target}")
+    return {"feature": feature, "fingerprint": _working_blob(target, feature), "text": path.read_text()}
+
+
+def as_shown(text) -> str:
+    """The Markdown a feature's text is shown to the operator as (FR-202): what `factory scenarios` prints and what a
+    sign-off records as shown, from one renderer. The command line reaches it here, as it reaches nothing but
+    operations (FR-038)."""
+    return feature_markdown.markdown(text)
+
+
+def sign_off(feature, target, words, fingerprint) -> dict:
+    """Record the operator's sign-off of a feature as it was shown (`fingerprint`, from `scenarios`), in their words,
+    with the Markdown shown and the time, beside it; both committed together, as tomfactory (FR-203). Touches only
+    the codebase."""
+    target = config.target_key(target)
+    _operators_feature(feature, target)
+    if not (target / feature).is_file():
+        raise Refused(f"{feature} is not a file in {target}")
+    if not words.strip():
+        raise Refused("give the operator's words: a sign-off records them")
+    if _working_blob(target, feature) != fingerprint:
+        raise Refused(f"{feature} changed since it was shown; show it again with factory scenarios")
+    shown = as_shown((target / feature).read_text()).splitlines()
+    signed = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    entry = {"blob": fingerprint, "signed_off": signed, "words": words, "shown": shown}
+    record = sign_offs.record_path(feature)
+    path = target / record
+    try:
+        text = sign_offs.with_entry(path.read_text() if path.exists() else None, entry)
+    except ValueError:
+        raise Refused(f"{record} cannot be read; mend it by hand, keeping its entries") from None
+    commit = workspace.commit_only(target, [feature, record], f"Signed off: {feature}", writing={record: text})
+    return {"feature": feature, "record": record, "commit": commit}
+
+
+def sign_off_earlier(feature, target, on, ruling=None) -> dict:
+    """Record, once, a feature the operator signed off on `on` (YYYY-MM-DD) before records were kept, quoting their
+    ruling if given; nothing is claimed shown (FR-203). Only the record is committed. Touches only the codebase."""
+    target = config.target_key(target)
+    _operators_feature(feature, target)
+    if not _is_date(on):
+        raise Refused(f"the day it was signed off is a date, YYYY-MM-DD; not {on!r}")
+    record = sign_offs.record_path(feature)
+    if (target / record).exists() or workspace.committed(target, "HEAD", record) is not None:
+        raise Refused(f"{feature} already has a sign-off record, {record}: earlier sign-offs are recorded once")
+    blob = workspace.blob_id(target, "HEAD", feature)
+    if blob is None or not (target / feature).is_file() or blob != _working_blob(target, feature):
+        raise Refused(f"{feature} is not committed exactly as in the working tree; commit it first")
+    entry = {"blob": blob, "signed_off": on, "before_records": True, "words": ruling, "shown": None}
+    commit = workspace.commit_only(target, [record], f"Signed off before records were kept: {feature}",
+                                   writing={record: sign_offs.with_entry(None, entry)})
+    return {"feature": feature, "record": record, "commit": commit}
+
+
+def _operators_feature(feature, target) -> None:
+    """Refused unless `feature` is one of the operator's features by the codebase's settings at its head."""
+    try:
+        hand_built = config.read_target_config(target, workspace.head_of(target)).hand_built
+    except (workspace.WorkspaceError, config.ConfigError) as problem:
+        raise Refused(str(problem)) from None
+    if not sign_offs.is_operators(feature, hand_built):
+        raise Refused(f"{feature} is not one of the operator's features: a .feature file under the codebase's"
+                      f" hand_built ({', '.join(hand_built) or 'none'})")
+
+
+def _is_date(text) -> bool:
+    """Is this a day written YYYY-MM-DD, and a real one?"""
+    try:
+        return bool(DATE.fullmatch(text)) and bool(datetime.date.fromisoformat(text))
+    except ValueError:
+        return False
+
+
+def _working_blob(target, feature) -> str:
+    try:
+        return workspace.working_blob_id(target, feature)
+    except workspace.WorkspaceError as problem:
+        raise Refused(str(problem)) from None
 
 
 # ---- the factory maintains itself (spec 007): the known-good copy and the canary ----

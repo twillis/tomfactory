@@ -301,6 +301,21 @@ A run is named by its ref, which names its branch, its record and its retro: `--
 (a short slug of lower-case letters, digits and hyphens). Without one, the request's first line names it, so a
 request that opens with a title ("Run 10a, sign-in: ...") is named `<stamp>-run-10a-sign-in`.
 
+A run is refused while one of the codebase's features (a `.feature` file under its `hand_built`) is not signed off
+as it stands (FR-204): when it is requested, when a queued request starts (it ends needing you; abandon it and
+request again), and when an approval or a resume starts it again from a moved head. Sign the features off from the
+codebase's main checkout, not from a run's, so the record is committed on the line the gate reads:
+
+```bash
+factory scenarios features/greeting.feature --target ../my-app    # the Markdown to relay; the sign-off command on stderr
+factory sign-off features/greeting.feature "Yes" --shown <fingerprint> --target ../my-app
+factory sign-off features/older.feature --before-records 2026-12-20 --ruling "Yes" --target ../my-app   # once
+```
+
+The sign-off is kept beside the feature, `features/greeting.sign-offs.json`, with what was shown, the words and the
+time, and committed with it (FR-203). A feature agreed before records were kept is recorded once with
+`--before-records`. Neither command moves the queue.
+
 On a sprint codebase this starts a dialogue, not a plan: the agents ask before they plan, and you answer, agree to
 the plan they propose, and then approve it, as "Planning is a dialogue" below describes:
 
@@ -1217,6 +1232,7 @@ The rest of the code carries those decisions out and decides nothing:
 | File | Layer | What it is for |
 |------|-------|----------------|
 | `cli.py` | presentation | Parses commands and prints results. No rules. |
+| `feature_markdown.py` | presentation | A feature file as Markdown, for the operator to read and sign off (FR-202) |
 | `coordinator.py` | presentation | The `tomfactory` command: opens Claude Code as the coordinator, or the workbench (`--web`). No rules. |
 | `operations.py` | control | What you can do to a run, and when it is refused |
 | `engine.py` | control | **The rules** |
@@ -1229,6 +1245,7 @@ The rest of the code carries those decisions out and decides nothing:
 | `run_record.py` | control | A run's record as a document in the codebase: `docs/runs/`, from approval to its end |
 | `dialogue.py` | control | A planning dialogue's rounds, the batch you answer, what it waits for, and its transcript |
 | `outline.py` | control | A Markdown outline: an embedded document's headings set below its section in a prompt |
+| `sign_offs.py` | control | The sign-off gate: which features are the operator's, the record's format, and what is not signed off at a commit (FR-203, FR-204) |
 | `doc_claims.py` | control | What a doc names in its code blocks and its table of steps, and which of it the factory does not have (FR-201) |
 | `agent.py` | effect | The only code that knows which agent program is used |
 | `workspace.py` | effect | Git, and only this module runs it: the run's checkout, commits, undo |
