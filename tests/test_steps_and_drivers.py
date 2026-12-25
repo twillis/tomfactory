@@ -5,7 +5,7 @@ from pytest_bdd import given, scenario, then, when
 
 from factory import run_record
 from tests.conftest import (BUILD, ORDER, SOUND, WRITE_TESTS, git, layered, names, record, script, section,
-                            signed_off)
+                            signed_off, told)
 
 FEATURE = "steps-and-drivers.feature"
 PLUGIN = {"pytest.ini": "[pytest]\naddopts = -p pytest_bdd.plugin\n"}      # no plugin loads unasked
@@ -31,6 +31,7 @@ def test_glue_that_reaches_past_the_drivers_is_refused():
 
 
 @given("a codebase that keeps a step vocabulary and drivers, and refuses glue that reaches past them")
+@given("a codebase that keeps a step vocabulary and drivers")
 def _refusing(ctx):
     ctx["files"] = layered("refuse")
 
@@ -75,6 +76,7 @@ def test_glue_that_speaks_only_through_the_drivers_is_accepted():
 
 
 @when("a run's scenario glue uses only the vocabulary and the drivers")
+@when("a run's test writer is asked for a scenario's glue")
 def _through(ctx, cycle):
     files = signed_off({**ctx["files"], **PLUGIN, "features/doubling.feature": DOUBLING})
     entries = script(write_tests=wrote(THROUGH, {"tests/drivers/doubling.py": DRIVER}), build=DOUBLES,
@@ -120,3 +122,15 @@ def _recorded(ctx):
     assert run.outcome == "accepted", run.reason
     smells = section(git(ctx["target"], "show", f"{run.branch}:{run_record.name(run)}"), "## Smells")
     assert "glue_past_drivers" in smells and "tests/test_x.py: nums.add" in smells, smells
+
+
+@scenario(FEATURE, "The test writer is shown the vocabulary to reuse")
+def test_the_test_writer_is_shown_the_vocabulary_to_reuse():
+    pass
+
+
+@then("it is given the vocabulary's step sentences and the drivers, to reuse before it writes new ones")
+def _shown(ctx):
+    prompt = told(ctx["fake"], "# Task: write the tests")
+    for shown in ("Given a number (tests/steps/vocabulary.py)", "tests/drivers/numbers.py", "add_up"):
+        assert shown in prompt, shown

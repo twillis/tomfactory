@@ -3,7 +3,7 @@ the vocabulary and drivers for what they offer (FR-206): factory/glue.py, over s
 conftest.layered, and a tidy-tests run held to it."""
 import pytest
 
-from factory import config, glue, inputs
+from factory import config, glue, inputs, workflows
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import PLAN, REVIEW, SOUND, git, layered, make_target, names, record, to_the_end
@@ -141,6 +141,17 @@ def test_the_test_writer_is_told_the_vocabulary_drivers_and_what_befalls_glue_pa
     said = " ".join(said.split())
     assert [phrase for phrase in present if phrase not in said] == [], said
     assert [phrase for phrase in absent if phrase in said] == [], said
+
+
+@pytest.mark.fr("FR-206")
+@pytest.mark.parametrize("name", ["write_tests", "mend_tests", "strengthen_tests", "tidy_tests"])
+def test_each_test_writer_step_is_given_the_vocabulary_and_drivers_and_held_to_them(name):
+    steps = [step for table in workflows.WORKFLOWS for step in table if step.name == name]
+    assert steps, f"no workflow has {name}"
+    for step in steps:
+        assert "glue_layers" in step.inputs, f"{name} is not given the vocabulary and drivers"
+        assert "glue_through_drivers" in step.checks and "glue_past_drivers" in step.smells, step
+    assert "{{glue_layers}}" in (config.PROMPTS_DIR / f"{name}.md").read_text(), f"{name}'s prompt"
 
 
 def tidied(imports, call):
