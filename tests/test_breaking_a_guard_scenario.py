@@ -1,6 +1,6 @@
 """Breaking a guard scenario (FR-185 as amended, FR-194): the break proposer is asked for one break of each of the
 operator's scenarios, even one the test writer named in `already_true`, while the run's own guard tests still get
-none. Each test carries its markers here as well as in tests/workbench/conftest.py's SCENARIOS: run alone, as the red
+none. Each test carries its markers here as well as in tests/scenario_requirements.py's SCENARIOS: run alone, as the red
 run runs this file, the workbench's conftest is not loaded, and the S8 gate would refuse an unmarked test."""
 import pytest
 from pytest_bdd import given, scenario, then, when

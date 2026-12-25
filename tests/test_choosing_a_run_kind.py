@@ -1,5 +1,5 @@
 """Glue of features/choosing-a-run-kind.feature (the operator's b to Q855, 2026-12-24). Marker here and in
-tests/workbench/conftest.py's SCENARIOS."""
+tests/scenario_requirements.py's SCENARIOS."""
 import pytest
 from pytest_bdd import given, scenario, then, when
 
