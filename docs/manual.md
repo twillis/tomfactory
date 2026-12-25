@@ -985,6 +985,40 @@ scenario_report = "scenarios.json"     # and add it to .gitignore
 A failed setup's whole output, standard error included, is in `.factory-logs/setup.log` in the checkout,
 which the agents read as they read the test report (FR-181).
 
+### Scenario glue speaks through a step vocabulary and drivers
+
+A codebase may keep a step vocabulary (its shared scenario steps) and drivers (its code that reaches the system for
+its scenarios), so that its scenarios, the steps they are written in, and the code that talks to the system are
+separate layers (FR-206). It names them in its `.factory.toml`, with `step_vocabulary` and `drivers`, and chooses
+how strictly its glue is held to them with `glue_check`:
+
+```toml
+step_vocabulary = ["tests/steps/"]     # committed files or folders under test_paths
+drivers = ["tests/drivers/"]           # likewise
+glue_check = "warn"                    # "warn" (the default) or "refuse"
+```
+
+Each entry must be committed and under `test_paths`, so the test writer can add to it, and never a whole test path
+(`tests/` would make every test file vocabulary). The settings are refused when read where one is not, or where
+`glue_check` is neither `warn` nor `refuse`.
+
+Scenario glue is a Python test file the run touched, outside the vocabulary and drivers, that defines steps or binds
+scenarios (`@given`, `@when`, `@then`, `@step`, `@scenario`, or a call to `scenarios(...)`). Unit tests are not glue,
+and may import the code under test. The codebase's own code is any module found in the checkout, from its root, its
+`src/`, or a test path, other than the vocabulary and drivers; installed libraries and the standard library are not.
+Another test module counts as own code, and so do fixtures imported from `conftest.py`: a codebase moving to refuse
+names its shared fixtures' file as a driver. Only imports a run added are judged, by module name, so an old import
+that only moved is not.
+
+On `write_tests`, `mend_tests`, `strengthen_tests` and `tidy_tests`, glue that imports own code past the vocabulary
+and drivers fails the check `glue_through_drivers` and is sent back to the same step, where `glue_check` is
+`refuse`; where it is `warn`, the smell `glue_past_drivers` records it and the run goes on. Each of those steps is
+given the `glue_layers` input: the vocabulary's step sentences and the drivers' functions and classes, to reuse before
+writing new ones. A codebase that names neither is not checked.
+
+Every codebase starts at `warn`. Move its existing glue over in tests-tidy runs, then switch it to `refuse` by
+editing its `.factory.toml`.
+
 ### When an agent has a question
 
 An agent that cannot go on without an answer may ask one question instead of finishing. It
