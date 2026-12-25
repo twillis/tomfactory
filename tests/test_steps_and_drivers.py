@@ -3,9 +3,12 @@ fake agent through the carrier, on a scratch codebase that keeps a step vocabula
 Markers: tests/scenario_requirements.py."""
 from pytest_bdd import given, scenario, then, when
 
-from tests.conftest import BUILD, ORDER, SOUND, WRITE_TESTS, layered, names, record, script, signed_off
+from factory import run_record
+from tests.conftest import (BUILD, ORDER, SOUND, WRITE_TESTS, git, layered, names, record, script, section,
+                            signed_off)
 
 FEATURE = "steps-and-drivers.feature"
+PLUGIN = {"pytest.ini": "[pytest]\naddopts = -p pytest_bdd.plugin\n"}      # no plugin loads unasked
 ADDING = "Feature: Adding\n  Scenario: Adding up\n    Then one and two add up to three\n"
 REACHES = ("from pytest_bdd import scenario, then\n\nfrom nums import add\n\n\n"
            "@scenario('../features/adding.feature', 'Adding up')\ndef test_adding():\n    pass\n\n\n"
@@ -34,9 +37,13 @@ def _refusing(ctx):
 
 @when("a run's scenario glue uses the codebase's own code directly")
 def _reaching(ctx, cycle):
-    files = signed_off({**ctx["files"], "features/adding.feature": ADDING})
-    entries = script(write_tests=[wrote(REACHES), MENDED], architecture_review=SOUND)
-    ctx["run"], ctx["fake"], ctx["store"], _ = cycle(entries, files=files)
+    if ctx.get("goes_on"):      # nothing sends the glue back: it fails before the build, which mends nums (below)
+        files = signed_off({**ctx["files"], **PLUGIN, "features/adding.feature": THREE})
+        entries = script(write_tests=wrote(ADDS_THREE), build=SUMS, architecture_review=SOUND)
+    else:
+        files = signed_off({**ctx["files"], "features/adding.feature": ADDING})
+        entries = script(write_tests=[wrote(REACHES), MENDED], architecture_review=SOUND)
+    ctx["run"], ctx["fake"], ctx["store"], ctx["target"] = cycle(entries, files=files)
 
 
 @then("the run's tests are sent back, naming the glue file and what it reached")
@@ -69,8 +76,7 @@ def test_glue_that_speaks_only_through_the_drivers_is_accepted():
 
 @when("a run's scenario glue uses only the vocabulary and the drivers")
 def _through(ctx, cycle):
-    files = signed_off({**ctx["files"], "features/doubling.feature": DOUBLING,
-                        "pytest.ini": "[pytest]\naddopts = -p pytest_bdd.plugin\n"})    # no plugin loads unasked
+    files = signed_off({**ctx["files"], **PLUGIN, "features/doubling.feature": DOUBLING})
     entries = script(write_tests=wrote(THROUGH, {"tests/drivers/doubling.py": DRIVER}), build=DOUBLES,
                      architecture_review=SOUND)
     ctx["run"], ctx["fake"], ctx["store"], _ = cycle(entries, files=files)
@@ -85,3 +91,32 @@ def _as_before(ctx):
     red = record(store, run, "red")
     assert red.passed and "has no attribute 'double'" in red.produced["output"], red.produced
     assert (run.outcome, record(store, run, "test").passed) == ("accepted", True)
+
+
+# Warned, the glue's own reach (`from nums import add`, line 3) is kept, so it must fail before the build on its
+# own: nums.add takes two numbers, and the build lets it take any number of them.
+THREE = "Feature: Adding\n  Scenario: Adding three\n    Then one, two and three add up to six\n"
+ADDS_THREE = ("from pytest_bdd import scenario, then\n\nfrom nums import add\n\n\n"
+              "@scenario('../features/adding.feature', 'Adding three')\ndef test_adding_three():\n    pass\n\n\n"
+              "@then('one, two and three add up to six')\ndef _():\n    assert add(1, 2, 3) == 6\n")
+SUMS = {**BUILD, "envelope": {**BUILD["envelope"], "files_changed": ["nums.py"]},
+        "files": {"nums.py": "def add(*values):\n    return sum(values)\n"}}
+
+
+@scenario(FEATURE, "A codebase still moving over is only warned")
+def test_a_codebase_still_moving_over_is_only_warned():
+    pass
+
+
+@given("a codebase that keeps a step vocabulary and drivers, and only warns about glue that reaches past them")
+def _warning(ctx):
+    ctx["files"], ctx["goes_on"] = layered("warn"), True
+
+
+@then("the run goes on, and its record names the glue file and what it reached")
+def _recorded(ctx):
+    store, run = ctx["store"], ctx["run"]
+    assert names(store, run) == ORDER        # write_tests once, never sent back
+    assert run.outcome == "accepted", run.reason
+    smells = section(git(ctx["target"], "show", f"{run.branch}:{run_record.name(run)}"), "## Smells")
+    assert "glue_past_drivers" in smells and "tests/test_x.py: nums.add" in smells, smells

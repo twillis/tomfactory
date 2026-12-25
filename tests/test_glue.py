@@ -3,7 +3,7 @@ the vocabulary and drivers for what they offer (FR-206): factory/glue.py, over s
 conftest.layered, and a tidy-tests run held to it."""
 import pytest
 
-from factory import config, glue
+from factory import config, glue, inputs
 from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import PLAN, REVIEW, SOUND, git, layered, make_target, names, record, to_the_end
@@ -114,6 +114,33 @@ ADD_UP = "tests/drivers/numbers.py: add_up (Adds the numbers up, through nums.)"
 def test_the_drivers_offer_their_public_names_with_their_first_docstring_line(tmp_path, drivers, offered):
     root = put(tmp_path, {**layered(), "tests/drivers/counting.py": COUNTING})
     assert glue.driver_names(root, config.TargetConfig(drivers=drivers)) == offered
+
+
+VOCABULARY, DRIVERS = ("tests/steps/",), ("tests/drivers/",)
+GIVEN = "Given a number (tests/steps/vocabulary.py)"
+NOT_HELD = "This codebase keeps no step vocabulary or drivers, so its scenario glue is not held to them."
+SENT_BACK = "is sent back at this step"
+RECORDED = "is recorded for the operator while this codebase moves its glue over"
+
+
+@pytest.mark.fr("FR-206")
+@pytest.mark.parametrize("chosen, present, absent", [
+    ({}, [NOT_HELD], [SENT_BACK, RECORDED, GIVEN]),
+    ({"step_vocabulary": VOCABULARY, "drivers": DRIVERS, "glue_check": "refuse"},
+     [SENT_BACK, GIVEN, ADD_UP, "tests/steps/", "tests/drivers/"], [RECORDED, NOT_HELD, "none yet"]),
+    ({"step_vocabulary": VOCABULARY, "drivers": DRIVERS, "glue_check": "warn"},
+     [RECORDED, GIVEN, ADD_UP], [SENT_BACK, NOT_HELD]),
+    ({"drivers": DRIVERS, "glue_check": "warn"}, [RECORDED, ADD_UP, "none yet"], [GIVEN, NOT_HELD]),
+    ({"step_vocabulary": VOCABULARY, "glue_check": "refuse"}, [SENT_BACK, GIVEN, "none yet"], [ADD_UP, NOT_HELD]),
+], ids=["naming neither", "refusing", "still moving over", "drivers only", "vocabulary only"])
+def test_the_test_writer_is_told_the_vocabulary_drivers_and_what_befalls_glue_past_them(tmp_path, chosen, present,
+                                                                                         absent):
+    target = make_target(tmp_path / "target", layered())
+    checkout = Workspace.create(target, tmp_path / "ws", "factory/1-glue", git(target, "rev-parse", "HEAD"))
+    said = inputs.INPUTS["glue_layers"](inputs.Sources(None, None, checkout, config.TargetConfig(**chosen), None))
+    said = " ".join(said.split())
+    assert [phrase for phrase in present if phrase not in said] == [], said
+    assert [phrase for phrase in absent if phrase in said] == [], said
 
 
 def tidied(imports, call):
