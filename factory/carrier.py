@@ -49,9 +49,9 @@ class Carried:
     personas_dir: pathlib.Path
     prompts_dir: pathlib.Path
 
-    def run_step(self, run, step):
+    def run_step(self, run, step, *, building, climbs_since):
         return driver.run_step(self.store, run, step, self.checkout, self.settings, self.adapter,
-                               self.personas_dir, self.prompts_dir)
+                               self.personas_dir, self.prompts_dir, building=building, climbs_since=climbs_since)
 
 
 # ---- what a driver runs ----
@@ -186,20 +186,28 @@ def _step(carried, step, state: Carrying) -> dict:
     if boxed:                       # a spike at its budget (FR-117)
         driver.end_run(store, run_id, boxed.outcome, boxed.reason)
         return {"at": END}
-    result, envelope = carried.run_step(run, step)
+    # The scenario is read once, here, and handed to the step (FR-205). Where its count starts is read twice: here,
+    # before the step, for its grade and effort to climb from; and again after it, in _engine_inputs, for its
+    # attempts, since this reply may itself send new work. Merging the two would lose that send.
+    building = records.building(store, run_id, carried.steps)
+    climbs_since = records.counting_starts(store, run_id, carried.steps).get(step.name, "")
+    result, envelope = carried.run_step(run, step, building=building, climbs_since=climbs_since)
     if result.failure == "question":    # on record the moment it is asked, whatever happens next
         records.ask(store, run_id, step.name, step.persona, result.failed_check.note,
                     measure=result.failed_check.name == "measure")
-    then = engine.next_step(step, result, **_engine_inputs(carried, run, step))
+    # the scenarios still to build once this step is recorded: read before the step, since the engine reads it only
+    # after a passing test of scenario `now`, when exactly `later` remain
+    scenarios_left = len(building.later) if building else 0
+    then = engine.next_step(step, result, **_engine_inputs(carried, run, step), scenarios_left=scenarios_left)
     return {"at": _following(carried, run, step, result, envelope, then)}
 
 
 def _engine_inputs(carried, run, step) -> dict:
     """What engine.next_step reads from the records, besides the step and its result."""
     store, run_id = carried.store, carried.run_id
-    new_work = _new_work_at(carried)
+    starts = records.counting_starts(store, run_id, carried.steps)
     return {
-        "attempts": {entry.name: records.attempts_counted(store, run_id, entry.name, after=new_work.get(entry.name, ""))
+        "attempts": {entry.name: records.attempts_counted(store, run_id, entry.name, after=starts.get(entry.name, ""))
                      for entry in carried.steps},
         "asked": {entry.name: records.questions_counted(store, run_id, entry.name) for entry in carried.steps},
         "limit": run.attempt_limit,
@@ -210,16 +218,6 @@ def _engine_inputs(carried, run, step) -> dict:
         "sent": [verdict for verdict, _ in records.routed(store, run_id, step.name)][:-1],
         "left": records.left_for_merge(store, run_id),
     }
-
-
-def _new_work_at(carried) -> dict[str, str]:
-    """When each step was last sent new work (`engine.new_work_routes`): its attempts are counted from then (the
-    operator's "b" to Q785, 2026-12-21)."""
-    at = {}
-    for sender, verdict, receiver in engine.new_work_routes(carried.steps):
-        sent = [when for said, when in records.routed(carried.store, carried.run_id, sender) if said == verdict]
-        at[receiver] = max([at.get(receiver, ""), *sent])
-    return at
 
 
 def _following(carried, run, step, result, envelope, then) -> str:
@@ -276,7 +274,7 @@ def _lead(carried, state: Carrying) -> dict:
     store, run_id = carried.store, carried.run_id
     asked = records.pending_question(store, run_id)
     run = store.get("runs", run_id)
-    answered, said = carried.run_step(run, workflows.LEAD)
+    answered, said = carried.run_step(run, workflows.LEAD, building=None, climbs_since="")
     if engine.lead_answered(answered, said):
         records.answer(store, asked.id, said["answer"], "lead")
         return {"at": run.current_step}
