@@ -1,6 +1,8 @@
 """Scenario glue is read for what of the codebase's own code it imports past its step vocabulary and drivers, and
 the vocabulary and drivers for what they offer (FR-206): factory/glue.py, over scratch checkouts built from
 conftest.layered, and a tidy-tests run held to it."""
+import re
+
 import pytest
 
 from factory import config, glue, inputs, workflows
@@ -170,3 +172,26 @@ def test_a_tidy_tests_run_on_a_refusing_codebase_is_sent_back_to_tidy_tests(home
     assert names(store, run)[:5] == ["plan", "baseline", "tidy_tests", "tidy_tests", "test"]
     said = next(c for c in record(store, run, "tidy_tests", 0).checks if c["name"] == "glue_through_drivers")
     assert not said["passed"] and f"{X}: nums.add" in said["note"], said
+
+
+def held_to_layers() -> str:
+    """The manual's sections that name `step_vocabulary`, joined, with every run of whitespace made one space."""
+    manual = (config.PACKAGE_DIR.parent / "docs" / "manual.md").read_text()
+    parts = [part for part in re.split(r"^#{2,3} ", manual, flags=re.M) if "`step_vocabulary`" in part]
+    return " ".join(" ".join(parts).split())
+
+
+@pytest.mark.fr("FR-206")
+@pytest.mark.parametrize("stated", [
+    ("`step_vocabulary`", "`drivers`", "`glue_check`"),
+    ("warn", "refuse", ".factory.toml"),                         # warn first, then refuse once the glue has moved
+    ("src/", "conftest.py"),                                     # own code, and shared fixtures counting as it
+    ("`glue_layers`",),
+    ("`glue_through_drivers`", "`glue_past_drivers`"),
+    ("`write_tests`", "`mend_tests`", "`strengthen_tests`", "`tidy_tests`"),
+], ids=["the three settings", "warn until moved, then refuse", "what counts as own code", "the test writer's input",
+        "the check and the smell", "on every test-writer step"])
+def test_the_manual_says_how_a_codebases_glue_is_held_to_its_vocabulary_and_drivers(stated):
+    said = held_to_layers()
+    assert said, "the manual has no section naming `step_vocabulary`"
+    assert [phrase for phrase in stated if phrase not in said] == [], said

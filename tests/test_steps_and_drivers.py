@@ -134,3 +134,24 @@ def _shown(ctx):
     prompt = told(ctx["fake"], "# Task: write the tests")
     for shown in ("Given a number (tests/steps/vocabulary.py)", "tests/drivers/numbers.py", "add_up"):
         assert shown in prompt, shown
+
+
+# Naming neither, the codebase is refusing (glue_check), so only the empty layers keep its reaching glue unchecked.
+@scenario(FEATURE, "A codebase that keeps no drivers is not checked")
+def test_a_codebase_that_keeps_no_drivers_is_not_checked():
+    pass
+
+
+@given("a codebase that keeps no step vocabulary or drivers")
+def _unlayered(ctx):
+    ctx["files"], ctx["goes_on"] = layered("refuse", layers=False), True
+
+
+@then("the run's tests go on as before")
+def _unchecked(ctx):
+    store, run = ctx["store"], ctx["run"]
+    assert names(store, run) == ORDER        # write_tests once, never sent back
+    said = next(c for c in record(store, run, "write_tests").checks if c["name"] == "glue_through_drivers")
+    assert said["passed"], said
+    red = record(store, run, "red")
+    assert red.passed and "add() takes 2 positional arguments" in red.produced["output"], red.produced
