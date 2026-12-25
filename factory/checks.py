@@ -615,7 +615,7 @@ def _tests_judged(ctx, judge, argv=None) -> CheckResult:
                            output=output, timed_out=True, contained=contained)
     passed, note = judge(code)
     return CheckResult(passed, note if passed else _said(note, output), output=output, contained=contained,
-                       measured=_coverage(ctx), failing=_failing(ctx))
+                       measured=_coverage(ctx), failing=_failing(ctx), exit_code=code)
 
 
 def measured_before(store, run_id) -> dict | None:
@@ -831,10 +831,12 @@ def tests_fail_first(ctx) -> CheckResult:
     Nor is a test file that cannot be read as code (FR-089): it fails whatever is built, and
     the builder, who may not touch tests, could never make it pass.
 
-    Where the codebase names a `red_command`, the run's own test files are run alone first, and settle it when a
-    test among them fails, as the test report names (FR-152), and no other among them holds unless the test writer
-    named it in `already_true` (FR-176). Whatever else they do (pass, find nothing to run,
-    exit with no test failing) is settled by the whole suite, so what red decides is what it decided before.
+    Where the codebase names a `red_command`, the run's own test files are run alone first (FR-152). Red settles there
+    when a test among them fails, as the test report names. It also settles there when none fails and the report names
+    a new test that held. Either way, no new test among them may hold unless the test writer named it in
+    `already_true` (FR-176). Anything else is settled by the whole suite, as before: they find nothing to run, exit
+    failing with no failing test named, or hold with no new test the factory can tell (the baseline kept no names, or
+    the report names none).
     """
     settings = ctx.target_config
     if settings.tests_readable_command:
@@ -847,7 +849,7 @@ def tests_fail_first(ctx) -> CheckResult:
                                output=output, contained={"network": False})
     judge = functools.partial(_judged_red, settings.no_tests_exit_code)
     alone = _run_alone(ctx, judge) if settings.red_command else None
-    return alone or _tests_judged(ctx, judge)       # anything else is settled by the whole suite, as before
+    return alone or _tests_judged(ctx, judge)       # anything else is settled by the whole suite
 
 
 def _judged_red(none, code) -> tuple[bool, str]:
@@ -861,7 +863,9 @@ def _judged_red(none, code) -> tuple[bool, str]:
 
 def _run_alone(ctx, judge) -> CheckResult | None:
     """The run's own test files, run alone with the codebase's red command (FR-152): what they did, where it settles
-    red (a test among them failing, as the test report names, or a timeout); else None, for the whole suite."""
+    red; else None, for the whole suite. It settles red on a timeout; where a test among them fails, as the test
+    report names; and where none fails and the report names a new test that held, so each can be judged as a guard
+    (FR-176). The operator, 2026-12-25: focused tests for each scenario, the whole suite at review time."""
     argv = _focused_argv(ctx)
     if argv is None:
         return None
@@ -869,15 +873,22 @@ def _run_alone(ctx, judge) -> CheckResult | None:
     alone = _tests_judged(ctx, judge, argv)
     if alone.timed_out:
         return alone
-    if alone.passed and (alone.failing or {}).get("count"):
-        holding = _unnamed(_holding(ctx), _already_true(ctx))
-        if holding:      # FR-176: each new test fails, unless the test writer named it as a guard
-            return replace(alone, passed=False, note=(
-                "these new tests pass before anything was built, so they do not describe the change: "
-                + ", ".join(holding[:FAILING_KEPT]) + ". Make each fail before the build, or, where the plan marks "
-                "it as a guard on existing behaviour, list it in already_true with why"))
-        return replace(alone, note="the run's test files, run alone, fail: " + ", ".join(paths))
-    return None
+    failing_count = (alone.failing or {}).get("count") or 0
+    some_failed = alone.exit_code != 0 and failing_count > 0
+    none_failed = alone.exit_code == 0
+    if not (some_failed or none_failed):     # nothing collected, or failing with no failing test named
+        return None
+    holding = _holding(ctx)
+    if none_failed and not holding:      # no new test the factory can tell: the whole suite, as before
+        return None
+    unnamed = _unnamed(holding, _already_true(ctx))
+    if unnamed:      # FR-176: each new test fails, unless the test writer named it as a guard
+        return replace(alone, passed=False, note=(
+            "these new tests pass before anything was built, so they do not describe the change: "
+            + ", ".join(unnamed[:FAILING_KEPT]) + ". Make each fail before the build, or, where the plan marks "
+            "it as a guard on existing behaviour, list it in already_true with why"))
+    said = "fail" if some_failed else "hold, each new test among them named as a guard on existing behaviour"
+    return replace(alone, passed=True, note=f"the run's test files, run alone, {said}: " + ", ".join(paths))
 
 
 def _focused_argv(ctx) -> list[str] | None:
