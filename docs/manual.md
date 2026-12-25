@@ -150,6 +150,14 @@ by an agent, each with its own persona. Six are done by plain code.
 | 13 | `review` | agent: reviewer | Judges the whole result against the request, the plan and your ideals. A doc under `docs_paths` the change made untrue goes to `mend_docs` (agent: documenter, documentation only) **once**, then the review again; found again, the run is **rejected** (FR-197). A doc outside `docs_paths`, or any doc a tidy's review names, is named for the orchestrator to fix at merge (FR-200) | nothing |
 | 14 | `finish` | code | Ends the run as accepted, saying so in its reason where a step's findings were left for the merge | nothing |
 
+A change run that binds the operator's scenarios builds them one at a time, not in one pass (FR-205). Steps 3 to 6
+run once for each scenario, in the order the feature files give them: the test writer writes that scenario's glue and
+the tests its build makes pass; red must see them fail; the builder makes them pass; `test` passes the scenario and
+commits the build. Red's tests are committed too, each commit naming its scenario. Then the next scenario starts. A
+failing build is tried again on its own, keeping the earlier commits; a build that breaks an earlier scenario is sent
+back naming it. The breaks, the architect and the reviews still run once, after the last scenario. A run that binds no
+scenario, and a tidy, builds once, as the table shows.
+
 On a codebase that chooses the sprint cycle (below), step 1 is a dialogue instead: rounds of `dialogue_analyst`,
 `dialogue_planner`, `dialogue_architect` and `dialogue_check`, each asking you its own few short questions, until the
 planner proposes a plan you agree to; then your approval; then, if the codebase moved meanwhile, `recheck_plan`.
@@ -201,7 +209,8 @@ No step runs more than three times in one run (you can change the number per req
 step's own work: a run that asked a question you answered does not count, and sending a plan back gives
 the planner its attempts again, and converge sending unbuilt work back gives the build its attempts again (it sends
 back once). Converge sending a weak Then step to `strengthen_tests` has its own once in the same way, whatever
-break-hunting used. A step that asks ends once it has asked three questions, counted the same
+break-hunting used. In a run built one scenario at a time, `write_tests` through `test` count from their scenario's start
+instead (FR-205); `mend_tests` and `strengthen_tests` still count per run. A step that asks ends once it has asked three questions, counted the same
 way: one the lead answered still counts, so a step that only asks still ends, and its rejections do not count
 toward this (FR-183). When a step has used its attempts or its questions, the run ends as **needs-me** and tells
 you what failed; a question still waiting is named, and `factory answer` carries the run on from it (FR-180).
@@ -228,7 +237,9 @@ Each run works in its own checkout of the target codebase, on its own branch
 (`factory/<when it was requested>-<first words of the request>`, for example
 `factory/20261119-145203-add-a-greeting`). Your own working copy is never touched. An
 accepted run leaves up to six commits on its branch: the plan you approved, the tests, the
-change, the architect's backlog notes if it had any, the documentation, and the run's record.
+change, the architect's backlog notes if it had any, the documentation, and the run's record. A run that builds scenarios one at a time leaves, for each scenario, its tests
+and its build in place of the one tests commit and the one change commit, so its count is higher: each names its
+scenario (`Tests for scenario 2/3: …`, `Build for scenario 2/3: …`) and says `Scenario: <file>: <title>` in its body.
 Each commit says what it holds, in at most 72 characters: `Plan: <the plan's title>`,
 `Tests: …`, `Build: …`, `Backlog: …`, `Docs: …` and `Retro: …` in the words of the agent that
 wrote them, and `Accepted: <the plan's title>` (or `Rejected:`, `Needs me:`) for the record at the end, whose body gives
@@ -238,7 +249,8 @@ finds a run's commits. The record is one file under `docs/runs/`, with the branc
 run's number, which is counted on your machine alone, so two people working on one codebase do
 not collide. It is written when you approve the
 plan (the request, anything you sent it back with, the plan) and completed when the run ends,
-whatever the outcome (every step, the outcome and why, the review, the commits; a step a check failed says why, naming
+whatever the outcome (every step, the outcome and why, the review, the commits, and, for a run built one scenario at a time, each scenario's failing and passing results and its
+commit; a step a check failed says why, naming
 the failing tests where the test command's output names them), so the reason
 for a change, and how it was made, travel with it. On a spec kit codebase spec kit's own
 documents under `specs/` hold the plan, and the record is written at the end only.
@@ -782,7 +794,9 @@ default. A step's entry names a grade, weakest first:
 **A retry climbs, when the work was wanting.** An attempt whose work was found wanting (a
 check failed on it, its reply was the wrong shape, it changed what it may not, or a later step
 sent it back) makes the next attempt run one grade higher, up to standard: a light step runs
-again on middle, then on standard. An attempt that ended in a question or a timeout does not
+again on middle, then on standard. A step a route sends new work starts again at its first grade and effort, since its
+attempts are counted afresh (FR-109, amended 2026-12-25); in a run built one scenario at a time, a scenario's steps do
+the same from that scenario's start (FR-205). An attempt that ended in a question or a timeout does not
 climb: a stronger model would not have helped. A step never climbs to the strongest by itself. The run record's time-and-cost table says which model
 each attempt ran on, so a cheaper grade can be judged by its first-attempt passes and its cost.
 
@@ -815,8 +829,10 @@ the new. A test among them failing, as the test report names, settles red. Anyth
 as before: the files passing (a helper they changed may still break another test), the runner collecting nothing, or
 exiting failing with no failing test named (pytest given a fixture's JSON exits 4 having run nothing). So what red
 decides is what it decided before; it is quicker only when the new tests fail, which is the usual case. A
-`red_command` without `{paths}` or without a `test_report` is refused. Baseline and the test step after the build
-always run the whole suite. Without the setting, red runs the whole suite too.
+`red_command` without `{paths}` or without a `test_report` is refused. Baseline always runs the whole suite. So does the test step after the build, except in a
+run built one scenario at a time: there each scenario's test step but the last runs the run's own test files, as red
+does (FR-205), and the last runs the whole suite, with coverage and FR-192. Without the setting, red runs the whole
+suite too, and so does every test step.
 
 A test runner given a file by name may run it whatever it is called, so a helper the run wrote beside its tests (a
 script a test starts, which fails on its own) can stop the run before any test has run. Red then sees a failure that is
@@ -953,7 +969,9 @@ The scenarios in a codebase's hand-built feature files are the operator's, and a
 passes (FR-192). The factory reads which ran from the Cucumber JSON report the codebase's Gherkin runner writes
 (pytest-bdd: `--cucumberjson=<path>`; cucumber-js, cucumber-jvm, godog and behave write it too), never from test
 names. Red sends the tests back while a scenario has no test that runs it; the test step after the build sends the
-build back until every one passed, each step of it. A scenario tagged `@wip`, or in a feature tagged `@wip`, is
+build back until every one passed, each step of it. In a run built one scenario at a time (FR-205), the scenarios are
+built in feature-file order, path and then position within the file: red excuses those still to come and refuses one
+bound before its turn, and a build that breaks an earlier scenario is sent back naming it. A scenario tagged `@wip`, or in a feature tagged `@wip`, is
 written ahead of its run and is left out until that run takes the tag off. A codebase that names no
 `scenario_report` is not checked, and its record says so. Each feature is also signed off by you before a run builds on
 it, and a run is refused while one is not (see "A run, start to finish").
