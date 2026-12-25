@@ -1,4 +1,4 @@
-# Change record: the operator signs off a codebase's scenarios before they are built (proposed 2026-12-24)
+# Change record: the operator signs off a codebase's scenarios before they are built (built by run 291, merged 2026-12-25)
 
 Proposed by the orchestrator, the first part of the scenario-workflow changes (the backlog's 2026-12-23 entries on
 operator sign-off, one-scenario build steps and layered scenario glue), on the operator's words of 2026-12-24.

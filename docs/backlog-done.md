@@ -357,3 +357,7 @@ Entries moved from `docs/backlog.md`, each with the run that answered it.
 ## Closed by run 20261225-013454-signing-off-scenarios-2
 
 - The operator, 2026-12-23: "the operator needs to sign off on the scenario/feature": (1) scenarios a dialogue drafts are shown to the operator on their own and wait for sign-off before they are committed and the plan approved (today the orchestrator relays them). (Answered in part by 20261225-013454-signing-off-scenarios-2: `factory scenarios` and `factory sign-off`, records beside each feature, and the gate at request, queued start and restart, FR-202 to FR-204; change (2), building scenario by scenario, stays in the backlog.)
+
+## Done by hand at run 291's merge, 2026-12-25
+
+- **Warning** — `factory/feature_markdown.py`: an outline's `<name>` placeholders are passed into the Markdown raw, and a CommonMark viewer reads them as HTML tags and hides them, so the operator can sign off a step whose placeholders they never saw; escape `<`, `>` (and `*`, `_`) in step, row and description text, or set steps in code spans. (Constitution II: what was shown must be what was read.) Done: placeholders are set in code spans (`feature_markdown.PLACEHOLDER`), with a renderer row; `*` and `_` are left as they are.

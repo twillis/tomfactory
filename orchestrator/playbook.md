@@ -204,6 +204,13 @@ check's points as written").
   against the running app before the request: a scenario that does not hold yet is either the change to build or a
   wording for the operator to fix (RE5's "240,000.00", where the app said "240000.00": the operator ruled the app
   changes).
+- Relay each feature to the operator with `factory scenarios <feature> --target <codebase>` (its Markdown on standard
+  output, the sign-off command with the file's fingerprint on standard error), and record their answer straight after
+  they give it, in their words, with `factory sign-off <feature> "<their words>" --shown <fingerprint> --target
+  <codebase>`, run in the codebase's main checkout: it commits the feature and its record beside it. Sign off before
+  requesting: every run is refused, at request, at a queued start and at a restart, while a feature under `hand_built`
+  lacks a sign-off matching its committed text (FR-204). Features agreed before records were kept were recorded once
+  with `--before-records` (2026-12-25).
 - Commit the scenarios before requesting the run. A feature file with no glue is not collected, so it does not fail
   the baseline; the run's glue makes it fail at red and the build makes it pass. The factory holds the run to them
   (FR-192): red sends the tests back while a scenario has no test, and `test` sends the build back until every one

@@ -1,13 +1,16 @@
 """Presentation: a feature file as Markdown, for the operator to read on a phone (FR-202).
 
 Read line by line, each line stripped. Blank lines and `#` comments are left out; every other line reaches the
-operator. Kept out of the hand-built gate, so a later run may make it read better.
+operator. An outline's `<name>` placeholders are set in code spans, because a Markdown viewer reads a bare `<name>` as
+an HTML tag and hides it, and the operator must see every word they sign off. Kept out of the hand-built gate, so a
+later run may make it read better.
 """
 import re
 
 from factory.checks import SCENARIO
 
 EXAMPLES = re.compile(r"^(?:Examples|Scenarios):\s*(.*?)\s*$")
+PLACEHOLDER = re.compile(r"<[^<>`\n]+>")      # an outline's <name>, which a viewer would hide as a tag
 STEP = re.compile(r"^(?:Given|When|Then|And|But)\s|^\*\s")
 DOC_STRING = ('"""', "```")
 
@@ -17,7 +20,7 @@ def markdown(text) -> str:
     reader = _Reader()
     for line in text.splitlines():
         reader.read(line.strip())
-    return "\n".join(reader.lines) + "\n"
+    return "\n".join(PLACEHOLDER.sub(lambda found: f"`{found.group(0)}`", line) for line in reader.lines) + "\n"
 
 
 class _Reader:
