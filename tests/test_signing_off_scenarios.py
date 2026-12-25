@@ -5,8 +5,8 @@ import json
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.drivers.runs import (agree, aligned_round, approve, blob_of, checkout_head, command, commit_files,
-                                current_plan, git, hand_to_no_driver, refusal, request, run_of, runs_recorded,
-                                script, start)
+                                current_decision, git, hand_to_no_driver, refusal, request, run_standing,
+                                runs_recorded, script, start)
 from tests.drivers.sign_offs import (CHANGED, F, GREET, RECORD, codebase, fingerprint, markdown, sign_off, signed,
                                      written)
 
@@ -82,7 +82,7 @@ def _a_run(ctx, home, fake_notify, tmp_path, monkeypatch, moment):     # home fi
     if moment == "approved":            # a dialogue's plan agreed, then main moves before approval
         run, _ = start(target, aligned_round())
         agree(run.id)
-        ctx["run"], ctx["checkout"] = run, checkout_head(run)
+        ctx["run"], ctx["checkout"] = run, checkout_head(home, run.id)
     else:
         hand_to_no_driver(monkeypatch)
     commit_files(target, {F: CHANGED if changed else GREET})
@@ -96,12 +96,12 @@ def _a_run(ctx, home, fake_notify, tmp_path, monkeypatch, moment):     # home fi
 def _refused(ctx, home):
     assert f"{F}: {ctx['state'].removeprefix('that was ')}" in ctx["refused"], ctx["refused"]
     if ctx["moment"] == "requested":
-        assert runs_recorded(home) == []                # a refused request records nothing
+        assert runs_recorded(home) == 0                 # a refused request records nothing
         return
-    run = run_of(home, ctx["run"].id)                   # still waiting, undecided, on its base and checkout
-    assert (run.state, run.base_commit) == ("awaiting_approval", ctx["run"].base_commit)
-    assert current_plan(home, run.id).decision == "agreed"
-    assert checkout_head(run) == ctx["checkout"]
+    run_id = ctx["run"].id                              # still waiting, undecided, on its base and checkout
+    assert run_standing(home, run_id) == ("awaiting_approval", ctx["run"].base_commit)
+    assert current_decision(home, run_id) == "agreed"
+    assert checkout_head(home, run_id) == ctx["checkout"]
 
 
 @given("a codebase whose every feature is signed off as it stands")

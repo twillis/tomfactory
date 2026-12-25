@@ -4,7 +4,8 @@ import pytest
 from pytest_bdd import given, scenario, then, when
 
 from tests.drivers.dialogue import BUILD_TO_THE_END, NOT_TAKEN, NOTES, TAKEN, noted, sprint  # noqa: F401 (a fixture)
-from tests.drivers.runs import agree, agreed_choices, approve, plan_text, plans_of, steps_of, waiting_for
+from tests.drivers.runs import (agree, agreed_choices, approve, plan_decisions, plan_recorded, plan_text,
+                                steps_recorded, waiting_for)
 
 FEATURE = "taking-a-plan-note.feature"
 
@@ -44,20 +45,19 @@ def _numbered(ctx):
 
 @when("the operator agrees to it, taking one note by its number")
 def _agrees_taking(ctx, home):
-    ctx["steps"] = len(steps_of(home, ctx["run"].id))
+    ctx["steps"] = steps_recorded(home, ctx["run"].id)
     ctx["agreed"] = agree(ctx["run"].id, take=[2])
 
 
 @then("the plan is agreed without another round of planning")
 def _agreed(ctx, home):
     run_id = ctx["run"].id
-    plans = plans_of(home, run_id)
-    assert [(plan.version, plan.decision) for plan in plans] == [(1, "superseded"), (2, "agreed")]
-    taken, not_taken = taken_and_not(plans[1].text)
+    assert plan_decisions(home, run_id) == [(1, "superseded"), (2, "agreed")]
+    taken, not_taken = taken_and_not(plan_recorded(home, run_id, 2))
     assert f"Note 2, the plan check: {NOTES[1]}" in taken and NOTES[0] not in taken and NOTES[2] not in taken
     assert f"Note 1, the architect: {NOTES[0]}" in not_taken and f"Note 3, the plan check: {NOTES[2]}" in not_taken
     assert agreed_choices(home, run_id)[-1] == {"version": 2, "took": [2]}
-    assert len(steps_of(home, run_id)) == ctx["steps"]       # no round ran
+    assert steps_recorded(home, run_id) == ctx["steps"]       # no round ran
     assert (ctx["agreed"].state, waiting_for(run_id)) == ("awaiting_approval", "approval")
 
 

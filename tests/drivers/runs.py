@@ -13,7 +13,8 @@ from factory.store import open_store
 from factory.workspace import Workspace
 from tests.conftest import drive_with
 
-# The scripted-run names: this driver's interface until the run-driving move makes this module their home.
+# The scripted-run names, brought in from their two modules: this driver's interface until the run-driving move
+# makes this module their home.
 from tests.conftest import (REVIEW, aligned_round, blob_of, commit_files, git, planner_says, script,  # noqa: F401
                             speaks, to_the_end, told)  # noqa: F401
 from tests.fake_agent import FakeAgent
@@ -108,38 +109,45 @@ def settings_at_head(target):
     return config.read_target_config(target, git(target, "rev-parse", "HEAD"))
 
 
-def checkout_head(run):
-    """The commit the run's checkout is at."""
-    return Workspace.of(run).head()
+def checkout_head(home, run_id):
+    """The commit the run's checkout is at, the checkout being where the factory at `home` recorded it."""
+    return Workspace.of(open_store(home).get("runs", run_id)).head()
 
 
-# ---- what a run recorded ----
+# ---- what a run recorded: named values, never the store's rows ----
 
-def runs_recorded(home):
-    """Every run the factory at `home` recorded."""
-    return open_store(home).query("runs")
-
-
-def run_of(home, run_id):
-    """The run as the factory at `home` recorded it."""
-    return open_store(home).get("runs", run_id)
+def runs_recorded(home) -> int:
+    """How many runs the factory at `home` recorded."""
+    return len(open_store(home).query("runs"))
 
 
-def plans_of(home, run_id):
-    """Each plan recorded for the run, oldest first."""
-    return open_store(home).query("plans", {"run_id": run_id})
+def run_standing(home, run_id) -> tuple[str, str]:
+    """Where the run stands as the factory at `home` recorded it: its state and the base commit it is on."""
+    run = open_store(home).get("runs", run_id)
+    return run.state, run.base_commit
 
 
-def steps_of(home, run_id):
-    """Each step recorded for the run, oldest first."""
-    return open_store(home).query("steps", {"run_id": run_id})
+def plan_decisions(home, run_id) -> list[tuple[int, str]]:
+    """Each plan recorded for the run, oldest first, as its version and what the operator decided of it."""
+    return [(plan.version, plan.decision) for plan in open_store(home).query("plans", {"run_id": run_id})]
+
+
+def plan_recorded(home, run_id, version) -> str:
+    """The text of this version of the run's plan, as recorded."""
+    [plan] = open_store(home).query("plans", {"run_id": run_id, "version": version})
+    return plan.text
+
+
+def current_decision(home, run_id) -> str:
+    """What the operator decided of the run's current plan."""
+    return records.current_plan(open_store(home), run_id).decision
+
+
+def steps_recorded(home, run_id) -> int:
+    """How many steps the factory at `home` recorded for the run."""
+    return len(open_store(home).query("steps", {"run_id": run_id}))
 
 
 def agreed_choices(home, run_id):
     """What each agreement to the run's plan chose (its version and the notes it took), oldest first."""
     return [event.payload for event in open_store(home).query("events", {"run_id": run_id, "kind": "agreed"})]
-
-
-def current_plan(home, run_id):
-    """The run's current plan."""
-    return records.current_plan(open_store(home), run_id)

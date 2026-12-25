@@ -4,7 +4,7 @@ import pytest
 from pytest_bdd import given, scenario, then, when
 
 from tests.drivers.dialogue import sprint     # noqa: F401 (a fixture)
-from tests.drivers.runs import plans_of, planner_says, questions_asked, speaks, start, waiting_for
+from tests.drivers.runs import plan_decisions, planner_says, questions_asked, speaks, start, waiting_for
 
 
 @pytest.mark.fr("FR-066")
@@ -26,7 +26,7 @@ def _planning(ctx, home, sprint, fake_notify):
 @then("before any plan the operator is asked whether it should be a tidy of the code or of the tests")
 def _asked(ctx, home):
     run_id = ctx["run"].id
-    assert plans_of(home, run_id) == []        # the planner said aligned: no plan yet
+    assert plan_decisions(home, run_id) == []  # the planner said aligned: no plan yet
     asked = questions_asked(run_id)
     assert [(q.step, q.asked_by) for q in asked] == [("run_kind", "factory")], asked
     for offered in ("a)", "b)", "c)", "tidy of the code", "tidy of the tests"):
