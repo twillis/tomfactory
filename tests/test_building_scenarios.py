@@ -22,13 +22,15 @@ def run(store):  # noqa: F811
     return records.new_run(store, "Count to three", "/tmp/target", "abc123")
 
 
-def walked(store, run_id, script, to_build=(A, B, C), reds=()):
-    """One finished step for each letter of `script` (NAMES), in order; x, f and c fail. A passing test commits."""
-    rows, reds = [], iter(reds)
+def walked(store, run_id, script, to_build=(A, B, C), reds=(), greens=()):
+    """One finished step for each letter of `script` (NAMES), in order; x, f and c fail. A passing test commits. Each
+    test step (t or f) in turn keeps the checks `greens` gives it, and none past its end."""
+    rows, reds, greens = [], iter(reds), iter(greens)
     for letter in script:
         name, passed = NAMES[letter], letter not in "xfc"
         kept = ([{"name": "baseline", "passed": True, "to_build": list(to_build)}] if letter == "b"
-                else [next(reds, {"name": "tests_fail_first", "passed": True})] if letter == "r" else [])
+                else [next(reds, {"name": "tests_fail_first", "passed": True})] if letter == "r"
+                else list(next(greens, [])) if name == "test" else [])
         said = {"verdict": "rework"} if letter == "c" else {"summary": f"{name} done"}
         row = records.start_step(store, run_id, name, "agent" if letter in "wumc" else "code", "", "")
         rows.append(records.finish_step(store, row.id, said, kept, passed, None if passed else "check"))
@@ -150,25 +152,83 @@ def report(ran):
         for name, held in ran.items()]}])
 
 
-@pytest.mark.fr("FR-205")
-@pytest.mark.fr("FR-192")
-@pytest.mark.parametrize("check, ran, built, later, passed, said, unsaid", [
-    ("scenarios_bound", {A: True, C: False}, (), (B, C), False, C, B),
-    ("scenarios_pass", {A: True, B: False}, (A,), (C,), False, f"{B} (did not pass)", C),
-    ("tests_pass", {A: False, B: True}, (A,), (), False, f"{A} (did not pass)", B),
-    ("coverage_holds", {}, (), (C,), True, "last scenario", "%"),
-], ids=["bound before its turn", "only those built so far", "an earlier one broken", "coverage at the last"])
-def test_red_and_test_excuse_the_scenarios_to_come_and_name_those_broken_before(tmp_path, monkeypatch, check, ran,
-                                                                                 built, later, passed, said, unsaid):
+def judged_by(tmp_path, monkeypatch, check, ran, built=(), later=(), before=None, focused=False):
+    """What `check` says of a codebase holding FEATURE whose tests fail and report `ran`: the run's baseline kept
+    `before` as the scenarios it ran (None: it kept no list), and where `focused` only the focused tests ran."""
     (tmp_path / "features").mkdir()
     (tmp_path / "features" / "n.feature").write_text(FEATURE)
     (tmp_path / "scenarios.json").write_text(report(ran))
     (tmp_path / "coverage.json").write_text(json.dumps({"totals": {"percent_covered": 10.0}, "files": {}}))
     monkeypatch.setattr(checks, "_set_up_then",       # the tests, as run: they fail and write this report
                         lambda ctx, argv: ((tmp_path / "scenarios.json").write_text(report(ran)), (1, "", {}))[1])
+    monkeypatch.setattr(checks, "_latest_step", lambda ctx, name:
+                        None if before is None else SimpleNamespace(checks=[{"scenarios": before}]))
+    if focused:
+        monkeypatch.setattr(checks, "_focused_argv", lambda ctx: ["pytest"])
     settings = config.TargetConfig(hand_built=("features/",), scenario_report="scenarios.json",
                                    coverage_report="coverage.json", coverage_floor=90.0)
-    result = checks.get(check)(CheckContext(
+    return checks.get(check)(CheckContext(
         run=None, step=None, checkout=SimpleNamespace(path=tmp_path, target=str(tmp_path)), target_config=settings,
         changed=set(), envelope=None, before="", built=built, later=later))
+
+
+@pytest.mark.fr("FR-205")
+@pytest.mark.fr("FR-192")
+@pytest.mark.fr("FR-207")
+@pytest.mark.parametrize("check, ran, built, later, before, focused, passed, said, unsaid", [
+    ("scenarios_bound", {A: True, C: False}, (), (B, C), None, False, False, C, B),
+    ("scenarios_pass", {A: True, B: False}, (A,), (C,), None, False, False, f"{B} (did not pass)", C),
+    ("tests_pass", {A: False, B: True}, (A,), (), None, False, False, f"{A} (did not pass)", B),
+    ("coverage_holds", {}, (), (C,), None, False, True, "last scenario", "%"),
+    ("tests_pass", {A: False}, (), (), [A], False, False, f"{A} (did not pass)", f"{B} ("),
+    ("tests_pass", {B: False}, (B,), (C,), [A], True, False, f"{B} (did not pass)", f"{A} ("),
+], ids=["bound before its turn", "only those built so far", "an earlier one broken", "coverage at the last",
+        "a tidy's earlier scenario broken", "focused names only those built"])
+def test_red_and_test_excuse_the_scenarios_to_come_and_name_those_broken_before(tmp_path, monkeypatch, check, ran,
+                                                                                 built, later, before, focused,
+                                                                                 passed, said, unsaid):
+    result = judged_by(tmp_path, monkeypatch, check, ran, built, later, before, focused)
     assert result.passed is passed and said in result.note and unsaid not in result.note, result.note
+
+
+SINCE = "scenarios_pass_since_baseline"
+
+
+@pytest.mark.fr("FR-207")
+@pytest.mark.parametrize("check, before, ran, passed, said, unsaid, left", [
+    (SINCE, [A], {A: True}, True, f"left for the run that builds them: {B}; {C}", "not run", [B, C]),
+    (SINCE, [], {}, True, "no scenario of the operator's ran before", "0 scenarios", [A, B, C]),
+    (SINCE, [A, B], {A: True, B: False}, False, f"{B} (did not pass)", f"{C} (", [C]),
+    (SINCE, [A], {}, False, f"{A} (not run)", f"{B} (", [B, C]),
+    (SINCE, None, {A: True}, False, f"{B} (not run)", None, None),
+    ("scenarios_pass", [A], {A: True}, False, f"{B} (not run)", None, None),
+], ids=["left for their run", "none ran before", "one that ran before broken", "one that ran before no longer run",
+        "baseline kept none", "a change is unchanged"])
+def test_a_tidy_is_held_to_the_scenarios_its_baseline_ran_and_leaves_the_rest_named(tmp_path, monkeypatch, check,
+                                                                                    before, ran, passed, said,
+                                                                                    unsaid, left):
+    result = judged_by(tmp_path, monkeypatch, check, ran, before=before)
+    assert result.passed is passed and said in result.note, result.note
+    assert unsaid is None or unsaid not in result.note, result.note
+    assert result.left == left
+
+
+LEFT = "## Scenarios left for the run that builds them"
+
+
+@pytest.mark.fr("FR-207")
+@pytest.mark.parametrize("script, kept, shown", [
+    ("bt", {"name": SINCE, "passed": True, "left": [B, C]}, [f"- {B}", f"- {C}"]),
+    ("bt", {"name": "scenarios_pass", "passed": True}, None),
+    ("bf", {"name": SINCE, "passed": False, "left": [B]}, None),
+], ids=["left named", "none left", "only a failing test"])
+def test_the_record_names_the_scenarios_a_tidys_passing_test_left(store, tmp_path, script, kept, shown):
+    target = make_target(tmp_path / "target")
+    run = records.new_run(store, "Tidy the code", str(target), git(target, "rev-parse", "HEAD"))
+    checkout = Workspace.create(target, tmp_path / "ws", run.branch, run.base_commit)
+    walked(store, run.id, script, to_build=(), greens=[[kept]])
+    text = run_record.render(store, records.end(store, run.id, "accepted", "done"), checkout, workflows.TIDY_CODE)
+    if shown is None:
+        assert LEFT not in text, text
+    else:
+        assert [line for line in section(text, LEFT).splitlines() if line.startswith("- ")] == shown, text

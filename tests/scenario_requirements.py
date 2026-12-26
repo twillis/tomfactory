@@ -158,6 +158,9 @@ SCENARIOS = {
     # guard-scenarios-at-red.feature
     "A scenario whose new tests are all guards passes red": ("FR-176", "FR-152"),
     "A passing test not named as a guard is sent back without the whole suite": ("FR-176", "FR-152"),
+    # tidying-beside-an-unbuilt-feature.feature
+    "A tidy beside a signed-off feature not yet built is accepted": ("FR-207",),
+    "A tidy that breaks a scenario which ran before it is still sent back": ("FR-207", "FR-192"),
 }
 
 

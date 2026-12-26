@@ -406,6 +406,15 @@ def counting_starts(gw, run_id, workflow) -> dict[str, str]:
     return starts
 
 
+def scenarios_left(gw, run_id) -> tuple:
+    """The operator's scenarios the run's last passing test left for the run that builds them, as its scenarios check
+    kept them (FR-207); () where it left none."""
+    passing = [step for step in gw.query("steps", {"run_id": run_id, "name": GREEN_FROM}, order="-id") if step.passed]
+    if not passing:
+        return ()
+    return tuple(next((check["left"] for check in passing[0].checks or [] if check.get("left")), ()))
+
+
 def scenario_turns(gw, run_id, workflow) -> list[Turn]:
     """Each scenario's turn, in the order they are built; [] for a run that builds once, as before."""
     found = _scenario_greens(gw, run_id, workflow)
