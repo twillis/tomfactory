@@ -12,7 +12,7 @@ import pytest
 
 from factory import cli, operations, records
 from factory.store import now, open_store
-from tests.conftest import script
+from tests.drivers.runs import script
 
 PHASES = ("design", "tests_and_build", "review_and_docs")
 COST_KEYS = {"id", "target", "kind", "state", "outcome", "created_at", "ended_at", "phases", "total", "change_size",

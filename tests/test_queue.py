@@ -9,7 +9,7 @@ import pytest
 
 from factory import cli, driver, operations, records
 from factory.store import open_store
-from tests.conftest import drive_with, git, PLAN, script
+from tests.drivers.runs import drive_with, git, PLAN, script
 from tests.fake_agent import FakeAgent
 
 

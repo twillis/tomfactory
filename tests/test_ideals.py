@@ -3,7 +3,7 @@ import pytest
 
 from factory import cli, config, operations, records
 from factory.store import open_store
-from tests.conftest import BUILD, drive_with, git, make_target, PLAN, script
+from tests.drivers.runs import BUILD, drive_with, git, make_target, PLAN, script
 from tests.fake_agent import FakeAgent
 
 IDEAL = "Well-defined layers with explicit interfaces between them."

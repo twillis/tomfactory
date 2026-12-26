@@ -6,7 +6,7 @@ Only the cases that push a heading fail before the build; the rest guard the rul
 import pytest
 
 from factory import inputs, run_record
-from tests.conftest import PLAN, git, script
+from tests.drivers.runs import PLAN, git, script
 
 PROMPT = "# T\n\n## The approved plan\n\n{{plan}}"
 FENCED = "# T\n\n## Output\n\n```text\n{{plan}}\n```"

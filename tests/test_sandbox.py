@@ -14,7 +14,7 @@ from factory import checks, config, operations, proc, sandbox
 from factory.checks import CheckContext
 from factory.engine import Step
 from factory.workspace import Workspace
-from tests.conftest import git, record, script
+from tests.drivers.runs import git, record, script
 
 # These test bubblewrap itself, which this machine will not nest: inside the factory's own sandbox (the factory
 # working on itself), they cannot run, and sandbox.py is hand-built, so no such run can change what they test.

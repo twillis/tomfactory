@@ -9,10 +9,10 @@ import pytest
 from factory import dialogue, driver, operations, records
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import (drive_with, git, merged, PLAN, commit_files, planner_says, script, speaks, sprint_settings,
-                            tree)
+from tests.conftest import merged, tree
 from tests.drivers.dialogue import NOTES, TAKEN, noted
-from tests.drivers.runs import LEAD_UNSURE, QUESTION, start
+from tests.drivers.runs import (LEAD_UNSURE, PLAN, QUESTION, commit_files, drive_with, git, planner_says, script,
+                                speaks, sprint_settings, start)
 from tests.fake_agent import FakeAgent
 from tests.test_dialogue import HOW_LOUD, WHO, filled, one_question_waits, over_budget
 

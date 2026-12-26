@@ -2,7 +2,7 @@
 against a scratch codebase through the red driver (tests/drivers/red.py). Markers: tests/scenario_requirements.py."""
 from pytest_bdd import given, scenario, then, when
 
-from tests.drivers.red import OLD, STRICT, run_red, tests_red_ran
+from tests.drivers.red import OLD, STRICT, names_red_ran, red_said
 
 FEATURE = "guard-scenarios-at-red.feature"
 COMMITTED = {"tests/test_other.py": OLD}      # beside the driver's own tests/test_old.py
@@ -37,13 +37,13 @@ def _some_named(ctx):
 
 @when("red runs the scenario's tests")
 def _red_runs(ctx, tmp_path):
-    ctx["result"] = run_red(tmp_path, ctx["written"], COMMITTED, settings=STRICT, already_true=ctx["already_true"])
+    ctx["result"] = red_said(tmp_path, ctx["written"], COMMITTED, settings=STRICT, already_true=ctx["already_true"])
 
 
 @then("red passes without running the whole suite")
 def _passes_alone(ctx, tmp_path):
     assert ctx["result"].passed, ctx["result"].note
-    assert tests_red_ran(tmp_path) == {"test_new_already_holds", "test_new_also_holds"}
+    assert names_red_ran(tmp_path) == {"test_new_already_holds", "test_new_also_holds"}
 
 
 @then("the tests are sent back, naming each passing test not named as a guard")
@@ -55,4 +55,4 @@ def _sent_back(ctx):
 
 @then("the whole suite is not run")
 def _suite_not_run(tmp_path):
-    assert tests_red_ran(tmp_path) == {"test_new_already_holds", "test_new_also_holds"}     # no test_old_still_holds
+    assert names_red_ran(tmp_path) == {"test_new_already_holds", "test_new_also_holds"}     # no test_old_still_holds

@@ -1,8 +1,8 @@
 """A sprint codebase's planning dialogue, scripted, and the build after it."""
 import pytest
 
-from tests.conftest import ARCHITECT, BREAKS, BUILD, DOCUMENT, WRITE_TESTS, commit_files, sprint_settings
-from tests.drivers.runs import planner_says, speaks, start
+from tests.drivers.runs import (ARCHITECT, BREAKS, BUILD, DOCUMENT, WRITE_TESTS, commit_files, planner_says, speaks,
+                                sprint_settings, start)
 
 CONVERGE = {"envelope": {"verdict": "accept", "unbuilt": [], "details": [], "requirement_changes": [],
                          "reasons": ["it matches the plan"], "ideals_broken": []}}

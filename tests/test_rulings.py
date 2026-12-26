@@ -8,7 +8,7 @@ import pytest
 
 from factory import checks, config, operations, workflows, engine
 from factory.store import open_store
-from tests.conftest import aligned_round, commit_files, drive_with, planner_says, speaks
+from tests.drivers.runs import aligned_round, commit_files, drive_with, planner_says, speaks
 from tests.drivers.dialogue import sprint     # noqa: F401 (sprint is a fixture)
 from tests.fake_agent import FakeAgent
 

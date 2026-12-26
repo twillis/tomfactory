@@ -4,8 +4,8 @@ import pytest
 from pytest_bdd import given, scenario, then, when
 
 from tests.drivers.dialogue import BUILD_TO_THE_END, NOT_TAKEN, NOTES, TAKEN, noted, sprint  # noqa: F401 (a fixture)
-from tests.drivers.runs import (agree, agreed_choices, approve, plan_decisions, plan_recorded, plan_text,
-                                steps_recorded, waiting_for)
+from tests.drivers.runs import (agree, agreed_choices, approve, plan_decisions, plan_recorded, plan_text, run_ended,
+                                run_standing, steps_recorded, waiting_for)
 
 FEATURE = "taking-a-plan-note.feature"
 
@@ -46,7 +46,8 @@ def _numbered(ctx):
 @when("the operator agrees to it, taking one note by its number")
 def _agrees_taking(ctx, home):
     ctx["steps"] = steps_recorded(home, ctx["run"].id)
-    ctx["agreed"] = agree(ctx["run"].id, take=[2])
+    agree(ctx["run"].id, take=[2])
+    ctx["agreed"] = run_standing(home, ctx["run"].id)[0]
 
 
 @then("the plan is agreed without another round of planning")
@@ -58,12 +59,13 @@ def _agreed(ctx, home):
     assert f"Note 1, the architect: {NOTES[0]}" in not_taken and f"Note 3, the plan check: {NOTES[2]}" in not_taken
     assert agreed_choices(home, run_id)[-1] == {"version": 2, "took": [2]}
     assert steps_recorded(home, run_id) == ctx["steps"]       # no round ran
-    assert (ctx["agreed"].state, waiting_for(run_id)) == ("awaiting_approval", "approval")
+    assert (ctx["agreed"], waiting_for(run_id)) == ("awaiting_approval", "approval")
 
 
 @then("the test writer and the builder are given that note as part of the plan")
-def _given_it(ctx):
-    assert approve(ctx["run"].id).outcome == "accepted"
+def _given_it(ctx, home):
+    approve(ctx["run"].id)
+    assert run_ended(home, ctx["run"].id).outcome == "accepted"
     for task in ("# Task: write the tests", "# Task: build the change"):
         prompt = next(call["prompt"] for call in ctx["fake"].calls if call["prompt"].startswith(task))
         assert NOTES[1] in taken_and_not(prompt)[0], task       # its place: the note is in the plan either way

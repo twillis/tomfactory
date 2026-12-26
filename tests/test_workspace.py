@@ -3,7 +3,8 @@ import pytest
 
 from factory import workspace
 from factory.workspace import Workspace
-from tests.conftest import git, tree
+from tests.conftest import tree
+from tests.drivers.runs import git
 
 
 @pytest.fixture

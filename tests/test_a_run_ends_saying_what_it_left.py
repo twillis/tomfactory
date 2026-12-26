@@ -3,16 +3,12 @@ guard. Markers here and in tests/scenario_requirements.py's SCENARIOS."""
 import pytest
 from pytest_bdd import given, scenario, then, when
 
-import tests.test_trying_breaks_quickly as quick
-from factory import carrier, cli, engine, inputs, records, workflows
-from factory.engine import CheckResult, Run, StepResult
-from tests.conftest import (ARCHITECT, BREAKS, BUILD, DOCUMENT, SOUND, WRITE_TESTS, aligned_round, commit_files,
-                            sprint_settings)
 from tests.drivers.dialogue import RETRO
-from tests.test_survivors import STRENGTHENED
+from tests.drivers.routes import Next, new_run, recorded, store, told_of_failure, what_follows  # noqa: F401
+from tests.drivers.runs import (ARCHITECT, BREAKS, BUILD, DOCUMENT, SOUND, STRENGTHENED, WRITE_TESTS, aligned_round,
+                                commit_files, end_line, left_for_the_merge, run_ended, sprint_settings)
 
 FEATURE = "a-run-ends-saying-what-it-left.feature"
-store = quick.store
 FOUND = "the Then step 'the greeting is shown' asserts nothing about the greeting"
 WEAK = {"envelope": {"verdict": "weak_then", "unbuilt": [], "details": [FOUND], "requirement_changes": [],
                      "reasons": [FOUND], "ideals_broken": []}}
@@ -33,26 +29,21 @@ def test_an_accepted_run_whose_findings_were_left_for_the_merge_says_so():
 
 @given("a run whose break-hunting has already sent the tests back to be strengthened once")
 def _strengthened_once(ctx, store):
-    ctx["store"], ctx["run"] = store, records.new_run(store, request="Build it", target="/tmp/t", base_commit="abc")
-    quick.recorded(store, ctx["run"].id, "check_survivors", failure="check")
-    quick.recorded(store, ctx["run"].id, "strengthen_tests")
+    ctx["run_id"] = run_id = new_run(store)
+    recorded(store, run_id, "check_survivors", failure="check")
+    recorded(store, run_id, "strengthen_tests")
 
 
 @when("the final review finds a Then step that checks less than its sentence says")
-def _weak_then(ctx):
-    store, run, converge = ctx["store"], ctx["run"], engine.get("converge", workflows.SPRINT_STEPS)
-    step = records.start_step(store, run.id, "converge", "agent", "reviewer", "")
-    records.finish_step(store, step.id, WEAK["envelope"], [{"name": "verdict", "passed": False, "note": FOUND}],
-                        False, "check")
-    result = StepResult(False, "check", CheckResult(False, FOUND, name="verdict"), verdict="weak_then")
-    carried = carrier.Carried(store, run.id, workflows.SPRINT_STEPS, *([None] * 5))
-    ctx["then"] = engine.next_step(converge, result, **carrier._engine_inputs(carried, run, converge))
+def _weak_then(ctx, store):
+    recorded(store, ctx["run_id"], "converge", WEAK["envelope"], failure="check", note=FOUND)
+    ctx["then"] = what_follows(store, ctx["run_id"], "converge", verdict="weak_then", note=FOUND)
 
 
 @then("the tests are sent back to be strengthened, with the review's findings")
-def _sent_back(ctx):
-    assert ctx["then"] == Run("strengthen_tests"), ctx["then"]
-    assert FOUND in inputs.INPUTS["failure"](inputs.Sources(ctx["store"], ctx["run"], None, None, None))
+def _sent_back(ctx, store):
+    assert ctx["then"] == Next("strengthen_tests"), ctx["then"]
+    assert FOUND in told_of_failure(store, ctx["run_id"])
 
 
 @given("a run in which a step's findings were recorded and not chased, its tries used")
@@ -62,13 +53,13 @@ def _weak_twice(ctx):
 
 
 @when("the run ends accepted")
-def _ends(ctx, cycle, target):
-    ctx["run"], _, ctx["store"], _ = cycle(ctx["entries"], target=commit_files(target, sprint_settings()))
-    assert ctx["run"].outcome == "accepted", ctx["run"].reason
+def _ends(ctx, cycle, target, home):
+    ctx["run"], _, _, _ = cycle(ctx["entries"], target=commit_files(target, sprint_settings()))
+    ended = run_ended(home, ctx["run"].id)
+    assert ended.outcome == "accepted", ended.reason
 
 
 @then("its end line says it was accepted with findings left for the merge, and names the step")
-def _says_so(ctx):
-    assert "accepted — with findings left for the merge, from the converge step" in cli.ended(ctx["run"])
-    left = ctx["store"].query("events", {"run_id": ctx["run"].id, "kind": "left"})
-    assert [event.payload["step"] for event in left] == ["converge"]
+def _says_so(ctx, home):
+    assert "accepted — with findings left for the merge, from the converge step" in end_line(home, ctx["run"].id)
+    assert left_for_the_merge(home, ctx["run"].id) == ["converge"]

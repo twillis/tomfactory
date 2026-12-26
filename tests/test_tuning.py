@@ -13,12 +13,12 @@ import pytest
 from factory import cli, config, dialogue, driver, operations, records, run_record, workflows, engine
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import (BUILD, CODE, DOCUMENT, REVIEW, TEST, WRITE_TESTS, aligned_round, commit_files,
-                            drive_with, git, merges, planner_says, script, speaks, sprint_settings)
 from tests.drivers.dialogue import BUILD_TO_THE_END, sprint     # noqa: F401 (sprint is a fixture)
-from tests.drivers.runs import start
+from tests.drivers.runs import (BUILD, CODE, DOCUMENT, REVIEW, TEST, WRITE_TESTS, aligned_round, commit_files,
+                                drive_with, git, merges, planner_says, script, speaks, sprint_settings, start,
+                                steps_run)
 from tests.fake_agent import FakeAgent
-from tests.test_dialogue import HOW_LOUD, SPEAKERS, WHO, filled, names, prompts_of
+from tests.test_dialogue import HOW_LOUD, SPEAKERS, WHO, filled, prompts_of
 
 SAME = "Who should be greeted first? a) the operator  b) a guest"
 
@@ -40,7 +40,7 @@ def test_the_architect_and_the_plan_check_reply_with_blocking_points_and_notes_a
 def test_a_round_with_only_notes_is_aligned_and_the_notes_are_shown_beside_the_plan(home, sprint, fake_notify):
     note = "the greeting could live in a constant"
     run, _ = start(sprint, [speaks(), planner_says(), speaks(blocking=(), notes=[note]), speaks(blocking=())])
-    assert names(home, run) == SPEAKERS                                       # one round: a note holds nothing open
+    assert steps_run(home, run.id) == SPEAKERS                               # one round: a note holds nothing open
     assert operations.waiting(run.id)["for"] == "agreement"
     shown = operations.plan(run.id).text
     assert note in shown and "Notes" in shown
@@ -53,7 +53,7 @@ def test_a_blocking_point_goes_round_again_and_its_notes_reach_the_planner_with_
     blocking, note = "greet() is hello() in the plan's test: the build cannot pass", "name the module greeting"
     run, fake = start(sprint, [speaks(), planner_says(), speaks(blocking=(), notes=[note]),
                                speaks(blocking=[blocking]), *aligned_round()])
-    assert names(home, run) == SPEAKERS * 2
+    assert steps_run(home, run.id) == SPEAKERS * 2
     assert blocking in fake.calls[5]["prompt"] and note in fake.calls[5]["prompt"]
     assert "Blocking:" in fake.calls[5]["prompt"]
 

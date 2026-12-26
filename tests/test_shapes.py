@@ -3,7 +3,7 @@ codebase's own command and reported to the architect, never a gate. The factory 
 import pytest
 
 from factory import checks, config, workflows
-from tests.conftest import BUILD, git, names, record, script
+from tests.drivers.runs import BUILD, git, names, record, script
 
 # A stand-in for a codebase's checker, committed in the target: a function whose name starts `odd` fits no shape.
 CHECKER = '''\

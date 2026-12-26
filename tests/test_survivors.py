@@ -6,12 +6,10 @@ import pytest
 from factory import checks, engine, workflows
 from factory.engine import CheckResult, Rework, Run, StepResult
 from factory.store import Row
-from tests.conftest import BREAKS, names, record, script
+from tests.drivers.runs import BREAKS, STRENGTHENED, names, record, script
 
 SURVIVOR = {"test": "tests.test_hello::test_greets in hello.py", "break": "'hello' -> 'hullo'",
             "why": "it would greet wrongly"}
-STRENGTHENED = {"envelope": {"summary": "test_greets now compares the whole greeting",
-                             "strengthened": ["tests/test_hello.py"]}}
 
 
 def breaks_that_survive(times):

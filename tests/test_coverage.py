@@ -3,7 +3,7 @@ last commit, and a smell when it falls below a floor or drops too far (FR-110)."
 import pytest
 
 from factory import config
-from tests.conftest import git, record, script
+from tests.drivers.runs import git, record, script
 
 # A test command that runs the tests, then writes a coverage.py JSON report: 95% before the build, and after it
 # (once hello.py exists) whatever after.txt says.

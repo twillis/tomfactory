@@ -6,7 +6,8 @@ import tomllib
 import pytest
 
 from factory import checks, config, known_good, operations
-from tests.conftest import BUILD, ROOT, commit_files, git, script
+from tests.conftest import ROOT
+from tests.drivers.runs import BUILD, commit_files, git, script
 
 GUARD = "guard.py"
 SETTINGS = config.DEFAULT_FACTORY_TOML.replace("hand_built = []", f'hand_built = ["{GUARD}", "gates/"]')

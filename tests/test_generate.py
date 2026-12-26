@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from factory import checks, config, inputs, records, sandbox
-from tests.conftest import BUILD, CODE, git, names, record, script
+from tests.drivers.runs import BUILD, CODE, git, names, record, script
 
 GEN = ("import pathlib, sys\n"
        "spec = pathlib.Path('spec.txt').read_text().strip()\n"

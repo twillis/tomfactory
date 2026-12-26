@@ -8,8 +8,8 @@ import pytest
 from factory import carrier, checks, config, engine, inputs, records, run_record, workflows
 from factory.checks import CheckContext
 from factory.workspace import Workspace
-from tests.conftest import git, make_target, section
-from tests.test_trying_breaks_quickly import store  # noqa: F401  (its clock moves on at each record)
+from tests.drivers.routes import store  # noqa: F401  (its clock moves on at each record)
+from tests.drivers.runs import git, make_target, section
 
 A, B, C = (f"features/n.feature: {title}" for title in ("One", "Two", "Three"))
 FEATURE = "Feature: N\n" + "".join(f"  Scenario: {t}\n    Then {t.lower()}\n" for t in ("One", "Two", "Three"))

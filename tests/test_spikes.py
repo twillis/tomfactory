@@ -13,7 +13,7 @@ from factory import store as store_module
 from factory.operations import Refused
 from factory.store import open_store
 from factory.engine import END_AS_FOUND, End, Run, StepResult, CheckResult
-from tests.conftest import commit_files, git, to_the_end
+from tests.drivers.runs import commit_files, git, names, to_the_end
 from tests.fake_agent import FakeAgent
 
 PROBING = config.DEFAULT_FACTORY_TOML.replace('probe_command = ""', 'probe_command = "python {path}"')
@@ -61,10 +61,6 @@ def spike(home, tmp_path, entries, toml=PROBING, name="spike-target"):
     fake = FakeAgent(entries)
     run, waits = to_the_end(target, fake, "Is there a person root yet?", run_kind="spike")
     return run, fake, open_store(home), target, waits
-
-
-def names(store, run):
-    return [s.name for s in store.query("steps", {"run_id": run.id})]
 
 
 def subjects(target, run):

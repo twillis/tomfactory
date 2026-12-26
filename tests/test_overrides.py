@@ -5,7 +5,8 @@ import pytest
 from factory import cli, config, operations, workflows
 from factory.operations import Refused
 from factory.engine import Rework
-from tests.conftest import BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, REVIEW, WRITE_TESTS
+from tests.drivers.runs import (BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, REVIEW,
+                                WRITE_TESTS)
 from tests.fake_agent import FakeAgent
 
 

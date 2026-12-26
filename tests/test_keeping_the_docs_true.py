@@ -1,12 +1,12 @@
 """Keeping the docs true (FR-198 to FR-201): the documenter fixes what the change made untrue, a new codebase's
 documenter may write its README, the final reviews name an untrue doc, and the docs name nothing the factory does not
-have. Scenarios 4 and 5 are bound with the route, in tests/test_untrue_doc_route.py; every scenario's requirement
-marker comes from tests/scenario_requirements.py's SCENARIOS."""
+have. Scenarios 4 and 5 are bound with the route, in tests/test_untrue_doc_route.py, and the route's unit tests are in
+tests/test_workflow.py; every scenario's requirement marker comes from tests/scenario_requirements.py's SCENARIOS."""
 import pytest
 from pytest_bdd import given, parsers, scenario, then, when
 
 from tests.drivers.docs import REVIEWING, UNTRUE_DOCS, known_names, named, the_readme_and_manual, unknown
-from tests.drivers.runs import init_target, script, settings_at_head, settings_file, told
+from tests.drivers.runs import docs_paths_at_head, init_target, script, settings_file, told
 
 FEATURE = "keeping-the-docs-true.feature"
 KINDS = {"factory command": "command", "setting in a .factory.toml": "setting",
@@ -84,7 +84,7 @@ def _made(ctx, tmp_path):
 
 @then("its documenter may write README.md, as well as docs/ and CHANGELOG.md")
 def _may_write_readme(ctx):
-    assert {"README.md", "docs/", "CHANGELOG.md"} <= set(settings_at_head(ctx["made"]).docs_paths)
+    assert {"README.md", "docs/", "CHANGELOG.md"} <= set(docs_paths_at_head(ctx["made"]))
 
 
 @when("the review step's prompt is written")

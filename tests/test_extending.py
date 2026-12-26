@@ -14,7 +14,7 @@ from factory.operations import Refused
 
 from factory import checks, config, own_files, workflows, engine, workspace
 from factory.engine import Step
-from tests.conftest import script
+from tests.drivers.runs import script
 
 
 def table_with(monkeypatch, after, new, **replace_previous):

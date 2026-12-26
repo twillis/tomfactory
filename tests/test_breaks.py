@@ -14,38 +14,13 @@ from factory.checks import CheckContext
 from factory.engine import Step
 from factory.store import Row
 from factory.workspace import Workspace
-from tests.conftest import commit_files, git
+from tests.drivers.breaks import BDD, SCENARIOS, Records, WithBreaks, a_break
+from tests.drivers.red import NARROWED
+from tests.drivers.runs import commit_files, git
 
 CALC = "def double(x):\n    return x * 2\n"
 TESTS = ("from calc import double\n\n\ndef test_doubles():\n    assert double(2) == 4\n\n\n"
          "def test_gives_an_int():\n    assert isinstance(double(2), int)\n")
-NARROWED = {"red_command": "python -m pytest -q -p no:cacheprovider --junitxml=red-report.xml {paths}",
-            "test_report": "red-report.xml"}
-
-
-def a_break(test="test_doubles", find="x * 2", replace="x * 3", file="calc.py", why="it would return the wrong value"):
-    return {"file": file, "find": find, "replace": replace, "test": test, "why": why}
-
-
-class Records:
-    """The factory's records, as far as the check reads them: the breaker's proposal, the baseline's check (the tests
-    there before) and the test writer's `already_true`. A step it holds no row for has none."""
-
-    def __init__(self, breaks=None, known=None, already_true=None):
-        self.run = Row(id=1)
-        self.steps = {}
-        if breaks is not None:
-            self.steps["propose_breaks"] = [Row(produced={"breaks": breaks})]
-        if known is not None:
-            self.steps["baseline"] = [Row(checks=[{"name": "baseline", "known": known}])]
-        if already_true is not None:
-            self.steps["write_tests"] = [Row(produced={"summary": "tests", "already_true": already_true})]
-
-    def query(self, table, where=None, order=None, limit=None):
-        assert table == "steps" and where["run_id"] == 1
-        rows = self.steps.get(where["name"], [])
-        rows = rows[::-1] if order == "-id" else rows
-        return rows[:limit] if limit else rows
 
 
 @pytest.fixture
@@ -211,24 +186,12 @@ def test_the_final_reviews_show_the_breaks_and_record_a_survivor_without_sending
 
 DOUBLING = "Feature: Doubling\n  Scenario: Two doubles to four\n    Then two doubles to four\n"
 SCENARIO = "features/doubling.feature: Two doubles to four"
-BDD = " -p pytest_bdd.plugin --cucumberjson=scenarios.json"      # the fake codebases load no plugin unasked
-SCENARIOS = {"red_command": NARROWED["red_command"] + BDD, "test_report": "red-report.xml",
-             "scenario_report": "scenarios.json", "hand_built": ("features/",)}
 
 
 def doubling_glue(then):
     return ("from pytest_bdd import scenario, then\n\nfrom calc import double\n\n\n"
             "@scenario('../features/doubling.feature', 'Two doubles to four')\ndef test_doubling():\n    pass\n\n\n"
             f"@then('two doubles to four')\ndef _():\n    assert {then}\n")
-
-
-class WithBreaks(Records):
-    """The records as `check_scenario_breaks` reads them: the break check's result, and the baseline's scenarios."""
-
-    def __init__(self, tried, before=()):
-        super().__init__()
-        self.steps["try_breaks"] = [Row(checks=[{**dataclasses.asdict(tried), "name": checks.BREAKS_CHECK}])]
-        self.steps["baseline"] = [Row(checks=[{"name": "baseline", "scenarios": list(before)}])]
 
 
 @pytest.mark.fr("FR-194")

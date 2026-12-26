@@ -8,10 +8,10 @@ import pytest
 from factory import cli, operations, records
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import aligned_round, blob_of, commit_files, git, merged, script, to_the_end
+from tests.conftest import merged
 from tests.drivers.dialogue import BUILD_TO_THE_END
-from tests.drivers.runs import not_driven, start
-from tests.drivers.sign_offs import CHANGED, F, GREET, RECORD, codebase, signed, written
+from tests.drivers.runs import aligned_round, blob_of, commit_files, git, not_driven, script, start, to_the_end
+from tests.drivers.sign_offs import CHANGED, F, GREET, RECORD, codebase, feature_given, fingerprint, signed, written
 from tests.fake_agent import FakeAgent
 from tests.test_dialogue import stopped
 
@@ -50,10 +50,10 @@ def test_a_feature_is_shown_as_markdown_made_from_its_lines(text, shown, hidden)
 def test_a_feature_is_given_as_its_text_and_fingerprint_and_anything_else_is_refused(tmp_path, name, given):
     target = written(codebase(tmp_path), {F: GREET, "README.md": "# x\n"})
     if given:
-        assert operations.scenarios(name, target) == {"feature": F, "fingerprint": blob_of(GREET), "text": GREET}
+        assert feature_given(name, target) == {"feature": F, "fingerprint": blob_of(GREET), "text": GREET}
         return
     with pytest.raises(Refused):
-        operations.scenarios(name, target)
+        feature_given(name, target)
 
 
 @pytest.mark.fr("FR-203")
@@ -82,7 +82,7 @@ def test_the_fingerprint_is_of_the_files_exact_bytes_so_the_gate_reads_it_signed
     from factory import sign_offs
     target = written(codebase(tmp_path), {F: ""})
     (target / F).write_bytes(data)
-    shown = operations.scenarios(F, target)["fingerprint"]
+    shown = fingerprint(F, target)
     assert shown == blob_of(data)
     operations.sign_off(F, target, "Yes", shown)
     assert sign_offs.unsigned(target, git(target, "rev-parse", "HEAD"), ("features/",)) == []

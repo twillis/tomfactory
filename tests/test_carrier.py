@@ -12,10 +12,9 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from factory import driver, engine, operations, records, workflows
 from factory.agent import AgentResult
 from factory.store import open_store
-from tests.conftest import (BUILD, PLAN, WRONG, aligned_round, commit_files, drive_with, names, script,
-                            sprint_settings, to_the_end)
 from tests.drivers.dialogue import BUILD_TO_THE_END
-from tests.drivers.runs import LEAD_KNOWS, QUESTION
+from tests.drivers.runs import (BUILD, LEAD_KNOWS, PLAN, QUESTION, WRONG, aligned_round, commit_files, drive_with,
+                                names, script, sprint_settings, to_the_end)
 from tests.fake_agent import FakeAgent
 from tests.test_dialogue import STILL
 from tests.test_questions import MEASURE

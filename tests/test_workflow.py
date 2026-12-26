@@ -284,3 +284,40 @@ def test_the_planner_and_reviewer_are_told_what_kind_of_run_it_is(run_kind, told
 def test_an_advisory_step_that_asks_is_asked_like_any_step(result, expected):
     """Run 184's architect asked for a measurement and was passed over: the run went on without its work."""
     assert engine.next_step(step("architecture_review"), result, {}, 3, asked={}, sent=()) == expected
+
+
+# ---- a doc the change made untrue goes back to the documenter once, then the run is rejected (FR-197) ----
+
+@pytest.mark.fr("FR-197")
+@pytest.mark.parametrize("workflow, final", [(workflows.STEPS, "review"), (workflows.SPEC_KIT_STEPS, "converge"),
+                                             (workflows.SPRINT_STEPS, "converge")],
+                         ids=["plain", "spec kit", "sprint"])
+def test_a_final_review_sends_an_untrue_doc_to_the_documenter_once_then_rejects(workflow, final):
+    route = step(final, workflow).routes["untrue_doc"]
+    assert isinstance(route, Rework) and route.step == "mend_docs" and route.at_most == 1
+    assert isinstance(route.then, End) and route.then.outcome == "rejected"
+    mend = step("mend_docs", workflow)
+    assert mend.on_pass == final
+    assert mend.inputs == (*step("document", workflow).inputs, "failure")
+    assert "docs_paths" in step(final, workflow).inputs
+
+
+@pytest.mark.fr("FR-197")
+@pytest.mark.parametrize("workflow", [workflows.TIDY_TESTS, workflows.TIDY_CODE], ids=["tidy-tests", "tidy-code"])
+def test_a_tidy_has_no_documenter_to_send_an_untrue_doc_to(workflow):
+    assert "mend_docs" not in {entry.name for entry in workflow}
+    assert "untrue_doc" not in step("review", workflow).routes
+
+
+@pytest.mark.fr("FR-197")
+@pytest.mark.parametrize("workflow, overrides, expected", [
+    (workflows.SPRINT_STEPS, {"converge": {"rework_at_most": 3}}, {"rework": 3, "weak_then": 3, "untrue_doc": 1}),
+    (workflows.STEPS, {"review": {"rework_at_most": 3}}, "needs a capped rework route"),
+], ids=["converge: the setting leaves the untrue-doc route at once", "review: nothing else to cap, refused"])
+def test_a_codebase_cannot_change_the_untrue_doc_routes_once(workflow, overrides, expected):
+    if isinstance(expected, str):
+        with pytest.raises(ValueError, match=expected):
+            workflows.overridden(workflow, overrides)
+        return
+    converge = step("converge", workflows.overridden(workflow, overrides))
+    assert {verdict: route.at_most for verdict, route in converge.routes.items()} == expected

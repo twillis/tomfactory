@@ -7,7 +7,7 @@ from factory import checks, config, operations
 from factory.checks import CheckContext
 from factory.engine import Step
 from factory.workspace import Workspace
-from tests.conftest import commit_files, git
+from tests.drivers.runs import commit_files, git
 
 PASSING = "def test_ok():\n    assert True\n"
 FAILING = "def test_bad():\n    assert 1 == 2, 'one is not two'\n"

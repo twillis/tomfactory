@@ -10,7 +10,7 @@ import pytest
 from factory import operations, workflows, engine
 from factory.store import open_store
 from factory.engine import END_ACCEPTED, WAIT, End, Replan, Rework, Step
-from tests.conftest import drive_with, git
+from tests.drivers.runs import drive_with, git
 from tests.fake_agent import FakeAgent
 
 # ---- a whole run on a made-up table: two waits, a rework, and a replan ----

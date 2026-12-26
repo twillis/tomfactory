@@ -5,7 +5,7 @@ import sys
 import pytest
 
 from factory import config, workspace
-from tests.conftest import git
+from tests.drivers.runs import git
 
 
 @pytest.mark.fr("FR-020")

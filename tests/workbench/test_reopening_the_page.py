@@ -12,6 +12,7 @@ import pytest
 from playwright.sync_api import expect
 from pytest_bdd import given, parsers, scenarios, then, when
 
+from tests.drivers.workbench.app import entries_held
 from tests.drivers.workbench.page_in_browser import address, open_page
 
 scenarios("reopening-the-page.feature")
@@ -150,9 +151,9 @@ def _only_from_its_own_page(ctx, serve, start, factory):
         other = open_page(page.context.new_page(), f"http://{host}:{serve(start('0ther')).server_address[1]}",
                           token="0ther")
         loaded(other)
-        before = (shows(factory), len(app.conversation.state()["entries"]))
+        before = (shows(factory), entries_held(app))
         assert refused_from(other, port) == (403, 403), f"a page on {host} is not refused"
-        assert (shows(factory), len(app.conversation.state()["entries"])) == before, f"a page on {host} got in"
+        assert (shows(factory), entries_held(app)) == before, f"a page on {host} got in"
 
 
 def refused_from(other, port):

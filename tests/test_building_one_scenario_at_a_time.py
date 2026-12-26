@@ -1,13 +1,14 @@
 """Glue of features/building-one-scenario-at-a-time.feature (FR-205), run by the fake agent through the carrier on a
-scratch codebase set as tests/test_breaks.py's SCENARIOS (a red_command: every green but the last is focused). Its
+scratch codebase set as tests/drivers/breaks.py's SCENARIOS (a red_command: every green but the last is focused). Its
 fake build never mends a test, so each test step's commit is the build's. Markers: tests/scenario_requirements.py."""
 import subprocess
 
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from factory import config, run_record
-from tests.conftest import BREAKS, DOCUMENT, PLAN, REVIEW, SOUND, git, names, section, signed_off
-from tests.test_breaks import BDD, SCENARIOS
+from tests.drivers.breaks import BDD, REPORTS_IGNORED, SCENARIOS
+from tests.drivers.runs import (BREAKS, DOCUMENT, PLAN, REVIEW, SOUND, check_said, failing_each, git, passed_each,
+                                record_section, run_branch, run_ended, settings_file, signed_off, step_commits,
+                                steps_run)
 
 scenarios("building-one-scenario-at-a-time.feature")
 
@@ -16,14 +17,14 @@ TITLES, WORDS = ("One is one", "Two is two", "Three is three"), ("one", "two", "
 NUMBERS = "Feature: Numbers\n" + "".join(f"  Scenario: {t}\n    Then {w} is {w}\n" for t, w in zip(TITLES, WORDS))
 PAIRED = ("Feature: Pair\n  Scenario: First of two\n    Then it is first\n"
           "  Scenario: Second of two\n    Then it is too\n")
-SETTINGS = config.factory_toml(**SCENARIOS, test_command="python -m pytest -q -p no:cacheprovider" + BDD)
+SETTINGS = settings_file(**SCENARIOS, test_command="python -m pytest -q -p no:cacheprovider" + BDD)
 LOOP = ["write_tests", "red", "build", "test"]
 RETRIED = ["baseline", *LOOP, "write_tests", "red", "build", "test", "build", "test", "write_tests"]
 TIDIED = {"envelope": {"summary": "tidied", "files_changed": ["ok.py"]}, "files": {"ok.py": "VALUE = 2\n"}}
 
 
 def codebase(feature, text):
-    return {".factory.toml": SETTINGS, ".gitignore": config.DEFAULT_GITIGNORE + "red-report.xml\nscenarios.json\n",
+    return {".factory.toml": SETTINGS, ".gitignore": REPORTS_IGNORED,
             "tests/test_ok.py": "def test_ok():\n    pass\n", "ok.py": "VALUE = 1\n", **signed_off({feature: text})}
 
 
@@ -48,21 +49,12 @@ def go(ctx, cycle):
     kind = ctx.get("kind", "change")
     entries = ctx.get("entries") or [{"envelope": PLAN}, wrote(1), built(1), wrote(2), *ctx["second"], built(1, 2),
                                      wrote(3), built(1, 2, 3), BREAKS, SOUND, DOCUMENT, REVIEW]
-    ctx["run"], ctx["fake"], ctx["store"], ctx["target"] = cycle(
+    ctx["run"], ctx["fake"], _, ctx["target"] = cycle(
         entries, files=ctx["files"], run_kind=kind, attempts=3 if kind == "change" else 1, request="Count to three")
 
 
-def steps_named(ctx, name):
-    return [s for s in ctx["store"].query("steps", {"run_id": ctx["run"].id}) if s.name == name]
-
-
-def commit_of(ctx, step):
-    found = ctx["store"].query("events", {"run_id": ctx["run"].id, "step_id": step.id, "kind": "commit"})
-    return found[0].payload["commit"]
-
-
-def on_branch(ctx, sha):
-    asked = ["git", "merge-base", "--is-ancestor", sha, ctx["run"].branch]
+def on_branch(ctx, home, sha):
+    asked = ["git", "merge-base", "--is-ancestor", sha, run_branch(home, ctx["run"].id)]
     return subprocess.run(asked, cwd=ctx["target"]).returncode == 0
 
 
@@ -91,58 +83,61 @@ def _second_wrong(ctx, cycle, how):
 
 
 @then("each scenario in turn fails before its build and passes after it, in the order the feature gives them")
-def _in_turn(ctx):
-    assert ctx["run"].outcome == "accepted", ctx["run"].reason
-    assert names(ctx["store"], ctx["run"])[1:15] == ["baseline", *LOOP * 3, "propose_breaks"]
+def _in_turn(ctx, home):
+    run_id = ctx["run"].id
+    ended = run_ended(home, run_id)
+    assert ended.outcome == "accepted", ended.reason
+    assert steps_run(home, run_id)[1:15] == ["baseline", *LOOP * 3, "propose_breaks"]
     assert "scenario 3 of 3" in " ".join(ctx["fake"].calls[5]["prompt"].split())     # the third test writer's
-    for k, (red, test) in enumerate(zip(steps_named(ctx, "red"), steps_named(ctx, "test")), 1):
-        failing = next(c["failing"] for c in red.checks if c["name"] == "tests_fail_first")["tests"]
-        assert red.passed and test.passed and failing and all(f"test_s{k}" in t["test"] for t in failing), failing
+    each = zip(passed_each(home, run_id, "red"), passed_each(home, run_id, "test"),
+               failing_each(home, run_id, "red", "tests_fail_first"))
+    for k, (red, test, failing) in enumerate(each, 1):
+        assert red and test and failing and all(f"test_s{k}" in t for t in failing), failing
 
 
 @then("each scenario's build is a commit of its own on the run's branch, naming the scenario")
-def _committed(ctx):
-    for k, test in enumerate(steps_named(ctx, "test"), 1):
-        sha = commit_of(ctx, test)
+def _committed(ctx, home):
+    for k, sha in enumerate(step_commits(home, ctx["run"].id, "test"), 1):
         message = git(ctx["target"], "log", "-1", "--format=%B", sha)
         assert message.startswith(f"Build for scenario {k}/3") and f"Scenario: {F}: {TITLES[k - 1]}" in message
-        assert on_branch(ctx, sha), sha
+        assert on_branch(ctx, home, sha), sha
 
 
 @then("only the second scenario's build is tried again")
-def _retried(ctx):
-    assert ctx["run"].outcome == "accepted", ctx["run"].reason
-    assert names(ctx["store"], ctx["run"])[1:13] == RETRIED and not steps_named(ctx, "test")[1].passed
+def _retried(ctx, home):
+    run_id = ctx["run"].id
+    ended = run_ended(home, run_id)
+    assert ended.outcome == "accepted", ended.reason
+    assert steps_run(home, run_id)[1:13] == RETRIED and not passed_each(home, run_id, "test")[1]
     told = " ".join(ctx["fake"].calls[5]["prompt"].split())      # plan, W1, B1, W2, the failing B2, then this
     assert "scenario 2 of 3" in told and f"`{F}: {TITLES[1]}`" in told
 
 
 @then("the first scenario's commit is kept as it was")
-def _kept(ctx):
-    sha = commit_of(ctx, steps_named(ctx, "test")[0])
+def _kept(ctx, home):
+    sha = step_commits(home, ctx["run"].id, "test")[0]
     assert git(ctx["target"], "log", "-1", "--format=%s", sha).startswith("Build for scenario 1/3")
-    assert on_branch(ctx, sha), sha
+    assert on_branch(ctx, home, sha), sha
 
 
 @then("the second scenario's build is sent back, naming the first scenario")
-def _sent_back(ctx):
-    assert names(ctx["store"], ctx["run"])[1:13] == RETRIED
-    note = next(c["note"] for c in steps_named(ctx, "test")[1].checks if c["name"] == "tests_pass")
+def _sent_back(ctx, home):
+    assert steps_run(home, ctx["run"].id)[1:13] == RETRIED
+    note = check_said(home, ctx["run"].id, "test", "tests_pass", 1).note
     assert f"{F}: {TITLES[0]} (did not pass)" in note, note
 
 
 @then("each scenario is shown with its failing result, its passing result and its commit")
-def _shown(ctx):
-    record = git(ctx["target"], "show", f"{ctx['run'].branch}:{run_record.name(ctx['run'])}")
-    table = section(record, "## The scenarios, one at a time").splitlines()
-    for title, test in zip(TITLES, steps_named(ctx, "test")):
+def _shown(ctx, home):
+    table = record_section(ctx["target"], home, ctx["run"].id, "## The scenarios, one at a time").splitlines()
+    for title, sha in zip(TITLES, step_commits(home, ctx["run"].id, "test")):
         row = next(line for line in table if title in line)
-        assert "failed (1 failing)" in row and " passed " in row and commit_of(ctx, test)[:7] in row, row
+        assert "failed (1 failing)" in row and " passed " in row and sha[:7] in row, row
 
 
 @then("it is built in one step, as before")
-def _as_before(ctx):
-    built_as = names(ctx["store"], ctx["run"])
+def _as_before(ctx, home):
+    built_as = steps_run(home, ctx["run"].id)
     assert built_as[1:4] == ["baseline", "tidy_code", "test"] and not {"write_tests", "red"} & set(built_as)
-    said = next(c for c in steps_named(ctx, "test")[0].checks if c["name"] == "scenarios_pass")
-    assert not said["passed"] and all(f"{PAIR}: {t} of two (not run)" in said["note"] for t in ("First", "Second"))
+    said = check_said(home, ctx["run"].id, "test", "scenarios_pass", 0)
+    assert not said.passed and all(f"{PAIR}: {t} of two (not run)" in said.note for t in ("First", "Second"))
