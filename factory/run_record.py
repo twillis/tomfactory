@@ -186,6 +186,7 @@ def render(store, run, checkout, workflow) -> str:
         lines += [f"| {s.name} | {s.attempt} | {_result(s)} |" for s in steps]
         lines += ["", f"**Outcome: {run.outcome}.** {run.reason}", ""]
         lines += _scenarios(records.scenario_turns(store, run.id, workflow))
+        lines += _left(records.scenarios_left(store, run.id))
         judged = next((s.produced for s in reversed(steps) if s.persona == "reviewer"
                        and isinstance(s.produced, dict) and "verdict" in s.produced), None)
         if judged:
@@ -223,6 +224,16 @@ def _scenarios(turns) -> list:
         commit = f"`{turn.commit[:10]}`" if turn.commit else NOT_REACHED
         lines.append(f"| {turn.scenario} | {_failing(turn.red)} | {passing} | {commit} |")
     return [*lines, ""]
+
+
+def _left(names) -> list:
+    """The operator's scenarios a tidy left for the run that builds them (FR-207); nothing where it left none."""
+    if not names:
+        return []
+    return ["## Scenarios left for the run that builds them", "",
+            "A tidy binds no scenario: it was held to those that ran before it (FR-207). These had no test on its "
+            "baseline, and wait for the run that builds them.", "",
+            *[f"- {name}" for name in names], ""]
 
 
 def _failing(red) -> str:
