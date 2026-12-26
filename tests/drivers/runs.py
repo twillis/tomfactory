@@ -461,10 +461,16 @@ def step_output(home, run_id, name, attempt=-1) -> str:
         return _steps(store, run_id, name)[attempt].produced["output"]
 
 
+def _check(step, name):
+    """The check of that name among those the step recorded."""
+    return next(check for check in step.checks if check["name"] == name)
+
+
 def check_said(home, run_id, name, check, attempt=-1) -> Said:
     """What the named check said of an attempt at the step."""
     with _reading(home) as store:
-        said = next(c for c in _steps(store, run_id, name)[attempt].checks if c["name"] == check)
+        step = _steps(store, run_id, name)[attempt]
+    said = _check(step, check)
     return Said(said["passed"], said["note"])
 
 
@@ -472,7 +478,12 @@ def failing_each(home, run_id, name, check) -> list[list[str]]:
     """For each attempt at the step, oldest first, the tests the named check found failing."""
     with _reading(home) as store:
         steps = _steps(store, run_id, name)
-    return [[t["test"] for t in next(c for c in s.checks if c["name"] == check)["failing"]["tests"]] for s in steps]
+    failing = []
+    for step in steps:
+        found = _check(step, check)
+        failing_tests = found["failing"]["tests"]
+        failing.append([failing_test["test"] for failing_test in failing_tests])
+    return failing
 
 
 def step_commits(home, run_id, name) -> list[str | None]:
