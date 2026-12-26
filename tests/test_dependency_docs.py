@@ -7,7 +7,7 @@ import pytest
 
 from factory import config, operations
 from factory.store import open_store
-from tests.conftest import commit_files, drive_with, git, planner_says, speaks, sprint_settings
+from tests.drivers.runs import commit_files, drive_with, git, planner_says, speaks, sprint_settings
 from tests.fake_agent import FakeAgent
 
 ADDED_LIBRARY = ("first test run", "measurement")      # the paragraph on a library the run adds, in every prompt

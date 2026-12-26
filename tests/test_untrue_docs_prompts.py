@@ -3,12 +3,12 @@ features/keeping-the-docs-true.feature, moved out of its glue."""
 import pytest
 
 from factory import config
-from tests.conftest import (PLAN, REVIEW, SOUND, commit_files, make_target, script, sprint_settings, to_the_end,
-                            told)
 from tests.drivers.docs import MENDED, REVIEWING, UNTRUE, UNTRUE_DOCS
+from tests.drivers.runs import (PLAN, REVIEW, SOUND, commit_files, make_target, script, sprint_settings, to_the_end,
+                                told)
 from tests.fake_agent import FakeAgent
 from tests.test_cycle import EXISTING, TIDIED
-from tests.test_sprint_cycle import sprint
+from tests.test_sprint_cycle import sprint_script
 
 CONVERGING = "# Task: is what was built what was approved?"
 
@@ -18,7 +18,7 @@ def plain(tmp_path):
 
 
 def sprinted(tmp_path):
-    return commit_files(make_target(tmp_path / "sprint"), sprint_settings()), sprint(), CONVERGING, {}
+    return commit_files(make_target(tmp_path / "sprint"), sprint_settings()), sprint_script(), CONVERGING, {}
 
 
 def tidied(tmp_path):

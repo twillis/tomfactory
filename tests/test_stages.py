@@ -10,13 +10,12 @@ import json
 import pytest
 
 from factory import cli, operations, workflows, engine
-from tests.conftest import (BUILD, PLAN, WRITE_TESTS, aligned_round, commit_files, drive_with, script, speaks,
-                            sprint_settings)
 from tests.fake_agent import FakeAgent
 from tests.test_cycle import DEFECT, MENDED, WRONG_TEST
 from tests.drivers.dialogue import BUILD_TO_THE_END
-from tests.drivers.runs import LEAD_UNSURE, QUESTION
-from tests.test_dialogue import WHO, filled, planner_says
+from tests.drivers.runs import (BUILD, LEAD_UNSURE, PLAN, QUESTION, WRITE_TESTS, aligned_round, commit_files,
+                                drive_with, planner_says, script, speaks, sprint_settings)
+from tests.test_dialogue import WHO, filled
 from tests.test_spikes import PLAN as SPIKE_PLAN, findings, probe, retro, spike
 
 BUILT = ["baseline", "write_tests", "red", "build", "test", "propose_breaks", "try_breaks", "check_survivors",

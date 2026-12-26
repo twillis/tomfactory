@@ -52,10 +52,17 @@ class FakeFactory:  # the factory's status, show, codebases and costs commands: 
         return [run for run in runs if run["id"] in kept]
 
 
-def step_details(record, run_id):
-    """The workbench reading a run's steps from `factory show --json` output (`record`)."""
+def summary_on_step_page(record, run_id, step_id) -> str:
+    """The account the workbench's step page shows for the step, from `factory show --json` output (`record`)."""
     from workbench.factory import Factory
-    return Factory(Path("."), run_command=lambda args: record).step_details(run_id)
+    details = Factory(Path("."), run_command=lambda args: record).step_details(run_id)
+    return next(detail for detail in details if detail.step.id == step_id).produced["summary"]
+
+
+def entries_held(app) -> int:
+    """How many entries the App's conversation holds, read in process, so a step can tell that a refused request added
+    none."""
+    return len(app.conversation.state()["entries"])
 
 
 @pytest.fixture

@@ -13,7 +13,7 @@ import pytest
 
 from factory import cli, driver, operations, proc, records
 from factory.store import VERSION, Gateway, open_store
-from tests.conftest import drive_with, make_target, script
+from tests.drivers.runs import drive_with, make_target, script
 from tests.fake_agent import FakeAgent
 
 

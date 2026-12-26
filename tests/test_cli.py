@@ -7,7 +7,8 @@ import pytest
 
 from factory import cli, operations, records
 from factory.store import Row
-from tests.conftest import in_process, on_the_plain_cycle, PLAN, script, WRITE_TESTS
+from tests.conftest import on_the_plain_cycle
+from tests.drivers.runs import in_process, PLAN, script, WRITE_TESTS
 from tests.fake_agent import FakeAgent
 
 

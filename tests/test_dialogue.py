@@ -12,10 +12,11 @@ import pytest
 from factory import cli, config, dialogue, driver, operations, records, run_record, workflows, engine
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import (SOUND, merged, CODE, PLAN, REVIEW, TEST, WRITE_TESTS, aligned_round, commit_files, git,
-                            in_process, merges, planner_says, section, speaks, sprint_settings, to_the_end)
+from tests.conftest import merged
 from tests.drivers.dialogue import BUILD_TO_THE_END, sprint     # noqa: F401 (sprint is a fixture)
-from tests.drivers.runs import not_driven, start
+from tests.drivers.runs import (CODE, PLAN, REVIEW, SOUND, TEST, WRITE_TESTS, aligned_round, commit_files, git,
+                                in_process, merges, not_driven, planner_says, section, speaks, sprint_settings, start,
+                                steps_run, to_the_end)
 from tests.fake_agent import FakeAgent
 
 SPEAKERS = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialogue_check"]
@@ -23,10 +24,6 @@ SPEAKERS = ["dialogue_analyst", "dialogue_planner", "dialogue_architect", "dialo
 WHO = "Who is greeted first? a) you  b) a visitor"
 HOW_LOUD = "Should it shout? a) yes  b) no"
 MEASURE = "What does `python --version` print in the test environment?"
-
-
-def names(home, run):
-    return [s.name for s in open_store(home).query("steps", {"run_id": run.id})]
 
 
 def prompts_of(fake, persona):
@@ -70,7 +67,7 @@ def test_the_plain_and_spec_kit_cycles_and_spikes_have_no_dialogue():
 def test_a_whole_run_from_an_ask_through_the_dialogue_to_the_end(home, sprint, fake_notify):
     run, waits = to_the_end(sprint, FakeAgent([*aligned_round(), *BUILD_TO_THE_END]))
     assert run.outcome == "accepted", run.reason
-    assert names(home, run)[:4] == SPEAKERS and waits == 1
+    assert steps_run(home, run.id)[:4] == SPEAKERS and waits == 1
 
 
 # ---- FR-120: rounds, every speaker side by side, each with its own batch ----
@@ -95,7 +92,7 @@ def test_how_a_round_ends(said, in_a_row, outcome):
 def test_every_speaker_speaks_in_a_round_and_the_run_waits_with_each_ones_batch_kept_apart(home, sprint, fake_notify):
     run, fake = start(sprint, [speaks([WHO]), planner_says(questions=[HOW_LOUD]), speaks(blocking=()),
                                speaks(blocking=()), merges()])
-    assert names(home, run) == [*SPEAKERS, "merge_questions"] and run.state == "awaiting_approval"
+    assert steps_run(home, run.id) == [*SPEAKERS, "merge_questions"] and run.state == "awaiting_approval"
     asked = open_store(home).query("questions", {"run_id": run.id})
     assert [(q.step, q.asked_by, q.round) for q in asked] == [("dialogue_analyst", "analyst", 1),
                                                               ("dialogue_planner", "planner", 1)]
@@ -137,7 +134,7 @@ def test_points_for_the_planner_alone_go_round_again_without_the_asker(home, spr
     point = "greet() is named hello() in the plan's test; use one name"
     run, fake = start(sprint, [speaks(), planner_says(), speaks(blocking=[point]), speaks(blocking=()),
                                *aligned_round()])
-    assert names(home, run) == SPEAKERS * 2 and run.state == "awaiting_approval"
+    assert steps_run(home, run.id) == SPEAKERS * 2 and run.state == "awaiting_approval"
     assert point in fake.calls[5]["prompt"]                                   # the planner, in round 2
     assert operations.waiting(run.id)["for"] == "agreement"
 
@@ -152,7 +149,7 @@ def test_points_still_raised_two_rounds_in_a_row_are_put_to_the_asker(home, spri
     point = "the plan never says where hello.py goes"
     stubborn = [speaks(), planner_says(), speaks(blocking=[point]), speaks(blocking=())]
     run, fake = start(sprint, stubborn * rounds, **({"attempts": attempts} if attempts else {}))
-    assert names(home, run) == SPEAKERS * rounds
+    assert steps_run(home, run.id) == SPEAKERS * rounds
     waiting = operations.questions(run.id).questions
     assert len(waiting) == 1 and waiting[0].asked_by == "factory" and point in waiting[0].question
 
@@ -377,7 +374,7 @@ def test_agreement_is_not_approval_and_approval_waits_for_it(home, sprint, fake_
 def test_an_aligned_planner_with_a_point_raised_beside_it_is_not_aligned(home, sprint, fake_notify):
     run, _ = start(sprint, [speaks(), planner_says(), speaks(blocking=()), speaks(blocking=["a refusal has no test"]),
                             *aligned_round()])
-    assert names(home, run) == SPEAKERS * 2
+    assert steps_run(home, run.id) == SPEAKERS * 2
     assert records.current_plan(open_store(home), run.id).version == 1       # one plan: the one aligned on
 
 
@@ -385,7 +382,7 @@ def test_an_aligned_planner_with_a_point_raised_beside_it_is_not_aligned(home, s
 def test_replying_to_a_proposed_plan_continues_the_dialogue(home, sprint, fake_notify):
     run, fake = start(sprint, [*aligned_round(), *aligned_round("Add hello.py and say hi."), *BUILD_TO_THE_END])
     run = operations.revise(run.id, "Say hi, not hello.")
-    assert names(home, run) == SPEAKERS * 2
+    assert steps_run(home, run.id) == SPEAKERS * 2
     assert "Say hi, not hello." in fake.calls[5]["prompt"]
     assert operations.plan(run.id).text.startswith("Add hello.py and say hi.")
     with pytest.raises(Refused, match="no questions"):
@@ -529,7 +526,7 @@ def test_an_agreed_plan_approved_after_the_codebase_moved_is_re_checked_against_
     moved = git(commit_files(sprint, {"NOTES.md": "merged meanwhile\n"}), "rev-parse", "HEAD")
     run = operations.approve(run.id)
     assert run.outcome == "accepted", run.reason
-    assert names(home, run)[4] == "recheck_plan" and run.base_commit == moved
+    assert steps_run(home, run.id)[4] == "recheck_plan" and run.base_commit == moved
     recheck = prompts_of(fake, "# Reviewer")[1]
     assert moved[:7] in recheck and "NOTES.md" in recheck
     assert "NOTES.md" in git(sprint, "ls-tree", "-r", "--name-only", run.branch).split()
@@ -547,7 +544,7 @@ def test_a_plan_found_stale_goes_back_to_the_dialogue(home, sprint, fake_notify)
     assert [p.decision for p in store.query("plans", {"run_id": run.id})] == ["stale", "pending"]
     assert "hello.py now exists" in fake.calls[5]["prompt"]                 # the next round is told why
     run, _ = to_the_end_from(run)
-    assert run.outcome == "accepted" and names(home, run).count("recheck_plan") == 1     # not moved again
+    assert run.outcome == "accepted" and steps_run(home, run.id).count("recheck_plan") == 1     # not moved again
 
 
 def to_the_end_from(run):
@@ -558,7 +555,7 @@ def to_the_end_from(run):
 @pytest.mark.fr("FR-125")
 def test_a_plan_approved_on_the_codebase_it_was_agreed_on_is_not_re_checked(home, sprint, fake_notify):
     run, _ = to_the_end(sprint, FakeAgent([*aligned_round(), *BUILD_TO_THE_END]))
-    assert "recheck_plan" not in names(home, run)
+    assert "recheck_plan" not in steps_run(home, run.id)
 
 
 # ---- FR-173: resume of an approved run that has built nothing starts again from the moved head ----
@@ -658,7 +655,7 @@ def test_a_resumed_run_found_stale_with_nothing_built_leaves_no_side_branch(home
     main_gains(sprint, "NOTES.md")
     monkeypatch.setattr(operations, "launch", in_process(FakeAgent([STALE, *aligned_round(PLAN_2)])))
     operations.resume(run.id)                       # restarted on the moved head; its record is committed there
-    assert names(home, run) == [*SPEAKERS, "recheck_plan", *SPEAKERS]     # back to the dialogue
+    assert steps_run(home, run.id) == [*SPEAKERS, "recheck_plan", *SPEAKERS]     # back to the dialogue
     assert git(sprint, "branch", "--list", f"{run.branch}-aside-*") == ""
     assert "set_aside" not in [e.kind for e in open_store(home).query("events", {"run_id": run.id})]
 
@@ -723,7 +720,7 @@ def test_a_tidy_may_reach_aligned_in_its_first_round_with_no_questions(home, spr
                                                speaks(blocking=()), speaks(blocking=()), tidied, SOUND, REVIEW]),
                             run_kind="tidy-code")
     assert run.outcome == "accepted", run.reason
-    assert names(home, run)[:4] == SPEAKERS and waits == 1
+    assert steps_run(home, run.id)[:4] == SPEAKERS and waits == 1
     record = git(sprint, "show", f"{run.branch}:{run_record.name(run)}")
     assert "none: a tidy with a plain aim" in record
 

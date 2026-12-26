@@ -12,7 +12,7 @@ import tomllib
 import pytest
 
 from factory import config
-from tests.conftest import section
+from tests.drivers.runs import section
 
 CLONE = config.PACKAGE_DIR.parent
 

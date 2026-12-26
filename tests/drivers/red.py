@@ -9,7 +9,7 @@ from factory.checks import CheckContext, CheckResult
 from factory.engine import Step
 from factory.store import Row
 from factory.workspace import Workspace
-from tests.conftest import commit_files, git
+from tests.drivers.runs import Said, commit_files, git
 
 OLD = "def test_old_still_holds():\n    assert True\n"
 NEW_FAILS = "def test_new_is_not_built():\n    assert 1 == 2, 'not built yet'\n"
@@ -70,11 +70,14 @@ def run_red(tmp_path, written, committed=None, settings=None, already_true=None,
     return checks.get(check)(context)
 
 
-def tests_red_ran(tmp_path) -> set[str]:
+def red_said(*args, **kwargs) -> Said:
+    """What the red check said, run as `run_red` runs it: whether it passed, and its note."""
+    result = run_red(*args, **kwargs)
+    return Said(result.passed, result.note)
+
+
+def names_red_ran(tmp_path) -> set[str]:
     """The name of each test red ran last, as the checkout's red-report.xml names it: the focused run and the whole
     suite under STRICT both write it, and each run removes the last one's first."""
     report = tmp_path / CHECKOUT / "red-report.xml"
     return {case.get("name") for case in ElementTree.parse(report).getroot().iter("testcase")}
-
-
-tests_red_ran.__test__ = False      # red runs this file by name, so pytest would otherwise collect it as a test

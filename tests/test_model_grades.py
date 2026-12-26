@@ -6,10 +6,10 @@ import pytest
 from factory import agent, operations, workflows, engine
 from factory.run_record import facts
 from factory.store import open_store
-from tests.conftest import (BREAKS, ARCHITECT, BUILD, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS, SOUND,
-                            aligned_round, commit_files, sprint_settings, to_the_end)
+from tests.drivers.runs import (BREAKS, ARCHITECT, BUILD, DOCUMENT, drive_with, PLAN, REVIEW, WRITE_TESTS, SOUND,
+                                aligned_round, commit_files, sprint_settings, to_the_end)
 from tests.fake_agent import FakeAgent
-from tests.test_sprint_cycle import ACCEPT, RETRO
+from tests.test_sprint_cycle import ACCEPT, ONE_APPROVAL_RETRO
 
 
 @pytest.mark.fr("FR-109")
@@ -80,7 +80,7 @@ def test_a_build_sent_new_work_starts_again_at_its_first_grade_and_effort(home, 
     rework = {"envelope": {**ACCEPT["envelope"], "verdict": "rework", "unbuilt": ["the farewell is not built"]}}
     no_summary = {"envelope": {"files_changed": []}}            # found wanting: the next build climbs
     fake = FakeAgent([*aligned_round(), WRITE_TESTS, no_summary, BUILD, BREAKS, SOUND, DOCUMENT, rework,
-                      BUILD, BREAKS, SOUND, DOCUMENT, ACCEPT, RETRO])
+                      BUILD, BREAKS, SOUND, DOCUMENT, ACCEPT, ONE_APPROVAL_RETRO])
     run, _ = to_the_end(target, fake)
     assert run.outcome == "accepted", run.reason
     builds = [(call["model"], call["effort"]) for call in (fake.calls[5], fake.calls[6], fake.calls[11])]

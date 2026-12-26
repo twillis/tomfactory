@@ -1,11 +1,10 @@
 """Glue of features/steps-and-drivers.feature (FR-206), bound one scenario at a time (FR-205). Each drives a run by the
-fake agent through the carrier, on a scratch codebase that keeps a step vocabulary and drivers (conftest.layered).
-Markers: tests/scenario_requirements.py."""
+fake agent through the carrier, on a scratch codebase that keeps a step vocabulary and drivers (tests/drivers/runs.py
+layered). Markers: tests/scenario_requirements.py."""
 from pytest_bdd import given, scenario, then, when
 
-from factory import run_record
-from tests.conftest import (BUILD, ORDER, SOUND, WRITE_TESTS, git, layered, names, record, script, section,
-                            signed_off, told)
+from tests.drivers.runs import (BUILD, ORDER, SOUND, WRITE_TESTS, check_said, layered, passed_each, record_section,
+                                run_ended, script, signed_off, step_output, steps_run, told)
 
 FEATURE = "steps-and-drivers.feature"
 PLUGIN = {"pytest.ini": "[pytest]\naddopts = -p pytest_bdd.plugin\n"}      # no plugin loads unasked
@@ -44,16 +43,16 @@ def _reaching(ctx, cycle):
     else:
         files = signed_off({**ctx["files"], "features/adding.feature": ADDING})
         entries = script(write_tests=[wrote(REACHES), MENDED], architecture_review=SOUND)
-    ctx["run"], ctx["fake"], ctx["store"], ctx["target"] = cycle(entries, files=files)
+    ctx["run"], ctx["fake"], _, ctx["target"] = cycle(entries, files=files)
 
 
 @then("the run's tests are sent back, naming the glue file and what it reached")
-def _sent_back(ctx):
-    assert names(ctx["store"], ctx["run"])[:5] == ["plan", "baseline", "write_tests", "write_tests", "red"]
-    first = record(ctx["store"], ctx["run"], "write_tests", 0)
-    said = next(c for c in first.checks if c["name"] == "glue_through_drivers")
-    assert not said["passed"], said
-    assert "tests/test_x.py: nums.add" in said["note"] and "tests/drivers/" in said["note"], said["note"]
+def _sent_back(ctx, home):
+    run_id = ctx["run"].id
+    assert steps_run(home, run_id)[:5] == ["plan", "baseline", "write_tests", "write_tests", "red"]
+    said = check_said(home, run_id, "write_tests", "glue_through_drivers", 0)
+    assert not said.passed, said
+    assert "tests/test_x.py: nums.add" in said.note and "tests/drivers/" in said.note, said.note
 
 
 # The glue reuses the vocabulary's Given (star-imported, so pytest-bdd finds it) and reaches nums only through
@@ -81,18 +80,18 @@ def _through(ctx, cycle):
     files = signed_off({**ctx["files"], **PLUGIN, "features/doubling.feature": DOUBLING})
     entries = script(write_tests=wrote(THROUGH, {"tests/drivers/doubling.py": DRIVER}), build=DOUBLES,
                      architecture_review=SOUND)
-    ctx["run"], ctx["fake"], ctx["store"], _ = cycle(entries, files=files)
+    ctx["run"], ctx["fake"], _, _ = cycle(entries, files=files)
 
 
 @then("the run's tests go on to fail before the build, as before")
-def _as_before(ctx):
-    store, run = ctx["store"], ctx["run"]
-    assert names(store, run) == ORDER
-    said = next(c for c in record(store, run, "write_tests").checks if c["name"] == "glue_through_drivers")
-    assert said["passed"], said
-    red = record(store, run, "red")
-    assert red.passed and "has no attribute 'double'" in red.produced["output"], red.produced
-    assert (run.outcome, record(store, run, "test").passed) == ("accepted", True)
+def _as_before(ctx, home):
+    run_id = ctx["run"].id
+    assert steps_run(home, run_id) == ORDER
+    said = check_said(home, run_id, "write_tests", "glue_through_drivers")
+    assert said.passed, said
+    output = step_output(home, run_id, "red")
+    assert passed_each(home, run_id, "red")[-1] and "has no attribute 'double'" in output, output
+    assert (run_ended(home, run_id).outcome, passed_each(home, run_id, "test")[-1]) == ("accepted", True)
 
 
 # Warned, the glue's own reach (`from nums import add`, line 3) is kept, so it must fail before the build on its
@@ -116,11 +115,12 @@ def _warning(ctx):
 
 
 @then("the run goes on, and its record names the glue file and what it reached")
-def _recorded(ctx):
-    store, run = ctx["store"], ctx["run"]
-    assert names(store, run) == ORDER        # write_tests once, never sent back
-    assert run.outcome == "accepted", run.reason
-    smells = section(git(ctx["target"], "show", f"{run.branch}:{run_record.name(run)}"), "## Smells")
+def _recorded(ctx, home):
+    run_id = ctx["run"].id
+    assert steps_run(home, run_id) == ORDER        # write_tests once, never sent back
+    ended = run_ended(home, run_id)
+    assert ended.outcome == "accepted", ended.reason
+    smells = record_section(ctx["target"], home, run_id, "## Smells")
     assert "glue_past_drivers" in smells and "tests/test_x.py: nums.add" in smells, smells
 
 
@@ -152,10 +152,10 @@ def _unlayered(ctx):
 
 
 @then("the run's tests go on as before")
-def _unchecked(ctx):
-    store, run = ctx["store"], ctx["run"]
-    assert names(store, run) == ORDER        # write_tests once, never sent back
-    said = next(c for c in record(store, run, "write_tests").checks if c["name"] == "glue_through_drivers")
-    assert said["passed"], said
-    red = record(store, run, "red")
-    assert red.passed and "add() takes 2 positional arguments" in red.produced["output"], red.produced
+def _unchecked(ctx, home):
+    run_id = ctx["run"].id
+    assert steps_run(home, run_id) == ORDER        # write_tests once, never sent back
+    said = check_said(home, run_id, "write_tests", "glue_through_drivers")
+    assert said.passed, said
+    output = step_output(home, run_id, "red")
+    assert passed_each(home, run_id, "red")[-1] and "add() takes 2 positional arguments" in output, output

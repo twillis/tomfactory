@@ -10,8 +10,8 @@ from factory.checks import CheckResult
 from factory.operations import Refused
 from factory.store import open_store
 from factory.engine import Ask, StepResult, next_step
-from tests.conftest import BREAKS, ARCHITECT, BUILD, DOCUMENT, drive_with, in_process, PLAN, REVIEW, WRITE_TESTS
-from tests.drivers.runs import LEAD_KNOWS, LEAD_UNSURE, QUESTION
+from tests.drivers.runs import (BREAKS, ARCHITECT, BUILD, DOCUMENT, LEAD_KNOWS, LEAD_UNSURE, PLAN, QUESTION, REVIEW,
+                                WRITE_TESTS, drive_with, in_process)
 from tests.fake_agent import FakeAgent
 
 AFTER_BUILD = [BREAKS, ARCHITECT, DOCUMENT, REVIEW]

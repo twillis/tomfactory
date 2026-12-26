@@ -5,7 +5,7 @@ run runs this file, the workbench's conftest is not loaded, and the S8 gate woul
 import pytest
 from pytest_bdd import given, scenario, then, when
 
-from tests.conftest import WRITE_TESTS, script, told
+from tests.drivers.runs import WRITE_TESTS, script, told
 
 FEATURE = "breaking-a-guard-scenario.feature"
 PROPOSING = "# Task: break what each new test claims"
@@ -23,11 +23,6 @@ def test_the_break_proposer_is_asked_for_a_break_of_a_guard_scenario():
 @scenario(FEATURE, "A guard test that is not one of the operator's scenarios still gets no break")
 def test_a_guard_test_that_is_not_one_of_the_operators_scenarios_still_gets_no_break():
     pass
-
-
-@pytest.fixture
-def ctx():
-    return {}
 
 
 def naming(test, why):

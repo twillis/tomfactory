@@ -1,5 +1,7 @@
 """The docs a run keeps true: the reviewer's and documenter's scripted replies about an untrue doc, the factory's own
 README and manual, and the check of what they name (FR-197 to FR-201)."""
+from dataclasses import dataclass
+
 from factory import config, doc_claims
 
 CLAIM = "CHANGELOG.md says `factory frobnicate` exists; the change removed it"
@@ -22,11 +24,18 @@ def known_names():
     return doc_claims.known_names()
 
 
-def named(text):
+@dataclass(frozen=True)
+class Found:
+    """A name a doc's code block shows, by its kind, and the line it is on."""
+    kind: str
+    line: str
+
+
+def named(text) -> list[Found]:
     """What the text's code blocks name."""
-    return doc_claims.named(text)
+    return [Found(n.kind, n.line) for n in doc_claims.named(text)]
 
 
-def unknown(text, known):
+def unknown(text, known) -> list[Found]:
     """What the text's code blocks name that is not among `known`."""
-    return doc_claims.unknown(text, known)
+    return [Found(n.kind, n.line) for n in doc_claims.unknown(text, known)]

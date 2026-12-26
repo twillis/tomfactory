@@ -1,6 +1,6 @@
 """A codebase whose features the operator signs off (FR-202 to FR-204); nothing runs git at import."""
 from factory import config, operations
-from tests.conftest import make_target, signed_off
+from tests.drivers.runs import make_target, signed_off
 
 F, RECORD = "features/greet.feature", "features/greet.sign-offs.json"
 GREET = ("Feature: Greeting\n\n  Scenario: Hello\n    Given a visitor\n    When they arrive\n"
@@ -30,9 +30,14 @@ def written(target, files):
     return target
 
 
+def feature_given(name, target) -> dict:
+    """A feature as `factory scenarios` gives it: its name, fingerprint and text."""
+    return operations.scenarios(name, target)
+
+
 def fingerprint(feature, target):
     """The fingerprint `factory scenarios` gives the feature, to sign it off by."""
-    return operations.scenarios(feature, target)["fingerprint"]
+    return feature_given(feature, target)["fingerprint"]
 
 
 def markdown(text):

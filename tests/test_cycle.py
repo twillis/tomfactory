@@ -10,8 +10,9 @@ import pytest
 from factory import checks, config, engine, operations, records, sandbox, workflows, workspace
 from factory.store import open_store
 from factory.workspace import Workspace
-from tests.conftest import commit_files, to_the_end, ARCHITECT, BUILD, CODE, DOCUMENT, drive_with, git, in_process, names, ORDER, PLAN, record, REVIEW, script, TEST, WRITE_TESTS, WRONG
-from tests.conftest import BREAKS, make_target, section, signed_off, SOUND
+from tests.drivers.runs import (ARCHITECT, BREAKS, BUILD, CODE, DOCUMENT, ORDER, PLAN, REVIEW, SOUND, TEST, WRITE_TESTS,
+                                WRONG, commit_files, drive_with, git, in_process, make_target, names, record, script,
+                                section, signed_off, to_the_end)
 from tests.fake_agent import FakeAgent
 
 @pytest.mark.fr("FR-034")

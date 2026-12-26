@@ -1,6 +1,6 @@
 """Scenario glue is read for what of the codebase's own code it imports past its step vocabulary and drivers, and
 the vocabulary and drivers for what they offer (FR-206): factory/glue.py, over scratch checkouts built from
-conftest.layered, and a tidy-tests run held to it."""
+tests/drivers/runs.py's layered, and a tidy-tests run held to it."""
 import re
 
 import pytest
@@ -8,7 +8,7 @@ import pytest
 from factory import config, glue, inputs, workflows
 from factory.store import open_store
 from factory.workspace import Workspace
-from tests.conftest import PLAN, REVIEW, SOUND, git, layered, make_target, names, record, to_the_end
+from tests.drivers.runs import PLAN, REVIEW, SOUND, git, layered, make_target, names, record, to_the_end
 from tests.fake_agent import FakeAgent
 
 X = "tests/test_x.py"

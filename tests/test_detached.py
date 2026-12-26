@@ -8,7 +8,7 @@ import pytest
 
 from factory import operations, proc, records
 from factory.store import open_store
-from tests.conftest import PLAN, script
+from tests.drivers.runs import PLAN, script
 
 
 @pytest.fixture

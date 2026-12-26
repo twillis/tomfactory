@@ -5,7 +5,7 @@ import json
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from tests.drivers.runs import (agree, aligned_round, approve, blob_of, checkout_head, command, commit_files,
-                                current_decision, git, hand_to_no_driver, refusal, request, run_standing,
+                                current_decision, git, hand_to_no_driver, refusal, request, run_ended, run_standing,
                                 runs_recorded, script, start)
 from tests.drivers.sign_offs import (CHANGED, F, GREET, RECORD, codebase, fingerprint, markdown, sign_off, signed,
                                      written)
@@ -82,7 +82,7 @@ def _a_run(ctx, home, fake_notify, tmp_path, monkeypatch, moment):     # home fi
     if moment == "approved":            # a dialogue's plan agreed, then main moves before approval
         run, _ = start(target, aligned_round())
         agree(run.id)
-        ctx["run"], ctx["checkout"] = run, checkout_head(home, run.id)
+        ctx["run"], ctx["checkout"], ctx["base"] = run, checkout_head(home, run.id), run_standing(home, run.id)[1]
     else:
         hand_to_no_driver(monkeypatch)
     commit_files(target, {F: CHANGED if changed else GREET})
@@ -99,7 +99,7 @@ def _refused(ctx, home):
         assert runs_recorded(home) == 0                 # a refused request records nothing
         return
     run_id = ctx["run"].id                              # still waiting, undecided, on its base and checkout
-    assert run_standing(home, run_id) == ("awaiting_approval", ctx["run"].base_commit)
+    assert run_standing(home, run_id) == ("awaiting_approval", ctx["base"])
     assert current_decision(home, run_id) == "agreed"
     assert checkout_head(home, run_id) == ctx["checkout"]
 
@@ -117,5 +117,6 @@ def _requested_and_approved(ctx, cycle):
 
 
 @then("it builds")
-def _builds(ctx):
-    assert ctx["run"].outcome == "accepted", ctx["run"].reason
+def _builds(ctx, home):
+    ended = run_ended(home, ctx["run"].id)
+    assert ended.outcome == "accepted", ended.reason

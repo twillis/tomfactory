@@ -3,7 +3,7 @@ complexity is over the codebase's limit, measured by the codebase's own command 
 import pytest
 
 from factory import checks, config, workflows
-from tests.conftest import BUILD, git, names, record, script
+from tests.drivers.runs import BUILD, git, names, record, script
 
 # A stand-in for complexipy, committed in the target: each function's score is how many `if` statements it holds.
 SCORER = '''\

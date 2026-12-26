@@ -11,7 +11,7 @@ import sys
 import pytest
 
 from factory import config, inputs, workflows
-from tests.conftest import git
+from tests.drivers.runs import git
 from tests.drivers.red import NARROW, NARROWED, NEW_FAILS, NEW_PASSES, OLD, STRICT, run_red
 
 

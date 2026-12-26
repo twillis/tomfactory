@@ -4,7 +4,8 @@ import pathlib
 import pytest
 
 from factory import config, operations
-from tests.conftest import GUIDE, commit_files, drive_with, git, planner_says, speaks, sprint_settings
+from tests.conftest import GUIDE
+from tests.drivers.runs import commit_files, drive_with, git, planner_says, speaks, sprint_settings
 from tests.fake_agent import FakeAgent
 
 

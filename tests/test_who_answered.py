@@ -13,10 +13,10 @@ import pytest
 from factory import cli, config, dialogue, operations, records, run_record
 from factory.operations import Refused
 from factory.store import open_store
-from tests.conftest import BUILD, DOCUMENT, PLAN, WRITE_TESTS, WRONG, drive_with, git, record, script
 from tests.drivers.dialogue import BUILD_TO_THE_END, sprint     # noqa: F401 (sprint is a fixture)
-from tests.drivers.runs import start
-from tests.test_dialogue import HOW_LOUD, MEASURE, WHO, aligned_round, filled, planner_says, speaks
+from tests.drivers.runs import (BUILD, DOCUMENT, PLAN, WRITE_TESTS, WRONG, aligned_round, drive_with, git, planner_says,
+                                record, script, speaks, start)
+from tests.test_dialogue import HOW_LOUD, MEASURE, WHO, filled
 from tests.test_questions import AFTER_BUILD
 from tests.test_tuning import SAME, same_from_two
 

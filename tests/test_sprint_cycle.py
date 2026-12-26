@@ -6,20 +6,21 @@ import pytest
 
 from factory import config, operations, run_record, workflows, engine
 from factory.store import open_store
-from tests.conftest import (ARCHITECT, BREAKS, BUILD, DOCUMENT, PLAN, WRITE_TESTS, aligned_round, commit_files, drive_with, git,
-                            planner_says, speaks, to_the_end)
+from tests.drivers.runs import (ARCHITECT, BREAKS, BUILD, DOCUMENT, PLAN, WRITE_TESTS, aligned_round, commit_files,
+                                drive_with, git, planner_says, speaks, to_the_end)
 from tests.fake_agent import FakeAgent
 
 ACCEPT = {"envelope": {"verdict": "accept", "unbuilt": [], "details": ["named it hello.py"], "requirement_changes": [],
                        "reasons": ["it matches the plan"], "ideals_broken": ["two modules say the same thing"]}}
-RETRO = {"envelope": {"summary": "fine", "worked": ["one approval"], "did_not": [], "refinement": [], "opportunities": [], "threats": []}}
+ONE_APPROVAL_RETRO = {"envelope": {"summary": "fine", "worked": ["one approval"], "did_not": [], "refinement": [],
+                                   "opportunities": [], "threats": []}}
 
 
-def sprint(**changes):
+def sprint_script(**changes):
     """A whole sprint: one round of the dialogue that ends aligned (FR-119), then the build to the end."""
     entries = {"write_tests": WRITE_TESTS, "build": BUILD, "propose_breaks": BREAKS, "architecture_review": ARCHITECT,
                "document": DOCUMENT,
-               "converge": ACCEPT, "retro": RETRO}
+               "converge": ACCEPT, "retro": ONE_APPROVAL_RETRO}
     entries.update(changes)
     return [*aligned_round(), *(entries[n] for n in entries)]
 
@@ -54,7 +55,7 @@ def test_the_sprint_waits_once_and_ends_with_the_sprint_review_and_the_retro():
 
 @pytest.mark.fr("FR-093")
 def test_a_whole_sprint_on_a_codebase_that_asks_for_it(home, sprint_target, fake_notify):
-    fake = FakeAgent(sprint())
+    fake = FakeAgent(sprint_script())
     run, waits = to_the_end(sprint_target, fake)
     assert run.outcome == "accepted" and waits == 1           # a broken ideal is reported, not a stop
     record = git(sprint_target, "show", f"{run.branch}:{run_record.name(run)}")
@@ -65,7 +66,7 @@ def test_a_whole_sprint_on_a_codebase_that_asks_for_it(home, sprint_target, fake
 
 @pytest.mark.fr("FR-094")
 def test_the_judges_see_the_red_run_as_well_as_the_green(home, sprint_target, fake_notify):
-    fake = FakeAgent(sprint())
+    fake = FakeAgent(sprint_script())
     to_the_end(sprint_target, fake)
     for task in ("# Task: review the change as an architect", "# Task: is what was built what was approved?"):
         prompt = next(c["prompt"] for c in fake.calls if c["prompt"].startswith(task))
@@ -74,7 +75,7 @@ def test_the_judges_see_the_red_run_as_well_as_the_green(home, sprint_target, fa
 
 @pytest.mark.fr("FR-094")
 def test_a_resumed_step_is_told_why_it_stopped_and_the_record_is_written_again(home, sprint_target, fake_notify):
-    happy = sprint()
+    happy = sprint_script()
     fake = FakeAgent(happy[:5] + [{"error": "You've hit your 5-hour limit"}])
     drive_with(fake)
     run = operations.request("Add a greeting", sprint_target)
@@ -112,7 +113,7 @@ def test_a_sprints_plan_is_checked_in_the_dialogue_before_the_one_approval_and_t
 @pytest.mark.fr("FR-095")
 @pytest.mark.fr("FR-104")
 def test_the_checks_points_go_to_the_planner_who_amends_before_the_asker_is_asked(home, sprint_target, fake_notify):
-    script = sprint()
+    script = sprint_script()
     fake = FakeAgent([speaks(), planner_says(), speaks(blocking=()), speaks(blocking=[POINT]),
                       speaks(), planner_says(AMENDED), speaks(blocking=()), speaks(blocking=()), *script[4:]])
     drive_with(fake)
@@ -126,7 +127,7 @@ def test_the_checks_points_go_to_the_planner_who_amends_before_the_asker_is_aske
 
 @pytest.mark.fr("FR-095")
 def test_the_record_holds_the_tests_before_and_after_the_build(home, sprint_target, fake_notify):
-    run, _ = to_the_end(sprint_target, FakeAgent(sprint()))
+    run, _ = to_the_end(sprint_target, FakeAgent(sprint_script()))
     record = git(sprint_target, "show", f"{run.branch}:{run_record.name(run)}")
     tests = record[record.index("## The tests before and after the build"):]
     assert "### Before the build" in tests and "### After the build" in tests and "passed" in tests
@@ -142,7 +143,7 @@ def test_the_planner_is_asked_to_name_departures_and_a_test_for_every_refusal(pr
 @pytest.mark.fr("FR-095")
 def test_the_plan_check_is_shown_the_plan_it_checks(home, sprint_target, fake_notify):
     """Run 29: the check was handed '(none)', because no plan had yet been shown to the operator."""
-    script = sprint()
+    script = sprint_script()
     fake = FakeAgent(script)
     drive_with(fake)
     operations.request("Add a greeting", sprint_target)
@@ -189,7 +190,7 @@ def test_the_prompts_carry_what_target_as_runs_53_to_56_taught(prompt, says):
 @pytest.mark.fr("FR-099")
 def test_the_judges_diff_leaves_out_the_runs_own_record(home, sprint_target, fake_notify):
     """The record holds the request and the plan, which the architect and the final review are already given."""
-    fake = FakeAgent(sprint())
+    fake = FakeAgent(sprint_script())
     run, _ = to_the_end(sprint_target, fake)
     assert run.outcome == "accepted"
     architect = [call["prompt"] for call in fake.calls if call["persona"].startswith("# Architect")][-1]   # not the
@@ -226,7 +227,7 @@ def test_the_prompts_carry_the_smaller_lessons_of_runs_52_to_56(prompt, says):
 def test_what_was_asked_and_answered_in_planning_reaches_the_plan_check_and_the_final_review(home, sprint_target, fake_notify):
     """target_a run 60: the plan check contradicted a measurement it had never been shown."""
     asked = "What does a read of the period column return?"
-    script = sprint()
+    script = sprint_script()
     fake = FakeAgent([speaks(), planner_says(measure=[asked]), speaks(blocking=()), speaks(blocking=()), *script])
     drive_with(fake)
     run = operations.request("Add a greeting", sprint_target)

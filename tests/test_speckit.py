@@ -11,7 +11,8 @@ import pytest
 from factory import operations, records, speckit, workflows
 from factory.store import open_store
 from factory.workspace import Workspace
-from tests.conftest import BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, script, to_the_end, WRITE_TESTS
+from tests.drivers.runs import (BREAKS, ARCHITECT, BUILD, commit_files, DOCUMENT, drive_with, git, PLAN, script,
+                                to_the_end, WRITE_TESTS)
 from tests.fake_agent import FakeAgent
 
 pytestmark = pytest.mark.skipif(shutil.which("specify") is None, reason="the specify command is not installed")
