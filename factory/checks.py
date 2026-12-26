@@ -689,7 +689,7 @@ def scenarios_bound(ctx) -> CheckResult:
     wanted, unread = _scenarios_wanted(ctx)
     if unread:
         return unread
-    ran = (_scenarios_run(ctx) or {}).keys() | set(_scenarios_before(ctx))
+    ran = (_scenarios_run(ctx) or {}).keys() | set(_scenarios_before(ctx) or ())
     early = [name for name in ctx.later if name in ran]
     if early:
         return CheckResult(False, "these scenarios are bound before their turn: " + "; ".join(early[:FAILING_KEPT])
@@ -710,14 +710,42 @@ def scenarios_pass(ctx) -> CheckResult:
     wanted, unread = _scenarios_wanted(ctx)
     if unread:
         return unread
-    so_far = ""
     if ctx.later:       # a focused green names only the scenarios built so far (FR-205)
-        wanted, so_far = [name for name in _bound_scenarios(ctx) if name not in ctx.later], " built so far"
-    wrong = _scenarios_not_passing(ctx, wanted)
+        built_so_far = [name for name in _bound_scenarios(ctx) if name not in ctx.later]
+        return _judged(ctx, built_so_far, f"each of the {len(built_so_far)} scenarios built so far passes")
+    return _judged(ctx, wanted, f"each of the operator's {len(wanted)} scenarios passes")
+
+
+@register("scenarios_pass_since_baseline")
+def scenarios_pass_since_baseline(ctx) -> CheckResult:
+    """`scenarios_pass` for a step that binds no scenario: a tidy's `test`, whose workflow names this check in its
+    place (FR-207). Each of the operator's scenarios the baseline's report ran must still pass; the rest are left,
+    named, for the run that builds them. Where the baseline kept no list of those it ran, every scenario is held, as
+    `scenarios_pass` holds them. A tidy that breaks a scenario is sent back first by `tests_pass`, which runs before
+    this check and names it; in a real run this check refuses only where the tests pass but a scenario that ran
+    before is no longer run or is skipped (a tidy that deletes glue, say)."""
+    wanted, unread = _scenarios_wanted(ctx)
+    if unread:
+        return unread
+    if _scenarios_before(ctx) is None:          # no list to go by: held to every scenario
+        return _judged(ctx, wanted, f"each of the operator's {len(wanted)} scenarios passes")
+    left = _bound_scenarios(ctx)                # those the baseline did not run (FR-194)
+    held = [name for name in wanted if name not in left]
+    if held:
+        passing = f"each of the {len(held)} scenarios that ran before passes"
+    else:
+        passing = "no scenario of the operator's ran before, so none is held"
+    if left:
+        passing += "; left for the run that builds them: " + "; ".join(left)
+    return replace(_judged(ctx, held, passing), left=left or None)
+
+
+def _judged(ctx, names, passing) -> CheckResult:
+    """`names` all pass, saying `passing`; or each that does not, named (FR-192)."""
+    wrong = _scenarios_not_passing(ctx, names)
     if wrong:
         return CheckResult(False, "these scenarios of the operator's do not pass: " + "; ".join(wrong[:FAILING_KEPT]))
-    return CheckResult(True, f"each of the {len(wanted)} scenarios{so_far} passes" if so_far
-                       else f"each of the operator's {len(wanted)} scenarios passes")
+    return CheckResult(True, passing)
 
 
 TAG_LATER = "@wip"      # a scenario written ahead of its run: left out until that run takes the tag off
@@ -811,16 +839,17 @@ def _scenarios_not_passing(ctx, names) -> list[str]:
     return [f"{name} ({'not run' if name not in ran else 'did not pass'})" for name in names if not ran.get(name)]
 
 
-def _scenarios_before(ctx) -> list[str]:
-    """The operator's scenarios the run's baseline report already ran, as `baseline` kept them."""
+def _scenarios_before(ctx) -> list | None:
+    """The operator's scenarios the run's baseline report already ran, as `baseline` kept them; None where it kept
+    none."""
     step = _latest_step(ctx, KNOWN_TESTS_FROM)
     return next((check["scenarios"] for check in (step.checks if step else None) or []
-                 if check.get("scenarios") is not None), [])
+                 if check.get("scenarios") is not None), None)
 
 
 def _bound_scenarios(ctx) -> list[str]:
     """The operator's scenarios the run bound: those the baseline's report had not already run (FR-194)."""
-    before = set(_scenarios_before(ctx))
+    before = set(_scenarios_before(ctx) or ())
     return [name for name in _operator_scenarios(ctx) if name not in before]
 
 
@@ -1069,14 +1098,21 @@ def tests_pass(ctx) -> CheckResult:
     glue of the scenarios built so far and the tests placed under them (the operator, 2026-12-25: "just focused test
     for each scenario for quickness and the whole suite at review time"); the whole suite runs after the last, and on
     a codebase with no red_command. A pass keeps the tests it named, for red to read (FR-176); a failure names each
-    scenario built before this one that the scenario report shows not passing or does not show at all."""
+    scenario that passed before this build which the scenario report shows not passing or does not show at all:
+    those built before this one and, where the whole suite ran, those the baseline ran, so a tidy that breaks one is
+    sent back naming it (FR-207)."""
+    argv = _focused_argv(ctx) if ctx.later else None
+    # The focused tests leave the baseline's scenarios out of the report, which would call each "not run" (the
+    # operator, Q879): they are named only where the whole suite ran.
+    ran_before = [] if argv else (_scenarios_before(ctx) or [])
+
     def judge(code):
         if code == 0:
             return True, ""
-        broken = _scenarios_not_passing(ctx, ctx.built)
-        return False, "the tests fail" + ("; this build broke scenarios built before it: "
+        broken = _scenarios_not_passing(ctx, [*ran_before, *ctx.built])
+        return False, "the tests fail" + ("; this build broke scenarios that passed before it: "
                                           + "; ".join(broken[:FAILING_KEPT]) if broken else "")
-    argv = _focused_argv(ctx) if ctx.later else None
+
     judged = _tests_judged(ctx, judge, argv)
     if argv:        # part of the suite: its coverage is not the run's (FR-110)
         judged = replace(judged, measured=None)

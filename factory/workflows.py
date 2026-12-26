@@ -273,8 +273,13 @@ SPRINT_STEPS: list[Step] = [
 # which no test runs and no behaviour depends on, and closes the backlog entries the tidy answers (FR-144, FR-182).
 
 def _tidy(step: Step, planning=(_plain["plan"],)) -> list[Step]:
+    test = _plain["test"]
+    # A tidy binds no scenario, so it is held to those its baseline ran (FR-207); its other checks are the change's.
+    held_to_baseline = tuple("scenarios_pass_since_baseline" if name == "scenarios_pass" else name
+                             for name in test.checks)
     return [*planning, replace(_plain["baseline"], on_pass=step.name), step,
-            replace(_plain["test"], on_pass="architecture_review", on_fail=Rework(step.name), next_scenario=None),
+            replace(test, on_pass="architecture_review", on_fail=Rework(step.name), next_scenario=None,
+                    checks=held_to_baseline),
             replace(_plain["architecture_review"], on_pass="review"),
             replace(_plain["review"], routes={"reject": Rework(step.name)}),    # a rejection guides another try
             _plain["finish"]]

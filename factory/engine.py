@@ -68,6 +68,8 @@ class CheckResult:
                                     # "<feature file>: <title>", so red asks a test only of the ones without (FR-192)
     to_build: list | None = None    # the baseline only: the operator's scenarios its report did not run, in the order
                                     # their files give them; the run builds them one at a time (FR-205)
+    left: list | None = None        # a tidy's scenarios check: the operator's scenarios its baseline did not run, left
+                                    # for the run that builds them, in the order their files give them (FR-207)
 
 
 @dataclass
