@@ -1,6 +1,6 @@
-# Run 299
+# Run 299: accepted
 
-*A change run, started 2026-12-26 02:02 UTC.*
+*A change run, started 2026-12-26 02:02 UTC, took 125m 26s, an estimated $12.19 of agent time.*
 
 ## The request
 
@@ -100,6 +100,8 @@ The plan check:
 - A note for the planner: Scenario 2's Then shows the tidy's test failing with the scenario named. To show 'sent back' literally, it could also assert that the run's next step is the tidy again (the test step's `on_fail=Rework`), if `attempts=1` lets the cycle record that step.
 
 The planner proposed plan version 1; it was agreed with notes taken into the next version.
+
+Re-checked against the codebase at d14256c358, which had moved: accept; found: nothing.
 
 ## The approved plan (version 2)
 
@@ -428,3 +430,238 @@ Notes never hold the dialogue open; the plan above is what is built. Take any in
 - Readable code: the new check names its intermediate values (left, held, passing), and tests_pass names ran_before with a comment citing the operator's refinement.
 - Python's paradigms: a registered function, dataclasses.replace and plain list comprehensions, as the module already does.
 - Parametrised tests: the new check, the tests_pass note and the record section are each one table of cases; tests_pass's new cases are rows in its existing table, not a new test.
+
+## How it went
+
+| Step | Attempt | Result |
+|------|---------|--------|
+| dialogue_analyst | 1 | passed |
+| dialogue_planner | 1 | passed |
+| dialogue_architect | 1 | passed |
+| dialogue_check | 1 | passed |
+| dialogue_analyst | 2 | passed |
+| dialogue_planner | 2 | passed |
+| dialogue_architect | 2 | passed |
+| dialogue_check | 2 | passed |
+| dialogue_analyst | 3 | passed |
+| dialogue_planner | 3 | passed |
+| dialogue_architect | 3 | passed |
+| dialogue_check | 3 | passed |
+| recheck_plan | 1 | passed |
+| baseline | 1 | passed |
+| write_tests | 1 | passed |
+| red | 1 | passed |
+| build | 1 | passed |
+| test | 1 | passed |
+| write_tests | 2 | passed |
+| red | 2 | passed |
+| build | 2 | passed |
+| test | 2 | check: tests_pass (failed: tests.test_bootstrap::test_the_tiny_run_drives_this_factory_to_an_accepted_run) |
+| build | 3 | passed |
+| test | 3 | passed |
+| propose_breaks | 1 | passed |
+| try_breaks | 1 | passed |
+| check_survivors | 1 | passed |
+| check_scenario_breaks | 1 | check: scenarios_caught_breaks (no break of the run's code made these scenarios of the operator's fail, so nothing shows their steps check what they say…) |
+| strengthen_tests | 1 | passed |
+| test | 4 | check: tests_pass (failed: tests.test_tidying_beside_an_unbuilt_feature::test_a_tidy_that_breaks_a_scenario_which_ran_before_it_is_still_sent_back) |
+| build | 4 | check: verdict (test_a_tidy_that_breaks_a_scenario_which_ran_before_it_is_still_sent_back expects to find the tidy's prompts with `call["persona"] == "code_writer"`…) |
+| mend_tests | 1 | passed |
+| test | 5 | passed |
+| propose_breaks | 2 | passed |
+| try_breaks | 2 | passed |
+| check_survivors | 2 | passed |
+| check_scenario_breaks | 2 | passed |
+| architecture_review | 1 | passed |
+| document | 1 | passed |
+| converge | 1 | passed |
+| retro | 1 | passed |
+| finish | 1 | passed |
+
+**Outcome: accepted.** the tests pass and the review found the result matches the request, the plan and the ideals
+
+## The scenarios, one at a time
+
+| Scenario | Failing (red) | Passing (test) | Commit |
+|----------|---------------|----------------|--------|
+| features/tidying-beside-an-unbuilt-feature.feature: A tidy beside a signed-off feature not yet built is accepted | failed (2 failing) | passed | `87dc72cef7` |
+| features/tidying-beside-an-unbuilt-feature.feature: A tidy that breaks a scenario which ran before it is still sent back | failed (0 failing) | passed | — |
+
+## The review: accept
+
+- The request is met: a tidy's test step is now held by scenarios_pass_since_baseline (hand-built, on main), the run's record lists the scenarios a passing tidy left, and a tidy that breaks a scenario that ran before it is sent back by tests_pass naming it, as the operator ruled in Q879, applied in full including the whole-suite-only refinement.
+- Each Then step of features/tidying-beside-an-unbuilt-feature.feature checks what its sentence says: the outcome is accepted; the record's section names both pair.feature scenarios; and tests_pass failed naming 'features/one.feature: One is one (did not pass)', after which the tidy ran again and was told.
+- The backlog suggestion is closed into docs/backlog-done.md with this run named, the @wip entry is rewritten to name the manual, the README and both checks.py comments, and the stored-formats entry now records the left key and that tests_pass and scenarios_pass_since_baseline both read the baseline's scenarios key, as Note 1 asked.
+- At merge, as the plan says, the @wip sentences in docs/manual.md and README.md ('left out until that run takes the tag off') are yours to decide; this run made them no less true than they were.
+
+## Sprint review
+
+For the operator at merge: what to take into the next request.
+
+### Unbuilt
+
+- none
+
+### Requirement changes proposed
+
+- none
+
+### Ideals reported broken
+
+- none
+
+### Implementation details
+
+- Scenario 2's glue gives the tidy two tries (attempts=2, two tidy entries) and also checks that tidy_code runs again after test, that the run is not accepted, and that the second tidy's prompt names the broken scenario. This goes beyond the plan's minimum and is what Note 8 (taken into the plan) suggested.
+- tests/test_building_scenarios.py pulls the shared setup into one helper, judged_by, used by both the widened tests_pass table and the new scenarios_pass_since_baseline table; the rows and what they check are the ones the plan listed.
+- The architect added a new backlog suggestion, a prompts_to(fake, persona) helper in tests/drivers/runs.py, on a different subject from the plan's entries, so it does not compete with them.
+- CHANGELOG.md reports the build's first-try smells, including 'one proved nothing', although the final breaks report shows 3 caught; the entry labels them as the first try's.
+
+### Architect's warnings
+
+- none
+
+### Architect's suggestions
+
+- docs/backlog.md stored-formats entry (widened, not new): records.scenarios_left now reads the checks' `left` key, tests_pass and scenarios_pass_since_baseline both read the baseline's `scenarios`, and 'the value of key K among a step's kept checks' is written five times across factory/checks.py and factory/records.py; give it one reader, kept(step, key), beside the store.
+- tests/drivers/runs.py: add prompts_to(fake, persona) and use it where test_tidying_beside_an_unbuilt_feature.py, test_sprint_cycle.py, test_tuning.py and test_dialogue.py match `call["persona"].startswith("# ...")`, so renaming a persona file is one edit.
+- docs/backlog.md @wip entry (rewritten in place, as the plan asked): the tag cannot be used as the manual describes, because a run may not edit a hand-built feature and the sign-off covers its exact bytes; the manual, README and checks.py sentences, or the tag itself, are to be decided by hand.
+
+## What changed
+
+A tidy is now held only to the operator's scenarios that ran before it, so a signed-off feature that no run has built yet no longer stalls every tidy (FR-207). The tidy's test step uses the new check `scenarios_pass_since_baseline`. Scenarios the baseline did not run are left, named, for the run that builds them, and the run's record shows them under "Scenarios left for the run that builds them" where a tidy left any. A tidy that breaks a scenario that ran before it is still sent back by `tests_pass`, which names it on a whole-suite run; a focused run does not call the baseline's scenarios "not run". Change runs are held as before. The checks, the tidy workflow and `CheckResult.left` were written by the orchestrator before approval. The `manual.md` scenarios section gained one sentence on this, and the CHANGELOG has the entry. To see it, run `pytest tests/test_tidying_beside_an_unbuilt_feature.py tests/test_building_scenarios.py`. The factory measured 1745 passed, 67 skipped, 5 deselected, 2 warnings after the build (test, attempt 5); 163 lines of tests added (budget 300) and 15 removed or rewritten, with no test file deleted. Smells recorded: spec.md:441 is 1287 characters, `run_record.py` `render` is at complexity 21 (limit 15), and one of three breaks proved nothing. The operator should know that the `@wip` description in `README.md` ("A scenario you write ahead of its run is tagged `@wip`") and in the manual's scenarios section cannot be carried out as written, because a run may not edit a hand-built feature to take the tag off. The architect's backlog records this, and the wording and the tag are for the operator to decide by hand, so `README.md` was not changed here.
+
+## Smells
+
+Measured by the factory and reported, never a reason a step went back: tidy them at merge or in a later tidy.
+
+- build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:441 (1287)
+- build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/run_record.py:render (21)
+- try_breaks (attempt 1), tests_caught_breaks: 3 breaks tried: 2 caught, 0 survived, 1 proved nothing. these breaks proved nothing: tests.test_tidying_beside_an_unbuilt_feature::test_a_tidy_that_breaks_a_scenario_which_ran_before_it_is_still_sent_back in factory/checks.py (factory/checks.py is not a file the run changed outside its tests)
+
+## What the factory measured
+
+- The tests after the build, as the factory ran them (test, attempt 5): passed. The test command's last line: `1745 passed, 67 skipped, 5 deselected, 2 warnings in 491.33s (0:08:11)`
+- Lines of tests this run added: 163; the codebase's budget for one run: 300, so within it.
+- Lines of tests this run removed or rewrote: 15; test files deleted: none. A test cut removes lines: none were cut only if this is 0.
+- Smells found: build (attempt 1), lines_within_length: these added lines are longer than this codebase's 120, counting indentation: specs/001-near-loop-factory/spec.md:441 (1287); build (attempt 1), readable: cognitive complexity over this codebase's 15 in functions this step changed: factory/run_record.py:render (21); try_breaks (attempt 1), tests_caught_breaks: 3 breaks tried: 2 caught, 0 survived, 1 proved nothing. these breaks proved nothing: tests.test_tidying_beside_an_unbuilt_feature::test_a_tidy_that_breaks_a_scenario_which_ran_before_it_is_still_sent_back in factory/checks.py (factory/checks.py is not a file the run changed outside its tests)
+- Coverage: not measured on this codebase.
+
+## The tests before and after the build
+
+### Before the build
+
+```text
+...........................................                              [100%]
+- generated json file: /home/twillis/.tomfactory/workspaces/299/scenario-report.json -
+43 passed in 3.18s
+```
+
+### After the build
+
+```text
+........................................................................ [  3%]
+........................................................................ [  7%]
+........................................................................ [ 11%]
+........................................................................ [ 15%]
+........................................................................ [ 19%]
+........................................................................ [ 23%]
+........................................................................ [ 27%]
+........................................................................ [ 31%]
+........................................................................ [ 35%]
+........................................................................ [ 39%]
+........................................................................ [ 43%]
+........................................................................ [ 47%]
+.........................................ssss........................... [ 51%]
+.........sssssssssssssssssssssssssssssssssssssss........................ [ 55%]
+................................ssssssssssssssssssssssss................ [ 59%]
+........................................................................ [ 63%]
+........................................................................ [ 67%]
+........................................................................ [ 71%]
+........................................................................ [ 75%]
+........................................................................ [ 79%]
+........................................................................ [ 83%]
+........................................................................ [ 87%]
+........................................................................ [ 91%]
+........................................................................ [ 95%]
+........................................................................ [ 99%]
+............                                                             [100%]
+=============================== warnings summary ===============================
+tests/test_own_code.py::test_the_factorys_own_code_is_measured_and_reported_never_failed
+  /home/twillis/.tomfactory/workspaces/299/tests/test_own_code.py:37: UserWarning: The factory's own code, reported, not judged: 7869 non-blank lines; 10 of its 700 functions have a cognitive complexity over 15, the highest: factory/engine.py:next_step (42), factory/workflows.py:overridden (42), factory/operations.py:stages (32), factory/cli.py:print_run (28), factory/run_record.py:render (21), factory/checks.py:_checks_something (19), factory/agent.py:run_agent (18), factory/checks.py:envelope_valid (18), factory/run_record.py:_written_by (17), factory/driver.py:validate (16)
+    warnings.warn(f"The factory's own code, reported, not judged: {non_blank_lines()} non-blank lines; "
+
+tests/workbench/test_a_runs_cost_at_a_glance.py::test_a_runs_total_cost_is_among_its_first_facts
+  /home/twillis/.tomfactory/workspaces/299/.venv/lib/python3.14/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated json file: /home/twillis/.tomfactory/workspaces/299/scenario-report.json -
+1745 passed, 67 skipped, 5 deselected, 2 warnings in 491.33s (0:08:11)
+```
+
+## Time and cost
+
+| Step | Attempt | Model | Outcome | Minutes | Cost |
+|------|---------|-------|---------|---------|------|
+| dialogue_analyst | 1 | standard | passed | 0.4 | $0.26 |
+| dialogue_planner | 1 | standard | passed | 3.6 | $1.25 |
+| dialogue_architect | 1 | standard | passed | 1.0 | $0.41 |
+| dialogue_check | 1 | standard | passed | 2.2 | $1.01 |
+| dialogue_analyst | 2 | standard | passed | 0.1 | $0.09 |
+| dialogue_planner | 2 | standard | passed | 2.8 | $0.98 |
+| dialogue_architect | 2 | standard | passed | 0.8 | $0.39 |
+| dialogue_check | 2 | standard | passed | 2.1 | $0.94 |
+| dialogue_analyst | 3 | standard | passed | 0.1 | $0.11 |
+| dialogue_planner | 3 | standard | passed | 1.8 | $0.59 |
+| dialogue_architect | 3 | standard | passed | 0.3 | $0.24 |
+| dialogue_check | 3 | standard | passed | 1.0 | $0.53 |
+| recheck_plan | 1 | standard | passed | 0.5 | $0.34 |
+| baseline | 1 | - | passed | 8.2 | $0.00 |
+| write_tests | 1 | standard | passed | 2.7 | $1.14 |
+| red | 1 | - | passed | 0.1 | $0.00 |
+| build | 1 | standard | passed | 0.7 | $0.45 |
+| test | 1 | - | passed | 0.1 | $0.00 |
+| write_tests | 2 | standard | passed | 0.4 | $0.27 |
+| red | 2 | - | passed | 0.1 | $0.00 |
+| build | 2 | standard | passed | 0.1 | $0.19 |
+| test | 2 | - | check | 8.2 | $0.00 |
+| build | 3 | standard | passed | 0.4 | $0.29 |
+| test | 3 | - | passed | 8.2 | $0.00 |
+| propose_breaks | 1 | standard | passed | 0.4 | $0.24 |
+| try_breaks | 1 | - | passed | 0.2 | $0.00 |
+| check_survivors | 1 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 1 | - | check | 0.0 | $0.00 |
+| strengthen_tests | 1 | standard | passed | 0.9 | $0.46 |
+| test | 4 | - | check | 8.2 | $0.00 |
+| build | 4 | standard | check | 0.5 | $0.35 |
+| mend_tests | 1 | standard | passed | 0.2 | $0.21 |
+| test | 5 | - | passed | 8.2 | $0.00 |
+| propose_breaks | 2 | standard | passed | 0.7 | $0.36 |
+| try_breaks | 2 | - | passed | 0.3 | $0.00 |
+| check_survivors | 2 | - | passed | 0.0 | $0.00 |
+| check_scenario_breaks | 2 | - | passed | 0.0 | $0.00 |
+| architecture_review | 1 | standard | passed | 0.8 | $0.60 |
+| document | 1 | light | passed | 0.5 | $0.01 |
+| converge | 1 | standard | passed | 0.5 | $0.45 |
+| retro | 1 | light | passed | 1.2 | $0.02 |
+| finish | 1 | - | passed | 0.0 | $0.00 |
+
+Total: 68.6 minutes of steps, $12.19.
+Waiting for the operator, and between steps: 56.8 minutes.
+The dialogue's speakers: $6.81 in all, the sum of their rows above.
+
+## Commits on the run's branch
+
+- `3f7b3f4 Plan: A tidy is held to the scenarios that ran before it (FR-207)`
+- `1e851c1 Tests for scenario 1/2: A tidy beside a signed-off feature not yet…`
+- `87dc72c Build for scenario 1/2: A tidy beside a signed-off feature not yet…`
+- `9508a95 Tests for scenario 2/2: A tidy that breaks a scenario which ran before…`
+- `ab97904 Tests mended: The builder is right.…`
+- `2b96547 Backlog: A well-placed change. The choice of rule lives in the…`
+- `e59ad79 Docs: A tidy is now held only to the operator's scenarios that ran…`
+- `80db827 Retro: The tidy beside an unbuilt feature converged and meets the…`
