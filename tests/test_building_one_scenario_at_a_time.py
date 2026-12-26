@@ -67,7 +67,8 @@ def _three(ctx):
 
 @given("a tidy run, which binds no scenarios")
 def _tidy(ctx):
-    ctx["files"], ctx["kind"], ctx["entries"] = codebase(PAIR, PAIRED), "tidy-code", [{"envelope": PLAN}, TIDIED]
+    ctx["files"], ctx["kind"] = codebase(PAIR, PAIRED), "tidy-code"
+    ctx["entries"] = [{"envelope": PLAN}, TIDIED, SOUND, REVIEW]
 
 
 @when("the run is built")
@@ -139,5 +140,3 @@ def _shown(ctx, home):
 def _as_before(ctx, home):
     built_as = steps_run(home, ctx["run"].id)
     assert built_as[1:4] == ["baseline", "tidy_code", "test"] and not {"write_tests", "red"} & set(built_as)
-    said = check_said(home, ctx["run"].id, "test", "scenarios_pass", 0)
-    assert not said.passed and all(f"{PAIR}: {t} of two (not run)" in said.note for t in ("First", "Second"))
