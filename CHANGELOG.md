@@ -4,6 +4,16 @@
 
 ### Added
 
+- **A tidy is held to the operator's scenarios that ran before it (FR-207).** The change record is `specs/001-near-loop-factory/changes/2026-12-26-tidying-beside-an-unbuilt-feature.md`.
+  - **A tidy beside a signed-off feature no run has built yet is no longer stalled.** A tidy's `test` step is held by `scenarios_pass_since_baseline`: each scenario its baseline's report ran must still pass, and the rest are left, named, for the run that builds them. A tidy whose baseline kept no list is still held to every scenario.
+  - **A tidy that breaks a scenario that ran before it is still sent back, naming it.** `tests_pass` names each such scenario on a whole-suite run; a focused run does not call the baseline's scenarios "not run". A change run is held as before.
+  - **The run's record has a section** "Scenarios left for the run that builds them", listing what a tidy's passing test left. It is shown only where a tidy left some.
+  - Hand-built: the checks, the tidy's workflow and `engine.py`'s `CheckResult.left` were written by the orchestrator before approval, not by this run.
+  - To see it: `pytest tests/test_tidying_beside_an_unbuilt_feature.py tests/test_building_scenarios.py`.
+  - Measured by the run's tests, after the build (test, attempt 5): `1745 passed, 67 skipped, 5 deselected, 2 warnings in 491.33s (0:08:11)`. Coverage is not measured on this codebase.
+  - This run adds 163 lines of tests, within the codebase's budget of 300, and removes or rewrites 15; no test file is deleted. The build's first attempt recorded smells: `specs/001-near-loop-factory/spec.md:441` (FR-207) is 1287 characters, over the codebase's line length of 120; `factory/run_record.py`'s `render` is at cognitive complexity 21, over the limit of 15; and of three breaks tried, two were caught and one proved nothing: the break in `factory/checks.py`, tested by `test_a_tidy_that_breaks_a_scenario_which_ran_before_it_is_still_sent_back`.
+  - Left for the operator: the `@wip` tag cannot be used as `docs/manual.md` and `README.md` describe, since a run may not edit a hand-built feature to take it off; the sentences and the tag are for you to decide (recorded in the backlog).
+
 - **Red settles on the run's own tests when they all hold as guards (FR-176, FR-152).** The change record is `specs/001-near-loop-factory/changes/2026-12-25-guard-scenarios-at-red.md`.
   - **A scenario whose new tests all pass before the build no longer falls back to the whole suite.** Where the run's test files, run alone, exit passing and name a new test that held, red judges them there: it passes when each is named in the test writer's `already_true`, and otherwise sends back each one not named. The whole suite is still run at the last scenario's `test` (FR-205), which catches a helper that breaks an older test; red no longer does.
   - **Unchanged:** a failing new test still settles red alone; a timeout, no `red_command`, no new test that held, and a non-zero exit with no failing test named still fall back to the whole suite.

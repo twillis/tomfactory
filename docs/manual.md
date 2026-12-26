@@ -974,7 +974,7 @@ names. Red sends the tests back while a scenario has no test that runs it; the t
 build back until every one passed, each step of it. In a run built one scenario at a time (FR-205), the scenarios are
 built in feature-file order, path and then position within the file: red excuses those still to come and refuses one
 bound before its turn, and a build that breaks an earlier scenario is sent back naming it. A scenario tagged `@wip`, or in a feature tagged `@wip`, is
-written ahead of its run and is left out until that run takes the tag off. A codebase that names no
+written ahead of its run and is left out until that run takes the tag off. A tidy is held only to the scenarios that ran before it (`scenarios_pass_since_baseline`); a tidy that breaks one is sent back by `tests_pass`, naming it, and its record names those it left for the run that builds them (FR-207). A codebase that names no
 `scenario_report` is not checked, and its record says so. Each feature is also signed off by you before a run builds on
 it, and a run is refused while one is not (see "A run, start to finish").
 
