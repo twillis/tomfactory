@@ -4,7 +4,8 @@ Markers: tests/scenario_requirements.py."""
 from pytest_bdd import given, scenario, then, when
 
 from tests.drivers.breaks import BDD, REPORTS_IGNORED, SCENARIOS
-from tests.drivers.runs import PLAN, REVIEW, SOUND, check_said, record_section, run_ended, settings_file, signed_off
+from tests.drivers.runs import (PLAN, REVIEW, SOUND, check_said, record_section, run_ended, settings_file, signed_off,
+                                steps_run)
 
 FEATURE = "tidying-beside-an-unbuilt-feature.feature"
 SETTINGS = settings_file(**SCENARIOS, test_command="python -m pytest -q -p no:cacheprovider" + BDD)
@@ -67,12 +68,18 @@ def _all_pass(ctx):
 
 @when("a tidy leaves one of those scenarios failing")
 def _tidy_breaks(ctx, cycle):
-    entries = [{"envelope": PLAN}, tidy("VALUE = 2\n")]
-    ctx["run"], _, _, ctx["target"] = cycle(entries, files=ctx["files"], run_kind="tidy-code", attempts=1)
+    entries = [{"envelope": PLAN}, tidy("VALUE = 2\n"), tidy("VALUE = 2\n")]     # a second try, to be sent back to
+    ctx["run"], ctx["fake"], _, ctx["target"] = cycle(entries, files=ctx["files"], run_kind="tidy-code", attempts=2)
 
 
 @then("the tidy is sent back naming that scenario")
 def _sent_back(ctx, home):
-    said = check_said(home, ctx["run"].id, "test", "tests_pass", 0)
+    run_id, broken = ctx["run"].id, "features/one.feature: One is one (did not pass)"
+    said = check_said(home, run_id, "test", "tests_pass", 0)
     assert not said.passed, said.note
-    assert "features/one.feature: One is one (did not pass)" in said.note, said.note
+    assert broken in said.note, said.note
+    ran = steps_run(home, run_id)
+    assert ran[ran.index("test") + 1] == "tidy_code", ran        # sent back: the tidy runs again after its test
+    assert run_ended(home, run_id).outcome != "accepted"
+    tidies = [call["prompt"] for call in ctx["fake"].calls if call["persona"].startswith("# Code writer")]
+    assert len(tidies) == 2 and broken in tidies[1], tidies      # and the tidy is told which scenario it broke
