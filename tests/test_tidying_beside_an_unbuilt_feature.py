@@ -4,7 +4,7 @@ Markers: tests/scenario_requirements.py."""
 from pytest_bdd import given, scenario, then, when
 
 from tests.drivers.breaks import BDD, REPORTS_IGNORED, SCENARIOS
-from tests.drivers.runs import PLAN, REVIEW, SOUND, record_section, run_ended, settings_file, signed_off
+from tests.drivers.runs import PLAN, REVIEW, SOUND, check_said, record_section, run_ended, settings_file, signed_off
 
 FEATURE = "tidying-beside-an-unbuilt-feature.feature"
 SETTINGS = settings_file(**SCENARIOS, test_command="python -m pytest -q -p no:cacheprovider" + BDD)
@@ -53,3 +53,26 @@ def _left_named(ctx, home):
     left = record_section(ctx["target"], home, ctx["run"].id, "## Scenarios left for the run that builds them")
     for title in ("First of two", "Second of two"):
         assert f"- features/pair.feature: {title}" in left, left
+
+
+@scenario(FEATURE, "A tidy that breaks a scenario which ran before it is still sent back")
+def test_a_tidy_that_breaks_a_scenario_which_ran_before_it_is_still_sent_back():
+    pass
+
+
+@given("a codebase whose scenarios all pass on main")
+def _all_pass(ctx):
+    ctx["files"] = codebase({"features/one.feature": ONE})
+
+
+@when("a tidy leaves one of those scenarios failing")
+def _tidy_breaks(ctx, cycle):
+    entries = [{"envelope": PLAN}, tidy("VALUE = 2\n")]
+    ctx["run"], _, _, ctx["target"] = cycle(entries, files=ctx["files"], run_kind="tidy-code", attempts=1)
+
+
+@then("the tidy is sent back naming that scenario")
+def _sent_back(ctx, home):
+    said = check_said(home, ctx["run"].id, "test", "tests_pass", 0)
+    assert not said.passed, said.note
+    assert "features/one.feature: One is one (did not pass)" in said.note, said.note
